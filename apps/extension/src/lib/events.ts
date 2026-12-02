@@ -82,21 +82,33 @@ export async function appendCorrectionEventsSerialized(
  * content script, so it does NOT read-modify-write storage locally (that races
  * across tabs, #310); it hands the batch to the background's single serialized
  * writer ({@link appendCorrectionEventsSerialized}) via `movar:logCorrections`.
- * Empty batches are a no-op. Fire-and-forget: the send is awaited so callers can
- * sequence off it, but a failure (SW asleep/mid-teardown, no receiver) only drops
- * a stats sample, so it's swallowed rather than surfaced.
+ * Empty batches are a no-op.
+ *
+ * Fire-and-forget, for real: the message is POSTED before this resolves (so a
+ * caller about to `location.replace` still gets its sample out), but the
+ * background's REPLY is never awaited. Every language switch awaits this right
+ * before navigating, and a cold, restarting or busy service worker can take
+ * seconds to answer — 11 s+ observed on testerscommunity.com, where the switch
+ * sat on the Russian page waiting for a dashboard counter. A failure (SW
+ * asleep/mid-teardown, no receiver, an invalidated context throwing
+ * synchronously) only drops a stats sample, so it's swallowed.
  */
+// eslint-disable-next-line @typescript-eslint/require-await -- async is the contract every caller awaits ("the sample is posted"); the background's reply is deliberately not awaited, see above
 export async function logCorrections(events: readonly CorrectionEvent[]): Promise<void> {
   if (events.length === 0) return;
-  try {
+  // An async wrapper turns a synchronous throw (an invalidated extension
+  // context) into a rejection, so the one `.catch` covers both. It still runs
+  // synchronously up to the send, so the message is posted before we return.
+  const post = async (): Promise<void> => {
     await browser.runtime.sendMessage({
       type: 'movar:logCorrections',
       events: [...events],
     } satisfies MovarMessage);
-  } catch {
+  };
+  post().catch(() => {
     // Background unreachable or no receiver — a dropped stats sample, nothing
     // user-facing. Mirrors the suspendRedirect swallow in content-runtime.
-  }
+  });
 }
 
 export async function logCorrection(event: CorrectionEvent): Promise<void> {

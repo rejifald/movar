@@ -578,6 +578,14 @@ describe('per-site snooze', () => {
     expect(result.current.snoozedUntil).toBeNull();
     expect(await fakeBrowser.storage.local.get('movar:snoozedHosts')).toEqual({});
   });
+
+  it('onResumeSite is a no-op on a non-web tab (no host to resume)', async () => {
+    const { result } = await mount({ priority: ['en'] }, 'chrome://newtab');
+    result.current.onResumeSite();
+    await flushEffects();
+    expect(result.current.snoozedUntil).toBeNull();
+    expect(await fakeBrowser.storage.local.get('movar:snoozedHosts')).toEqual({});
+  });
 });
 
 describe('site access', () => {
@@ -715,5 +723,35 @@ describe('site access', () => {
     });
     expect(result.current.siteAccess).toBe('missing');
     expect(reloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('offers no grant actions on the Safari build', async () => {
+    vi.stubEnv('BROWSER', 'safari');
+    const { result } = await mount({ priority: ['en'] });
+
+    expect(result.current.onGrantAccess).toBeUndefined();
+    expect(result.current.onGrantSiteAccess).toBeUndefined();
+  });
+
+  it('stays unknown when the content script answered but the tab URL is unreadable', async () => {
+    const contains = stubContains(false);
+    sendMessageSpy.mockResolvedValue(hiddenSummary);
+    const { result } = await mount({ priority: ['en'] }, null);
+    await waitFor(() => {
+      expect(result.current.hidden).toEqual(hiddenSummary);
+    });
+
+    expect(result.current.siteAccess).toBe('unknown');
+    expect(contains).not.toHaveBeenCalled();
+  });
+
+  it('onDeclineAccess is a no-op on a non-web tab (no host to remember)', async () => {
+    const { result } = await mount({ priority: ['en'] }, 'chrome://newtab');
+
+    result.current.onDeclineAccess();
+    await flushEffects();
+
+    expect(result.current.accessPromptDeclined).toBe(false);
+    expect(await fakeBrowser.storage.local.get('movar:accessPromptDeclined')).toEqual({});
   });
 });

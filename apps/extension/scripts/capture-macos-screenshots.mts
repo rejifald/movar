@@ -109,6 +109,10 @@ xcodebuild([
   '-derivedDataPath',
   derivedData,
   '-allowProvisioningUpdates',
+  // Xcode 27 refuses the project's macOS 11.0 deployment target ("supported range
+  // is 12.0 to 27.x"). This build only ever runs on the capturing Mac, so raising
+  // it HERE drops nobody; the shipped app keeps the project's own target.
+  'MACOSX_DEPLOYMENT_TARGET=12.0',
 ]);
 
 for (const locale of locales) {

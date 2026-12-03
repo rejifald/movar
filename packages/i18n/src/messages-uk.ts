@@ -67,6 +67,14 @@ export const messagesUk: Messages = {
   pausedNoEnd: 'Час завершення не вказано',
   offTitle: 'Мовар вимкнено',
   offMessage: 'Мовар нічого не перемикає і не приховує',
+  siteAccessPrompt: {
+    title: 'Доступ до сайтів',
+    detail:
+      'Без доступу Мовар не може попросити сайт показати вашу мову ще до завантаження сторінки.',
+    allSites: 'Усі сайти',
+    thisSite: 'Цей сайт',
+    deny: 'Відхилити',
+  },
   hidden: {
     title: 'На цій сторінці',
     fromPickers: 'Приховано в перемикачах мов:',

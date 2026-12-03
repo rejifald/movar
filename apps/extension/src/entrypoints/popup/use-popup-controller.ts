@@ -17,7 +17,13 @@ import {
 import type { PauseDuration, PauseState } from '../../lib/pause';
 import { getSettings, setSettings as persistSettings } from '../../lib/settings';
 import { hostMatchesAllowlist } from '../../lib/host-match';
-import { canRequestSiteAccess, readSiteAccess, requestSiteAccess } from '../../lib/site-access';
+import {
+  canRequestSiteAccess,
+  declineAccessPrompt,
+  isAccessPromptDeclined,
+  readSiteAccess,
+  requestSiteAccess,
+} from '../../lib/site-access';
 import type { SiteAccess } from '../../lib/site-access';
 
 // openOptionsPage() naturally collapses the popup in Chrome and Firefox because
@@ -67,15 +73,19 @@ interface PopupSnapshot {
   /** Active host was turned off from the crash screen (cleared on the next
    *  Movar update). */
   disabledUntilUpdate: boolean;
-  /** Host access to the active tab — read only when its content script stayed
-   *  silent, else `unknown` (it can't change the hero then). */
+  /** Host access to the active tab: its origin when the URL is known, else every
+   *  site. `unknown` when neither the content script nor the URL says which page
+   *  this is. */
   siteAccess: SiteAccess;
+  /** The user pressed "Deny" on this host's site-access prompt. */
+  accessPromptDeclined: boolean;
   setSettings: (next: MovarSettings) => void;
   setPause: (next: PauseState) => void;
   setHidden: (next: HiddenSummary | null) => void;
   setSnoozedUntil: (next: number | null) => void;
   setDisabledUntilUpdate: (next: boolean) => void;
   setSiteAccess: (next: SiteAccess) => void;
+  setAccessPromptDeclined: (next: boolean) => void;
 }
 
 /** The active page's host, or null on a non-web tab. */
@@ -98,6 +108,7 @@ function usePopupSnapshot(): PopupSnapshot {
   const [snoozedUntil, setSnoozedUntil] = useState<number | null>(null);
   const [disabledUntilUpdate, setDisabledUntilUpdate] = useState(false);
   const [siteAccess, setSiteAccess] = useState<SiteAccess>('unknown');
+  const [accessPromptDeclined, setAccessPromptDeclined] = useState(false);
 
   const refresh = useCallback(async () => {
     setSettings(await getSettings());
@@ -106,8 +117,12 @@ function usePopupSnapshot(): PopupSnapshot {
     setHidden(summary);
     const url = await activeTabUrl();
     setReportUrl(url);
-    setSiteAccess(summary == null ? await readSiteAccess(url) : 'unknown');
+    // Read even when the content script answered: Chromium runs it without the
+    // optional grant, and the site-access prompt offers that grant on a page
+    // Movar already works on (docs/site-access-without-grant.md).
+    setSiteAccess(summary == null || url != null ? await readSiteAccess(url) : 'unknown');
     const host = hostOf(url);
+    setAccessPromptDeclined(host == null ? false : await isAccessPromptDeclined(host));
     setSnoozedUntil(host == null ? null : await isHostSnoozed(host));
     setDisabledUntilUpdate(host == null ? false : await isHostDisabledUntilUpdate(host));
   }, []);
@@ -131,12 +146,14 @@ function usePopupSnapshot(): PopupSnapshot {
     snoozedUntil,
     disabledUntilUpdate,
     siteAccess,
+    accessPromptDeclined,
     setSettings,
     setPause,
     setHidden,
     setSnoozedUntil,
     setDisabledUntilUpdate,
     setSiteAccess,
+    setAccessPromptDeclined,
   };
 }
 
@@ -153,8 +170,11 @@ export interface PopupController {
   /** Active host was turned off from the crash screen (cleared on the next
    *  Movar update). */
   disabledUntilUpdate: boolean;
-  /** Host access to the active tab; `missing` picks the no-access hero. */
+  /** Host access to the active tab; `missing` picks the no-access hero, or the
+   *  site-access prompt when the content script answered. */
   siteAccess: SiteAccess;
+  /** The user pressed "Deny" on this host's site-access prompt. */
+  accessPromptDeclined: boolean;
   onTurnOn: () => void;
   onToggleContentModification: (next: boolean) => void;
   onConcealModeChange: (next: ConcealMode) => void;
@@ -168,6 +188,11 @@ export interface PopupController {
    *  on a grant. Undefined where the browser has no such prompt (Safari): the
    *  no-access hero then shows where to allow Movar instead. */
   onGrantAccess: (() => void) | undefined;
+  /** Same prompt, scoped to the active page's origin ("This site"). Undefined
+   *  wherever `onGrantAccess` is. */
+  onGrantSiteAccess: (() => void) | undefined;
+  /** "Deny": stop offering the site-access prompt on the active host. */
+  onDeclineAccess: () => void;
   onEnableForSite: () => void;
   /** Permanently exempt the active host (add it to the allowlist), then reload. */
   onExemptSite: () => void;
@@ -193,11 +218,13 @@ export function usePopupController(): PopupController {
     snoozedUntil,
     disabledUntilUpdate,
     siteAccess,
+    accessPromptDeclined,
     setSettings,
     setPause,
     setHidden,
     setSnoozedUntil,
     setSiteAccess,
+    setAccessPromptDeclined,
   } = usePopupSnapshot();
 
   const updateSettings = async (next: MovarSettings): Promise<void> => {
@@ -276,19 +303,30 @@ export function usePopupController(): PopupController {
     setSnoozedUntil(await isHostSnoozed(host));
   };
 
-  // "Allow access" on the no-access hero. `requestSiteAccess` is the first call,
-  // with no await before it, so the prompt still runs inside the click's user
-  // gesture (Firefox rejects a request made after one). A grant reloads the tab,
-  // since the content script only injects on the next load. A refusal re-reads
-  // access so the hero reflects what the browser holds now. Firefox may close
-  // the popup while its prompt is up; the grant still lands, and the next popup
-  // shows the reload hero.
-  const handleGrantAccess = async () => {
-    if (await requestSiteAccess()) {
+  // "Allow access" on the no-access hero, and "All sites" / "This site" on the
+  // site-access prompt (`scope` = the page URL for "This site", null for every
+  // site). `requestSiteAccess` is the first call, with no await before it, so
+  // the prompt still runs inside the click's user gesture (Firefox rejects a
+  // request made after one). A grant reloads the tab: the content script only
+  // injects on the next load, and the language rules apply only to requests
+  // made after the grant. A refusal re-reads access so the popup reflects what
+  // the browser holds now. Firefox may close the popup while its prompt is up;
+  // the grant still lands, and the next popup shows the reload hero.
+  const handleGrantAccess = async (scope: string | null) => {
+    if (await requestSiteAccess(scope)) {
       await reloadActiveTab();
       return;
     }
     setSiteAccess(await readSiteAccess(reportUrl));
+  };
+
+  // "Deny" on the site-access prompt: remember it for this host only, the same
+  // scope as "This site", so other sites still offer the grant.
+  const handleDeclineAccess = async () => {
+    const host = hostOf(reportUrl);
+    if (host == null) return;
+    await declineAccessPrompt(host);
+    setAccessPromptDeclined(true);
   };
 
   const handleResumeSite = async () => {
@@ -306,6 +344,7 @@ export function usePopupController(): PopupController {
     snoozedUntil,
     disabledUntilUpdate,
     siteAccess,
+    accessPromptDeclined,
     onTurnOn: () => void handleTurnOn(),
     onToggleContentModification: (next) =>
       void updateSettings({ ...settings, contentModification: next }),
@@ -315,7 +354,9 @@ export function usePopupController(): PopupController {
     onRestore: () => void handleRestore(),
     onRetrySwitch: () => void retrySwitchInActiveTab(),
     onReloadTab: () => void reloadActiveTab(),
-    onGrantAccess: canRequestSiteAccess() ? () => void handleGrantAccess() : undefined,
+    onGrantAccess: canRequestSiteAccess() ? () => void handleGrantAccess(null) : undefined,
+    onGrantSiteAccess: canRequestSiteAccess() ? () => void handleGrantAccess(reportUrl) : undefined,
+    onDeclineAccess: () => void handleDeclineAccess(),
     onEnableForSite: () => void handleEnableForSite(),
     onExemptSite: () => void handleExemptSite(),
     onOpenSettings: () => void openSettings(),

@@ -16,6 +16,7 @@ import { StatusHeader, resolveHero } from './StatusHeader';
 import type { HeroState } from './StatusHeader';
 import { HiddenPanel } from './HiddenPanel';
 import { PauseControls } from './PauseControls';
+import { SiteAccessPrompt } from './SiteAccessPrompt';
 import { POPUP_WIDTH_CLASS } from './popup-shell';
 import { ContentToggle } from '@movar/options-ui';
 import { Button } from '@movar/ui';
@@ -135,7 +136,18 @@ export interface PopupView {
   canSnooze: boolean;
   /** Whether to offer the permanent per-site exempt affordance. */
   canExempt: boolean;
+  /** Whether to offer the site-access prompt: Movar works on this page (its
+   *  content script answered) without host access, which Chromium allows. */
+  offerAccess: boolean;
 }
+
+/** Heroes that mean Movar is running on the page in front of the user. */
+const WORKING_HEROES: ReadonlySet<HeroState['kind']> = new Set([
+  'served',
+  'blocked',
+  'hiding',
+  'clean',
+]);
 
 /**
  * Derive the popup's view flags from the live snapshot. Pure + exported so the
@@ -156,8 +168,11 @@ export function resolvePopupView(
   /** Active host was turned off from the crash screen (cleared on the next
    *  update) — folds into `exempt` alongside the permanent allowlist. */
   disabledUntilUpdate = false,
-  /** Host access to the active tab — `missing` resolves the no-access hero. */
+  /** Host access to the active tab — `missing` resolves the no-access hero, or
+   *  offers the site-access prompt when the content script answered. */
   siteAccess: SiteAccess = 'unknown',
+  /** The user pressed "Deny" on this host's site-access prompt. */
+  accessPromptDeclined = false,
 ): PopupView {
   const host = reportUrl == null ? null : new URL(reportUrl).hostname;
   const exempt =
@@ -181,7 +196,15 @@ export function resolvePopupView(
   // an intranet name) is dropped by `normalizeAllowlist` at the settings
   // boundary, so offering it here would reload the tab without exempting it.
   const canExempt = !exempt && host != null && isStorableDomain(host);
-  return { exempt, hero, canSnooze, canExempt };
+  // A working hero already rules out exempt, snoozed, paused and off, where
+  // asking for access would buy nothing on this page.
+  const offerAccess =
+    hero != null &&
+    WORKING_HEROES.has(hero.kind) &&
+    reportUrl !== null &&
+    siteAccess === 'missing' &&
+    !accessPromptDeclined;
+  return { exempt, hero, canSnooze, canExempt, offerAccess };
 }
 
 /** Gate the two per-site pause-panel actions on the resolved view flags —
@@ -210,6 +233,7 @@ function PopupBody({
   snoozedUntil,
   disabledUntilUpdate,
   siteAccess,
+  accessPromptDeclined,
   onTurnOn,
   onToggleContentModification,
   onConcealModeChange,
@@ -219,6 +243,8 @@ function PopupBody({
   onRetrySwitch,
   onReloadTab,
   onGrantAccess,
+  onGrantSiteAccess,
+  onDeclineAccess,
   onEnableForSite,
   onExemptSite,
   onOpenSettings,
@@ -234,6 +260,7 @@ function PopupBody({
     snoozedUntil,
     disabledUntilUpdate,
     siteAccess,
+    accessPromptDeclined,
   );
   const { exempt, hero } = view;
 
@@ -260,6 +287,14 @@ function PopupBody({
         isIOS={isIOS}
         actions={{ onReloadTab, onGrantAccess, onEnableForSite, onTurnOn, onResumeSite }}
       />
+
+      {view.offerAccess && onGrantAccess && onGrantSiteAccess ? (
+        <SiteAccessPrompt
+          onGrantAll={onGrantAccess}
+          onGrantSite={onGrantSiteAccess}
+          onDecline={onDeclineAccess}
+        />
+      ) : null}
 
       {hero?.kind === 'blocked' ? (
         <BlockedSiteReport

@@ -31,6 +31,13 @@ export interface HiddenSummary {
    *  Lets the popup offer "Try switching again" only when a retry can actually do
    *  something, vs a site that genuinely serves only a blocked language. */
   switchSuppressed: boolean;
+  /** The page's own address (the top frame's `location.href`). The tab's URL
+   *  is the first source, but Chromium hides it from an extension that lacks
+   *  explicit host access while still injecting the `<all_urls>` content
+   *  script, so without the optional grant this is the only way the popup and
+   *  toolbar learn which site they act on. Optional: older content scripts
+   *  (a tab not reloaded since an update) don't send it. */
+  url?: string;
 }
 
 /** True when the content script has concealed anything on the tab — blocked

@@ -528,6 +528,24 @@ describe('per-site snooze', () => {
     expect(map).toHaveProperty('news.example');
   });
 
+  it('snoozes the host the content script reports when the tab URL is unreadable', async () => {
+    // Chromium without the optional `<all_urls>` grant: no tab.url, but the
+    // content script still answers with the page's own address.
+    sendMessageSpy.mockResolvedValue({ ...hiddenSummary, url: 'https://news.example/a' });
+    const { result } = await mount({ priority: ['en'] }, null);
+    await waitFor(() => {
+      expect(result.current.reportUrl).toBe('https://news.example/a');
+    });
+
+    result.current.onSnoozeSite();
+    await flushEffects();
+    await waitFor(() => {
+      expect(result.current.snoozedUntil).not.toBeNull();
+    });
+    const map = (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'];
+    expect(map).toHaveProperty('news.example');
+  });
+
   it('reads the active host snooze on bootstrap', async () => {
     await fakeBrowser.storage.local.set({
       'movar:snoozedHosts': { 'news.example': Date.now() + 3_600_000 },

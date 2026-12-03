@@ -529,6 +529,24 @@ describe('per-site snooze', () => {
     expect(map).toHaveProperty('news.example');
   });
 
+  it('snoozes the host the content script reports when the tab URL is unreadable', async () => {
+    // Chromium without the optional `<all_urls>` grant: no tab.url, but the
+    // content script still answers with the page's own address.
+    sendMessageSpy.mockResolvedValue({ ...hiddenSummary, url: 'https://news.example/a' });
+    const { result } = await mount({ priority: ['en'] }, null);
+    await waitFor(() => {
+      expect(result.current.reportUrl).toBe('https://news.example/a');
+    });
+
+    result.current.onSnoozeSite();
+    await flushEffects();
+    await waitFor(() => {
+      expect(result.current.snoozedUntil).not.toBeNull();
+    });
+    const map = (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'];
+    expect(map).toHaveProperty('news.example');
+  });
+
   it('reads the active host snooze on bootstrap', async () => {
     await fakeBrowser.storage.local.set({
       'movar:snoozedHosts': { 'news.example': Date.now() + 3_600_000 },
@@ -556,6 +574,14 @@ describe('per-site snooze', () => {
   it('is a no-op on a non-web tab (no host to snooze)', async () => {
     const { result } = await mount({ priority: ['en'] }, 'chrome://newtab');
     result.current.onSnoozeSite();
+    await flushEffects();
+    expect(result.current.snoozedUntil).toBeNull();
+    expect(await fakeBrowser.storage.local.get('movar:snoozedHosts')).toEqual({});
+  });
+
+  it('onResumeSite is a no-op on a non-web tab (no host to resume)', async () => {
+    const { result } = await mount({ priority: ['en'] }, 'chrome://newtab');
+    result.current.onResumeSite();
     await flushEffects();
     expect(result.current.snoozedUntil).toBeNull();
     expect(await fakeBrowser.storage.local.get('movar:snoozedHosts')).toEqual({});
@@ -599,16 +625,61 @@ describe('site access', () => {
     expect(contains).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
   });
 
-  it('skips the access read when the content script answered', async () => {
+  it('reads access for the tab origin even when the content script answered', async () => {
+    // Chromium runs the content script without the optional grant; the popup's
+    // site-access prompt needs to know the grant is missing there.
     const contains = stubContains(false);
     sendMessageSpy.mockResolvedValue(hiddenSummary);
-    const { result } = await mount({ priority: ['en'] });
+    const { result } = await mount({ priority: ['en'] }, 'https://prom.ua/ua/');
 
     await waitFor(() => {
-      expect(result.current.hidden).toEqual(hiddenSummary);
+      expect(result.current.siteAccess).toBe('missing');
     });
-    expect(result.current.siteAccess).toBe('unknown');
-    expect(contains).not.toHaveBeenCalled();
+    expect(contains).toHaveBeenCalledWith({ origins: ['https://prom.ua/*'] });
+  });
+
+  it('onGrantSiteAccess requests only the page origin, then reloads on a grant', async () => {
+    stubContains(false);
+    const request = spyPermission('request', true);
+    const { result } = await mount({ priority: ['en'] }, 'https://prom.ua/ua/');
+    await waitFor(() => {
+      expect(result.current.reportUrl).toBe('https://prom.ua/ua/');
+    });
+
+    result.current.onGrantSiteAccess?.();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledWith(TAB_ID);
+    });
+    expect(request).toHaveBeenCalledWith({ origins: ['https://prom.ua/*'] });
+  });
+
+  it('onDeclineAccess remembers the host and hides the prompt', async () => {
+    stubContains(false);
+    const { result } = await mount({ priority: ['en'] }, 'https://prom.ua/ua/');
+    await waitFor(() => {
+      expect(result.current.reportUrl).toBe('https://prom.ua/ua/');
+    });
+    expect(result.current.accessPromptDeclined).toBe(false);
+
+    result.current.onDeclineAccess();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(result.current.accessPromptDeclined).toBe(true);
+    });
+    const stored = await fakeBrowser.storage.local.get('movar:accessPromptDeclined');
+    expect(stored['movar:accessPromptDeclined']).toEqual(['prom.ua']);
+    expect(reloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('reads a previous Deny on bootstrap', async () => {
+    await fakeBrowser.storage.local.set({ 'movar:accessPromptDeclined': ['prom.ua'] });
+    const { result } = await mount({ priority: ['en'] }, 'https://prom.ua/ua/');
+    await waitFor(() => {
+      expect(result.current.accessPromptDeclined).toBe(true);
+    });
   });
 
   it('stays unknown when the check throws (fakeBrowser does not implement it)', async () => {
@@ -652,5 +723,35 @@ describe('site access', () => {
     });
     expect(result.current.siteAccess).toBe('missing');
     expect(reloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('offers no grant actions on the Safari build', async () => {
+    vi.stubEnv('BROWSER', 'safari');
+    const { result } = await mount({ priority: ['en'] });
+
+    expect(result.current.onGrantAccess).toBeUndefined();
+    expect(result.current.onGrantSiteAccess).toBeUndefined();
+  });
+
+  it('stays unknown when the content script answered but the tab URL is unreadable', async () => {
+    const contains = stubContains(false);
+    sendMessageSpy.mockResolvedValue(hiddenSummary);
+    const { result } = await mount({ priority: ['en'] }, null);
+    await waitFor(() => {
+      expect(result.current.hidden).toEqual(hiddenSummary);
+    });
+
+    expect(result.current.siteAccess).toBe('unknown');
+    expect(contains).not.toHaveBeenCalled();
+  });
+
+  it('onDeclineAccess is a no-op on a non-web tab (no host to remember)', async () => {
+    const { result } = await mount({ priority: ['en'] }, 'chrome://newtab');
+
+    result.current.onDeclineAccess();
+    await flushEffects();
+
+    expect(result.current.accessPromptDeclined).toBe(false);
+    expect(await fakeBrowser.storage.local.get('movar:accessPromptDeclined')).toEqual({});
   });
 });

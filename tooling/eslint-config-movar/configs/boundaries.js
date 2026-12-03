@@ -26,7 +26,7 @@ const SETTINGS_MESSAGE =
   'Direct `browser.storage.sync.*` is restricted. Go through `src/lib/settings.ts` so settings access stays typed (MovarSettings).';
 
 const LOCAL_MESSAGE =
-  'Direct `browser.storage.local.*` is restricted. Wrap reads/writes in the appropriate module under `src/lib/` (settings.ts / pause.ts / events.ts).';
+  'Direct `browser.storage.local.*` is restricted. Wrap reads/writes in the appropriate module under `src/lib/` (settings.ts / pause.ts / events.ts / site-access.ts).';
 
 /** @type {import("eslint").Linter.Config[]} */
 export const boundaries = [
@@ -52,12 +52,14 @@ export const boundaries = [
   // The wrapper modules themselves are the one allowed escape hatch.
   // native-settings.ts is the Safari App-Group bridge: it owns the device-local
   // `movar:nativeRev` reconcile cursor, so it needs the same direct-storage hatch.
+  // site-access.ts owns the per-host "Deny" list of the popup's access prompt.
   {
     files: [
       'src/lib/settings.ts',
       'src/lib/pause.ts',
       'src/lib/events.ts',
       'src/lib/native-settings.ts',
+      'src/lib/site-access.ts',
     ],
     rules: { 'no-restricted-syntax': 'off' },
   },

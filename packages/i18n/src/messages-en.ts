@@ -90,6 +90,21 @@ export interface Messages {
   /** Off-state hero title + subtitle. */
   offTitle: string;
   offMessage: string;
+  /** Popup prompt on a page Movar works on without host access (Chromium runs
+   *  the content script without the optional grant). Without access the
+   *  language rules that act before a page loads don't apply. */
+  siteAccessPrompt: {
+    /** Mono section header. */
+    title: string;
+    /** One sentence: what access adds. */
+    detail: string;
+    /** Grants every site. */
+    allSites: string;
+    /** Grants this page's origin only. */
+    thisSite: string;
+    /** Stops offering the prompt on this site. */
+    deny: string;
+  };
   hidden: {
     title: string;
     fromPickers: string;
@@ -350,6 +365,13 @@ export const messagesEn: Messages = {
   pausedNoEnd: 'No end time set',
   offTitle: 'Movar is off',
   offMessage: 'Nothing is being switched or hidden',
+  siteAccessPrompt: {
+    title: 'Site access',
+    detail: "Without access, Movar can't ask sites for your language before the page loads.",
+    allSites: 'All sites',
+    thisSite: 'This site',
+    deny: 'Deny',
+  },
   hidden: {
     title: 'On this page',
     fromPickers: 'Hidden from language switchers:',

@@ -168,6 +168,7 @@ function getHiddenSummary(): HiddenSummary {
     pageLang: lastPageLang,
     userOverride,
     switchSuppressed: isSwitchSuppressed(),
+    url: location.href,
   });
 }
 

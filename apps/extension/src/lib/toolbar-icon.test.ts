@@ -176,6 +176,36 @@ describe('refreshTabIcon', () => {
     expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '3' });
   });
 
+  it('resolves a snoozed site from the URL the content script reports when the tab URL is unreadable', async () => {
+    vi.mocked(isHostSnoozed).mockResolvedValue(Date.now() + 60_000);
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden({ url: PAGE }) as never);
+
+    await refreshTabIcon(TAB, UNREADABLE_TAB.url);
+
+    expect(isHostSnoozed).toHaveBeenCalledWith('example.com');
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('paused') });
+  });
+
+  it('resolves an exempt site from a pushed summary whose sender URL is unreadable', async () => {
+    seedSettings({ enabled: true, allowlist: ['example.com'] });
+    const send = vi.spyOn(browser.tabs, 'sendMessage');
+
+    await refreshTabIcon(TAB, UNREADABLE_TAB.url, makeHidden({ url: PAGE, languages: ['ru'] }));
+
+    expect(send).not.toHaveBeenCalled();
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('exempt') });
+  });
+
+  it('trusts a readable tab URL over the one the content script reports', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(
+      makeHidden({ url: 'https://other.example/' }) as never,
+    );
+
+    await refreshTabIcon(TAB, PAGE);
+
+    expect(isHostSnoozed).toHaveBeenCalledWith('example.com');
+  });
+
   it('keeps a silent unreadable tab active on the Chrome build (a non-web page)', async () => {
     vi.stubEnv('BROWSER', 'chrome');
     vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));

@@ -276,6 +276,7 @@ describe('corpus — picker fixtures (@movar/lang-pickers)', () => {
     'hotline-bare-div-picker',
     'bigfive-listbox',
     'solar-tech-sibling-backdrop-gate',
+    'testerscommunity-cookie-bounce',
   ] as const;
 
   for (const name of pickerFixtures) {

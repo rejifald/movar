@@ -1,5 +1,16 @@
 # @movar/extension
 
+## 1.10.1
+
+### Patch Changes
+
+- 3e93fa4: When the browser hasn't given Movar access to the page, the popup now says so and offers "Allow access" (Chrome, Firefox) or the Safari setting to change, instead of asking you to reload a page that a reload won't fix. The toolbar icon shows the same "needs a click" badge.
+- 9669933: Fix an endless reload loop on sites that send you back to the Russian page when Movar
+  follows their own language link (testerscommunity.com/ru, and other Next.js sites that
+  remember the last locale in a cookie). Movar now keeps track of where it already tried, so
+  the second attempt takes the site's language menu instead, and a slow background worker
+  can no longer hold up a language switch.
+
 ## 1.10.0
 
 ### Minor Changes

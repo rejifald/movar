@@ -4,7 +4,7 @@
     "score": 81,
     "grade": "B"
   },
-  "loc": 66926,
+  "loc": 66692,
   "suppressions": {
     "eslint": 51,
     "fallow": 22

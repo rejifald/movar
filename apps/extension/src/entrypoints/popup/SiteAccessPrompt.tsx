@@ -1,13 +1,19 @@
 import { useI18n } from '@movar/i18n';
 import { Button, Text } from '@movar/ui';
 
-interface SiteAccessPromptProps {
+export interface SiteAccessPromptActions {
   /** Request host access to every site. */
   onGrantAll: () => void;
   /** Request host access to this page's origin only. */
   onGrantSite: () => void;
   /** Stop offering the prompt on this site. */
   onDecline: () => void;
+}
+
+interface SiteAccessPromptProps {
+  /** The buttons' handlers; undefined renders nothing (the popup decides when
+   *  to offer the prompt in `resolvePopupView`). */
+  actions: SiteAccessPromptActions | undefined;
 }
 
 /**
@@ -17,12 +23,10 @@ interface SiteAccessPromptProps {
  * (docs/site-access-without-grant.md). Shown only where the browser can raise
  * its own prompt; the decision to show it lives in `resolvePopupView`.
  */
-export function SiteAccessPrompt({
-  onGrantAll,
-  onGrantSite,
-  onDecline,
-}: Readonly<SiteAccessPromptProps>) {
+export function SiteAccessPrompt({ actions }: Readonly<SiteAccessPromptProps>) {
   const { t } = useI18n();
+  if (actions == null) return null;
+  const { onGrantAll, onGrantSite, onDecline } = actions;
   const copy = t.siteAccessPrompt;
 
   return (

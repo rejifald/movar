@@ -17,6 +17,7 @@ import type { HeroState } from './StatusHeader';
 import { HiddenPanel } from './HiddenPanel';
 import { PauseControls } from './PauseControls';
 import { SiteAccessPrompt } from './SiteAccessPrompt';
+import type { SiteAccessPromptActions } from './SiteAccessPrompt';
 import { POPUP_WIDTH_CLASS } from './popup-shell';
 import { ContentToggle } from '@movar/options-ui';
 import { Button } from '@movar/ui';
@@ -221,6 +222,18 @@ function siteActions(
   };
 }
 
+/** The site-access prompt's buttons, or undefined when the prompt shouldn't
+ *  show: the view doesn't offer it, or the browser can't raise its own prompt
+ *  (Safari, where both grant handlers are undefined). */
+function accessPromptActions(
+  view: PopupView,
+  handlers: Pick<PopupController, 'onGrantAccess' | 'onGrantSiteAccess' | 'onDeclineAccess'>,
+): SiteAccessPromptActions | undefined {
+  const { onGrantAccess, onGrantSiteAccess, onDeclineAccess } = handlers;
+  if (!view.offerAccess || onGrantAccess == null || onGrantSiteAccess == null) return undefined;
+  return { onGrantAll: onGrantAccess, onGrantSite: onGrantSiteAccess, onDecline: onDeclineAccess };
+}
+
 /**
  * Split out so `useI18n()` resolves under the provider above — calling it from
  * the same component that mounts `I18nProvider` would read the default context.
@@ -288,13 +301,9 @@ function PopupBody({
         actions={{ onReloadTab, onGrantAccess, onEnableForSite, onTurnOn, onResumeSite }}
       />
 
-      {view.offerAccess && onGrantAccess && onGrantSiteAccess ? (
-        <SiteAccessPrompt
-          onGrantAll={onGrantAccess}
-          onGrantSite={onGrantSiteAccess}
-          onDecline={onDeclineAccess}
-        />
-      ) : null}
+      <SiteAccessPrompt
+        actions={accessPromptActions(view, { onGrantAccess, onGrantSiteAccess, onDeclineAccess })}
+      />
 
       {hero?.kind === 'blocked' ? (
         <BlockedSiteReport

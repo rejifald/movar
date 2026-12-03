@@ -116,29 +116,22 @@ function pageLangVerdict(lang: LanguageCode | null, settings: MovarSettings): He
  *  fine here — nothing to hide, or nothing more it can do), a live concealment is
  *  `blocking`, a per-host snooze reuses `paused`, reload and noAccess share
  *  `attention` (both need a click from the user before Movar can work here), and
- *  exempt keeps its own badge. */
+ *  exempt keeps its own badge. A table rather than a switch: `satisfies Record`
+ *  keeps it exhaustive (a new hero kind is a compile error) at cyclomatic 1. */
+const HERO_ICON_STATE = {
+  hiding: 'blocking',
+  reload: 'attention',
+  noAccess: 'attention',
+  exempt: 'exempt',
+  snoozed: 'paused',
+  served: 'active',
+  clean: 'active',
+  blocked: 'active',
+  noPage: 'active',
+} as const satisfies Record<HeroState['kind'], ActionIconState>;
+
 function heroToActionIconState(hero: HeroState): ActionIconState {
-  switch (hero.kind) {
-    case 'hiding': {
-      return 'blocking';
-    }
-    case 'reload':
-    case 'noAccess': {
-      return 'attention';
-    }
-    case 'exempt': {
-      return 'exempt';
-    }
-    case 'snoozed': {
-      return 'paused';
-    }
-    case 'served':
-    case 'clean':
-    case 'blocked':
-    case 'noPage': {
-      return 'active';
-    }
-  }
+  return HERO_ICON_STATE[hero.kind];
 }
 
 /**

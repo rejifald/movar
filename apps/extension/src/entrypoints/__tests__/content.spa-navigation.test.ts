@@ -356,6 +356,51 @@ describe('SPA / history location-change re-trigger', () => {
     }
   });
 
+  // Reported bug (testerscommunity.com/ru, a Next.js site): Movar's own
+  // cross-document `location.replace('/')` fires a Navigation-API `navigate`
+  // event, and WXT's watcher adopts `/` as its `lastUrl` although that
+  // navigation never commits in this document. Next.js hydration then runs
+  // `history.replaceState(…, '/ru')` — a same-URL, same-document navigation —
+  // which WXT reports as `/ → /ru`. Trusting that drifted `oldUrl` read as a
+  // pathname change and wiped the loop guard the replace had just armed, so the
+  // server's 307 back to `/ru` found it empty and redirected again, forever.
+  it('a same-URL replaceState after our own cross-document replace keeps the loop guard', async () => {
+    sessionStorage.clear();
+    const live = { current: { ...defaultSettings, contentModification: false } };
+    const ru = 'https://www.testerscommunity.com/ru';
+    const root = 'https://www.testerscommunity.com/';
+    const fakeLocation = {
+      href: ru,
+      hostname: 'www.testerscommunity.com',
+      protocol: 'https:',
+      pathname: '/ru',
+      replace: vi.fn(),
+      reload: vi.fn(),
+    };
+    const originalLocation = globalThis.location;
+    Object.defineProperty(globalThis, 'location', { configurable: true, value: fakeLocation });
+    try {
+      // The switch ladder armed the guard and called location.replace('/').
+      markAttempt(ru);
+      // WXT dispatches the cross-document navigate event (pre-commit; this
+      // document stays on /ru until the response unloads it).
+      runtime.handleLocationChange(live, new URL(root), new URL(ru));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      // Hydration's replaceState('/ru') arrives post-commit with the drifted
+      // oldUrl WXT recorded for the navigation that never landed.
+      runtime.handleLocationChange(live, new URL(ru), new URL(root));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+
+      expect(getAttemptedUrls()).toContain(ru);
+    } finally {
+      Object.defineProperty(globalThis, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+      sessionStorage.clear();
+    }
+  });
+
   it('keeps a prior "Show everything" override on a query-only SPA change', () => {
     runtime.restoreAll();
     expect(runtime.getHiddenSummary().userOverride).toBe(true);

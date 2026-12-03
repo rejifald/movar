@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { MockInstance } from 'vitest';
 import { browser } from 'wxt/browser';
 import type { CorrectionEvent } from '@movar/events';
 import {
@@ -194,6 +195,38 @@ describe('logCorrections send path (content → background)', () => {
     const send = vi.spyOn(browser.runtime, 'sendMessage');
     await logCorrections([]);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  // Every language switch awaits the correction log right before navigating. A
+  // cold or busy service worker can take seconds to reply, and waiting on that
+  // reply held the switch on the blocked page (testerscommunity.com/ru).
+  it('resolves once the message is posted, without waiting for the background reply', async () => {
+    // A reply that never arrives: the send itself never settles. Widened the
+    // same way content.capabilities.test.ts does — fakeBrowser types
+    // sendMessage's return as void.
+    const send = vi.spyOn(browser.runtime, 'sendMessage') as unknown as MockInstance<
+      (message: unknown) => Promise<unknown>
+    >;
+    send.mockImplementation(async () => {
+      await new Promise<never>(() => {});
+    });
+    const outcome = await Promise.race([
+      logCorrection(event(Date.now())).then(() => 'resolved'),
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve('stalled');
+        }, 20);
+      }),
+    ]);
+    expect(outcome).toBe('resolved');
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('swallows a send that throws synchronously (invalidated context)', async () => {
+    vi.spyOn(browser.runtime, 'sendMessage').mockImplementation(() => {
+      throw new Error('Extension context invalidated.');
+    });
+    await expect(logCorrections([event(Date.now())])).resolves.toBeUndefined();
   });
 
   it('swallows a send failure (fire-and-forget stats log)', async () => {

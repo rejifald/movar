@@ -260,6 +260,23 @@ describe('App', () => {
     expect(screen.queryByText(messagesEn.report.blockedSite.link)).toBeNull();
   });
 
+  it('shows the no-access hero when the tab is silent and Movar lacks host access', async () => {
+    await seed({ priority: ['en'] }, 'https://prom.ua/ua/');
+    spyTabsSendMessage().mockRejectedValue(new Error('Receiving end does not exist'));
+    // fake-browser types `permissions.contains` as resolving `void`; widen it.
+    (
+      vi.spyOn(browser.permissions, 'contains') as unknown as MockInstance<() => Promise<boolean>>
+    ).mockResolvedValue(false);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText(messagesEn.pageStatus.noAccessTitle)).toBeTruthy();
+    });
+    expect(screen.getByRole('button', { name: messagesEn.pageStatus.noAccessCta })).toBeTruthy();
+    expect(screen.queryByText(messagesEn.pageStatus.reload)).toBeNull();
+  });
+
   it('treats a non-web tab as no-page (reportUrl null → hasPage false)', async () => {
     await seed({ priority: ['en'] }, null); // chrome://newtab → activeTabUrl returns null
 

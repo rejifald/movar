@@ -93,7 +93,8 @@ export const ACTION_ICON_STATES: readonly ActionIconStateMeta[] = [
   {
     key: 'attention',
     label: 'Attention',
-    summary: 'Needs a click — reload to start on this tab, or the popup hit an error.',
+    summary:
+      'Needs a click — reload to start on this tab, allow Movar access to the site, or the popup hit an error.',
   },
 ];
 

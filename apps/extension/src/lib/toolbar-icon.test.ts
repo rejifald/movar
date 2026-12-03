@@ -65,7 +65,12 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
+
+/** A tab whose URL the extension can't read — no `tabs` permission and no host
+ *  access to it (Chromium/Firefox without the `<all_urls>` grant). */
+const UNREADABLE_TAB: { id: number; url?: string } = { id: TAB };
 
 describe('refreshTabIcon', () => {
   it('sets the blocking icon + count badge when the content script is concealing', async () => {
@@ -151,14 +156,68 @@ describe('refreshTabIcon', () => {
     expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '' });
   });
 
-  it('sets the active icon on a non-web tab without querying', async () => {
-    const sendMessage = vi.spyOn(browser.tabs, 'sendMessage');
+  it('sets the active icon on a non-web tab that does not answer', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
 
     await refreshTabIcon(TAB, 'chrome://newtab');
 
-    expect(sendMessage).not.toHaveBeenCalled();
     expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('active') });
     expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '' });
+  });
+
+  it('queries a tab with no readable URL: Chromium injects there without the optional grant', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(
+      makeHidden({ feedCurtained: 3 }) as never,
+    );
+
+    await refreshTabIcon(TAB, UNREADABLE_TAB.url);
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('blocking') });
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '3' });
+  });
+
+  it('keeps a silent unreadable tab active on the Chrome build (a non-web page)', async () => {
+    vi.stubEnv('BROWSER', 'chrome');
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    const contains = vi.fn().mockResolvedValue(false);
+    vi.spyOn(browser.permissions, 'contains').mockImplementation(contains);
+
+    await refreshTabIcon(TAB, UNREADABLE_TAB.url);
+
+    expect(contains).not.toHaveBeenCalled();
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('active') });
+  });
+
+  it('sets attention when the tab is silent and Movar has no access to every site', async () => {
+    vi.stubEnv('BROWSER', 'firefox');
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    const contains = vi.fn().mockResolvedValue(false);
+    vi.spyOn(browser.permissions, 'contains').mockImplementation(contains);
+
+    await refreshTabIcon(TAB, UNREADABLE_TAB.url);
+
+    expect(contains).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
+  });
+
+  it('checks the tab origin, not every site, when the URL is readable', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    const contains = vi.fn().mockResolvedValue(false);
+    vi.spyOn(browser.permissions, 'contains').mockImplementation(contains);
+
+    await refreshTabIcon(TAB, PAGE);
+
+    expect(contains).toHaveBeenCalledWith({ origins: [`${new URL(PAGE).origin}/*`] });
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
+  });
+
+  it('skips the access check when the content script answered', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden() as never);
+    const contains = vi.spyOn(browser.permissions, 'contains');
+
+    await refreshTabIcon(TAB, PAGE);
+
+    expect(contains).not.toHaveBeenCalled();
   });
 });
 

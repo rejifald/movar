@@ -89,6 +89,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('usePopupController bootstrap', () => {
@@ -558,5 +559,98 @@ describe('per-site snooze', () => {
     await flushEffects();
     expect(result.current.snoozedUntil).toBeNull();
     expect(await fakeBrowser.storage.local.get('movar:snoozedHosts')).toEqual({});
+  });
+});
+
+describe('site access', () => {
+  /** wxt's fake-browser types `permissions.contains`/`request` as resolving
+   *  `void`; widen the spies to the real boolean answer (same widening as the
+   *  `tabs.*` spies above). */
+  type PermissionsSpy = MockInstance<(p: { origins: string[] }) => Promise<boolean>>;
+
+  function spyPermission(name: 'contains' | 'request', held: boolean): PermissionsSpy {
+    const spy = vi.spyOn(browser.permissions, name) as unknown as PermissionsSpy;
+    spy.mockResolvedValue(held);
+    return spy;
+  }
+
+  function stubContains(held: boolean): PermissionsSpy {
+    return spyPermission('contains', held);
+  }
+
+  it('reads access for the tab origin when its content script stays silent', async () => {
+    const contains = stubContains(false);
+    const { result } = await mount({ priority: ['en'] }, 'https://prom.ua/ua/');
+
+    await waitFor(() => {
+      expect(result.current.siteAccess).toBe('missing');
+    });
+    expect(contains).toHaveBeenCalledWith({ origins: ['https://prom.ua/*'] });
+  });
+
+  it('reads access for every site when the tab URL is unreadable', async () => {
+    vi.stubEnv('BROWSER', 'firefox');
+    const contains = stubContains(false);
+    const { result } = await mount({ priority: ['en'] }, null);
+
+    await waitFor(() => {
+      expect(result.current.siteAccess).toBe('missing');
+    });
+    expect(contains).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
+  });
+
+  it('skips the access read when the content script answered', async () => {
+    const contains = stubContains(false);
+    sendMessageSpy.mockResolvedValue(hiddenSummary);
+    const { result } = await mount({ priority: ['en'] });
+
+    await waitFor(() => {
+      expect(result.current.hidden).toEqual(hiddenSummary);
+    });
+    expect(result.current.siteAccess).toBe('unknown');
+    expect(contains).not.toHaveBeenCalled();
+  });
+
+  it('stays unknown when the check throws (fakeBrowser does not implement it)', async () => {
+    const { result } = await mount({ priority: ['en'] });
+    await waitFor(() => {
+      expect(result.current.reportUrl).not.toBeNull();
+    });
+    expect(result.current.siteAccess).toBe('unknown');
+  });
+
+  it('onGrantAccess requests every site, then reloads the tab on a grant', async () => {
+    stubContains(false);
+    const request = spyPermission('request', true);
+    const { result } = await mount({ priority: ['en'] });
+
+    expect(result.current.onGrantAccess).toBeDefined();
+    result.current.onGrantAccess?.();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledWith(TAB_ID);
+    });
+    expect(request).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('onGrantAccess re-reads access and does not reload when the user declines', async () => {
+    const contains = stubContains(false);
+    spyPermission('request', false);
+    const { result } = await mount({ priority: ['en'] });
+    await waitFor(() => {
+      expect(result.current.siteAccess).toBe('missing');
+    });
+    contains.mockClear();
+
+    result.current.onGrantAccess?.();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(contains).toHaveBeenCalledTimes(1);
+    });
+    expect(result.current.siteAccess).toBe('missing');
+    expect(reloadSpy).not.toHaveBeenCalled();
   });
 });

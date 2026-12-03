@@ -4,6 +4,7 @@ import {
   EyeOff,
   Globe,
   Info,
+  Lock,
   Pause,
   Power,
   RotateCw,
@@ -18,6 +19,7 @@ import { iconSize } from '@movar/theme';
 import { BrandMark, Button, Text } from '@movar/ui';
 import type { HiddenSummary } from '../../lib/messaging';
 import type { PauseState } from '../../lib/pause';
+import type { SiteAccess } from '../../lib/site-access';
 import { getActivityState, resolveHero } from '../../lib/status-resolver';
 import type { ActivityState, HeroState } from '../../lib/status-resolver';
 import { useI18n, makeLanguageDisplay } from '@movar/i18n';
@@ -45,6 +47,10 @@ function formatPausedUntil(state: PauseState, t: Messages, locale: ResolvedLocal
 export interface HeroActions {
   /** Reload the active tab (so the content script runs / re-runs). */
   onReloadTab: () => void;
+  /** Raise the browser's host-access prompt (no-access hero). Undefined where
+   *  there is none (Safari): the hero then says where to allow Movar and offers
+   *  a reload for after. */
+  onGrantAccess?: (() => void) | undefined;
   /** Remove the active site from the exempt list, then reload it. */
   onEnableForSite: () => void;
   /** Turn Movar on globally (off-state CTA), then reload so it runs here. */
@@ -75,6 +81,8 @@ interface HeroViewCtx {
   actions: HeroActions;
   /** Popup locale — formats the snoozed hero's "until" date in the UI locale. */
   locale: ResolvedLocale;
+  /** iOS popup — picks the Settings-app path in the Safari no-access guidance. */
+  isIOS: boolean;
 }
 
 /** Per-kind hero-view builders. The `satisfies` clause keeps this exhaustive (a
@@ -114,6 +122,7 @@ const HERO_VIEWS = {
     cta: { label: t.pageStatus.reloadCta, onClick: actions.onReloadTab },
     showChain: false,
   }),
+  noAccess: (_hero, ctx) => noAccessView(ctx),
   exempt: (hero, { t, actions }) => ({
     icon: CircleSlash,
     tone: 'muted',
@@ -140,18 +149,38 @@ const HERO_VIEWS = {
   [K in HeroState['kind']]: (hero: Extract<HeroState, { kind: K }>, ctx: HeroViewCtx) => HeroView;
 };
 
+/** The no-access hero. Where the browser can prompt for host access
+ *  (Chromium, Firefox), the CTA raises that prompt. Safari grants access only in
+ *  its own settings, so the detail says where — the same path the onboarding
+ *  access step gives — and the CTA reloads the page for after. */
+function noAccessView({ t, actions, isIOS }: HeroViewCtx): HeroView {
+  const base: HeroView = {
+    icon: Lock,
+    tone: 'muted',
+    title: t.pageStatus.noAccessTitle,
+    showChain: false,
+  };
+  if (actions.onGrantAccess) {
+    return {
+      ...base,
+      detail: t.pageStatus.noAccessDetail,
+      cta: { label: t.pageStatus.noAccessCta, onClick: actions.onGrantAccess },
+    };
+  }
+  const guide = isIOS ? t.onboarding.access.safariIos : t.onboarding.access.safari;
+  return {
+    ...base,
+    detail: guide.body,
+    cta: { label: t.pageStatus.reloadCta, onClick: actions.onReloadTab },
+  };
+}
+
 /** Resolve copy + iconography + action for a hero state via the exhaustive
  *  per-kind table above. The cast bridges the indexed union of builders to a
  *  single call signature — sound because `hero.kind` selects its own builder. */
-function heroView(
-  hero: HeroState,
-  t: Messages,
-  displayName: (code: LanguageCode) => string,
-  actions: HeroActions,
-  locale: ResolvedLocale,
-): HeroView {
+function heroView(hero: HeroState, ctx: HeroViewCtx): HeroView {
   const build = HERO_VIEWS[hero.kind] as (hero: HeroState, ctx: HeroViewCtx) => HeroView;
-  return build(hero, { t, displayName, actions, locale });
+  return build(hero, ctx);
 }
 
 function badgeClass(tone: HeroView['tone']): string {
@@ -243,7 +272,13 @@ export interface StatusHeaderProps {
   hasPage: boolean;
   /** Epoch-ms the active host's snooze ends, or null when not snoozed. */
   snoozedUntil: number | null;
-  /** CTAs surfaced by terminal hero states (reload, un-exempt, turn on, resume). */
+  /** Host access to the active tab; `missing` resolves the no-access hero.
+   *  Defaults `unknown` (today's reload prompt) for callers that never read it. */
+  siteAccess?: SiteAccess;
+  /** iOS popup — picks the Settings-app path in the Safari no-access guidance. */
+  isIOS?: boolean;
+  /** CTAs surfaced by terminal hero states (reload, grant access, un-exempt,
+   *  turn on, resume). */
   actions: HeroActions;
 }
 
@@ -256,6 +291,8 @@ export function StatusHeader({
   disabledUntilUpdate = false,
   hasPage,
   snoozedUntil,
+  siteAccess = 'unknown',
+  isIOS = false,
   actions,
 }: Readonly<StatusHeaderProps>) {
   const { t, locale } = useI18n();
@@ -293,10 +330,19 @@ export function StatusHeader({
       pause={pause}
       hero={
         state === 'active'
-          ? resolveHero(hidden, exempt, hasPage, settings, snoozedUntil, disabledUntilUpdate)
+          ? resolveHero(
+              hidden,
+              exempt,
+              hasPage,
+              settings,
+              snoozedUntil,
+              disabledUntilUpdate,
+              siteAccess,
+            )
           : null
       }
       actions={actions}
+      isIOS={isIOS}
       priority={settings.priority}
       locale={locale}
       t={t}
@@ -311,6 +357,7 @@ interface ActivityBodyProps {
    *  view here). */
   hero: HeroState | null;
   actions: HeroActions;
+  isIOS: boolean;
   priority: LanguageCode[];
   locale: ResolvedLocale;
   t: Messages;
@@ -327,14 +374,11 @@ function resolveActivityView(
   state: ActivityState,
   hero: HeroState | null,
   pause: PauseState,
-  displayName: (code: LanguageCode) => string,
-  actions: HeroActions,
-  t: Messages,
-  locale: ResolvedLocale,
+  ctx: HeroViewCtx,
 ): HeroView {
-  if (state === 'active' && hero) return heroView(hero, t, displayName, actions, locale);
-  if (state === 'paused') return pausedView(pause, t, locale);
-  return offView(t, actions);
+  if (state === 'active' && hero) return heroView(hero, ctx);
+  if (state === 'paused') return pausedView(pause, ctx.t, ctx.locale);
+  return offView(ctx.t, ctx.actions);
 }
 
 function ActivityBody({
@@ -342,13 +386,14 @@ function ActivityBody({
   pause,
   hero,
   actions,
+  isIOS,
   priority,
   locale,
   t,
 }: Readonly<ActivityBodyProps>) {
   const active = state === 'active';
   const displayName = makeLanguageDisplay(locale);
-  const view = resolveActivityView(state, hero, pause, displayName, actions, t, locale);
+  const view = resolveActivityView(state, hero, pause, { t, displayName, actions, locale, isIOS });
 
   return (
     <section

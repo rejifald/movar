@@ -9,6 +9,7 @@ import { iconSize } from '@movar/theme';
 import { cn } from '@movar/ui';
 import type { PauseState } from '../../lib/pause';
 import type { HiddenSummary } from '../../lib/messaging';
+import type { SiteAccess } from '../../lib/site-access';
 import { hostMatchesAllowlist } from '../../lib/host-match';
 import { VersionLink } from '../../lib/version-link';
 import { StatusHeader, resolveHero } from './StatusHeader';
@@ -155,13 +156,23 @@ export function resolvePopupView(
   /** Active host was turned off from the crash screen (cleared on the next
    *  update) — folds into `exempt` alongside the permanent allowlist. */
   disabledUntilUpdate = false,
+  /** Host access to the active tab — `missing` resolves the no-access hero. */
+  siteAccess: SiteAccess = 'unknown',
 ): PopupView {
   const host = reportUrl == null ? null : new URL(reportUrl).hostname;
   const exempt =
     host != null && (hostMatchesAllowlist(host, settings.allowlist) || disabledUntilUpdate);
   const active = settings.enabled && !pause.paused;
   const hero = active
-    ? resolveHero(hidden, exempt, reportUrl !== null, settings, snoozedUntil, disabledUntilUpdate)
+    ? resolveHero(
+        hidden,
+        exempt,
+        reportUrl !== null,
+        settings,
+        snoozedUntil,
+        disabledUntilUpdate,
+        siteAccess,
+      )
     : null;
   const canSnooze = reportUrl !== null && !exempt && snoozedUntil == null;
   // Exempt is offerable on a real web page that isn't already exempt AND whose
@@ -198,6 +209,7 @@ function PopupBody({
   reportUrl,
   snoozedUntil,
   disabledUntilUpdate,
+  siteAccess,
   onTurnOn,
   onToggleContentModification,
   onConcealModeChange,
@@ -206,6 +218,7 @@ function PopupBody({
   onRestore,
   onRetrySwitch,
   onReloadTab,
+  onGrantAccess,
   onEnableForSite,
   onExemptSite,
   onOpenSettings,
@@ -220,6 +233,7 @@ function PopupBody({
     reportUrl,
     snoozedUntil,
     disabledUntilUpdate,
+    siteAccess,
   );
   const { exempt, hero } = view;
 
@@ -242,7 +256,9 @@ function PopupBody({
         disabledUntilUpdate={disabledUntilUpdate}
         hasPage={reportUrl !== null}
         snoozedUntil={snoozedUntil}
-        actions={{ onReloadTab, onEnableForSite, onTurnOn, onResumeSite }}
+        siteAccess={siteAccess}
+        isIOS={isIOS}
+        actions={{ onReloadTab, onGrantAccess, onEnableForSite, onTurnOn, onResumeSite }}
       />
 
       {hero?.kind === 'blocked' ? (

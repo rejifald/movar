@@ -71,8 +71,8 @@ describe('resolveHero', () => {
     });
   });
 
-  it('reports noPage on a non-web tab', () => {
-    expect(resolveHero(hiddenSummary(), false, false, settings())).toEqual({ kind: 'noPage' });
+  it('reports noPage on a non-web tab (no URL, no content-script answer)', () => {
+    expect(resolveHero(null, false, false, settings())).toEqual({ kind: 'noPage' });
   });
 
   it('reports reload when no content script answered', () => {
@@ -197,7 +197,7 @@ describe('StatusHeader', () => {
     });
 
     it('noPage: shows the open-a-website message with no chain or CTA', () => {
-      renderHeader({ hasPage: false });
+      renderHeader({ hasPage: false, hidden: null });
       expect(screen.getByText(messagesEn.pageStatus.noPage)).toBeTruthy();
       expect(screen.queryByText(`${messagesEn.priorityLabel}:`, { exact: false })).toBeNull();
       expect(screen.queryByRole('button')).toBeNull();
@@ -210,6 +210,40 @@ describe('StatusHeader', () => {
       expect(screen.getByText(messagesEn.pageStatus.reload)).toBeTruthy();
       await userEvent.click(screen.getByRole('button', { name: messagesEn.pageStatus.reloadCta }));
       expect(onReloadTab).toHaveBeenCalledTimes(1);
+    });
+
+    it('noAccess: says Movar cannot read the page and fires onGrantAccess', async () => {
+      const onGrantAccess = vi.fn();
+      const onReloadTab = vi.fn();
+      renderHeader({
+        hidden: null,
+        siteAccess: 'missing',
+        actions: noopActions({ onGrantAccess, onReloadTab }),
+      });
+
+      expect(screen.getByText(messagesEn.pageStatus.noAccessTitle)).toBeTruthy();
+      expect(screen.getByText(messagesEn.pageStatus.noAccessDetail)).toBeTruthy();
+      expect(screen.queryByText(messagesEn.pageStatus.reload)).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: messagesEn.pageStatus.noAccessCta }),
+      );
+      expect(onGrantAccess).toHaveBeenCalledTimes(1);
+      expect(onReloadTab).not.toHaveBeenCalled();
+    });
+
+    it('noAccess without a prompt (Safari): says where to allow Movar, CTA reloads', async () => {
+      const onReloadTab = vi.fn();
+      renderHeader({ hidden: null, siteAccess: 'missing', actions: noopActions({ onReloadTab }) });
+
+      expect(screen.getByText(messagesEn.pageStatus.noAccessTitle)).toBeTruthy();
+      expect(screen.getByText(messagesEn.onboarding.access.safari.body)).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: messagesEn.pageStatus.reloadCta }));
+      expect(onReloadTab).toHaveBeenCalledTimes(1);
+    });
+
+    it('noAccess on iOS Safari: gives the Settings-app path', () => {
+      renderHeader({ hidden: null, siteAccess: 'missing', isIOS: true });
+      expect(screen.getByText(messagesEn.onboarding.access.safariIos.body)).toBeTruthy();
     });
 
     it('hiding: titles with the concealed language names and shows the chain', () => {

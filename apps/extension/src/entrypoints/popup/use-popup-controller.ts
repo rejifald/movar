@@ -17,6 +17,8 @@ import {
 import type { PauseDuration, PauseState } from '../../lib/pause';
 import { getSettings, setSettings as persistSettings } from '../../lib/settings';
 import { hostMatchesAllowlist } from '../../lib/host-match';
+import { canRequestSiteAccess, readSiteAccess, requestSiteAccess } from '../../lib/site-access';
+import type { SiteAccess } from '../../lib/site-access';
 
 // openOptionsPage() naturally collapses the popup in Chrome and Firefox because
 // focus shifts to the options surface — no explicit window.close() needed.
@@ -36,7 +38,8 @@ async function sendToActiveTab<T>(message: unknown): Promise<T | null> {
   try {
     return await browser.tabs.sendMessage(id, message);
   } catch {
-    // Content script not present (chrome://, store pages, fresh installs before reload).
+    // Content script not present (chrome://, store pages, fresh installs before
+    // reload, or no host access — `siteAccess` tells that last one apart).
     return null;
   }
 }
@@ -64,11 +67,15 @@ interface PopupSnapshot {
   /** Active host was turned off from the crash screen (cleared on the next
    *  Movar update). */
   disabledUntilUpdate: boolean;
+  /** Host access to the active tab — read only when its content script stayed
+   *  silent, else `unknown` (it can't change the hero then). */
+  siteAccess: SiteAccess;
   setSettings: (next: MovarSettings) => void;
   setPause: (next: PauseState) => void;
   setHidden: (next: HiddenSummary | null) => void;
   setSnoozedUntil: (next: number | null) => void;
   setDisabledUntilUpdate: (next: boolean) => void;
+  setSiteAccess: (next: SiteAccess) => void;
 }
 
 /** The active page's host, or null on a non-web tab. */
@@ -90,13 +97,16 @@ function usePopupSnapshot(): PopupSnapshot {
   const [reportUrl, setReportUrl] = useState<string | null>(null);
   const [snoozedUntil, setSnoozedUntil] = useState<number | null>(null);
   const [disabledUntilUpdate, setDisabledUntilUpdate] = useState(false);
+  const [siteAccess, setSiteAccess] = useState<SiteAccess>('unknown');
 
   const refresh = useCallback(async () => {
     setSettings(await getSettings());
     setPause(await getPauseState());
-    setHidden(await sendToActiveTab<HiddenSummary>({ type: 'movar:getHidden' }));
+    const summary = await sendToActiveTab<HiddenSummary>({ type: 'movar:getHidden' });
+    setHidden(summary);
     const url = await activeTabUrl();
     setReportUrl(url);
+    setSiteAccess(summary == null ? await readSiteAccess(url) : 'unknown');
     const host = hostOf(url);
     setSnoozedUntil(host == null ? null : await isHostSnoozed(host));
     setDisabledUntilUpdate(host == null ? false : await isHostDisabledUntilUpdate(host));
@@ -120,11 +130,13 @@ function usePopupSnapshot(): PopupSnapshot {
     reportUrl,
     snoozedUntil,
     disabledUntilUpdate,
+    siteAccess,
     setSettings,
     setPause,
     setHidden,
     setSnoozedUntil,
     setDisabledUntilUpdate,
+    setSiteAccess,
   };
 }
 
@@ -141,6 +153,8 @@ export interface PopupController {
   /** Active host was turned off from the crash screen (cleared on the next
    *  Movar update). */
   disabledUntilUpdate: boolean;
+  /** Host access to the active tab; `missing` picks the no-access hero. */
+  siteAccess: SiteAccess;
   onTurnOn: () => void;
   onToggleContentModification: (next: boolean) => void;
   onConcealModeChange: (next: ConcealMode) => void;
@@ -150,6 +164,10 @@ export interface PopupController {
   /** Clear the tab's session guards and reload so Movar re-attempts the switch. */
   onRetrySwitch: () => void;
   onReloadTab: () => void;
+  /** Raise the browser's host-access prompt for every site, then reload the tab
+   *  on a grant. Undefined where the browser has no such prompt (Safari): the
+   *  no-access hero then shows where to allow Movar instead. */
+  onGrantAccess: (() => void) | undefined;
   onEnableForSite: () => void;
   /** Permanently exempt the active host (add it to the allowlist), then reload. */
   onExemptSite: () => void;
@@ -174,10 +192,12 @@ export function usePopupController(): PopupController {
     reportUrl,
     snoozedUntil,
     disabledUntilUpdate,
+    siteAccess,
     setSettings,
     setPause,
     setHidden,
     setSnoozedUntil,
+    setSiteAccess,
   } = usePopupSnapshot();
 
   const updateSettings = async (next: MovarSettings): Promise<void> => {
@@ -256,6 +276,21 @@ export function usePopupController(): PopupController {
     setSnoozedUntil(await isHostSnoozed(host));
   };
 
+  // "Allow access" on the no-access hero. `requestSiteAccess` is the first call,
+  // with no await before it, so the prompt still runs inside the click's user
+  // gesture (Firefox rejects a request made after one). A grant reloads the tab,
+  // since the content script only injects on the next load. A refusal re-reads
+  // access so the hero reflects what the browser holds now. Firefox may close
+  // the popup while its prompt is up; the grant still lands, and the next popup
+  // shows the reload hero.
+  const handleGrantAccess = async () => {
+    if (await requestSiteAccess()) {
+      await reloadActiveTab();
+      return;
+    }
+    setSiteAccess(await readSiteAccess(reportUrl));
+  };
+
   const handleResumeSite = async () => {
     const host = hostOf(reportUrl);
     if (host == null) return;
@@ -270,6 +305,7 @@ export function usePopupController(): PopupController {
     reportUrl,
     snoozedUntil,
     disabledUntilUpdate,
+    siteAccess,
     onTurnOn: () => void handleTurnOn(),
     onToggleContentModification: (next) =>
       void updateSettings({ ...settings, contentModification: next }),
@@ -279,6 +315,7 @@ export function usePopupController(): PopupController {
     onRestore: () => void handleRestore(),
     onRetrySwitch: () => void retrySwitchInActiveTab(),
     onReloadTab: () => void reloadActiveTab(),
+    onGrantAccess: canRequestSiteAccess() ? () => void handleGrantAccess() : undefined,
     onEnableForSite: () => void handleEnableForSite(),
     onExemptSite: () => void handleExemptSite(),
     onOpenSettings: () => void openSettings(),

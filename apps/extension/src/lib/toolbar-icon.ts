@@ -23,6 +23,7 @@ import { concealedCount } from './messaging';
 import type { HiddenSummary, MovarMessage } from './messaging';
 import { getPauseState, isHostDisabledUntilUpdate, isHostSnoozed } from './pause';
 import { getSettings } from './settings';
+import { readSiteAccess } from './site-access';
 import { resolveActionIconState } from './status-resolver';
 
 /** Accent/forest for the count badge — matches the `blocking` badge disc. */
@@ -47,8 +48,9 @@ function toHttpUrl(url: string | undefined): string | null {
 }
 
 /** Ask a tab's content script what it's currently hiding. Null when nothing
- *  answers (non-web tab, or the content script hasn't run yet) — which
- *  `resolveActionIconState` reads as the `attention` (reload) posture. On a tab
+ *  answers (non-web tab, no host access, or the content script hasn't run yet)
+ *  — which `resolveActionIconState` reads as the `attention` posture on a web
+ *  tab or one Movar has no access to. On a tab
  *  that's still loading that null is a transient, not a real reload prompt; see
  *  the `loading` guard in {@link refreshTabIcon}. */
 async function queryHidden(tabId: number): Promise<HiddenSummary | null> {
@@ -101,14 +103,15 @@ export async function refreshTabIcon(
     host == null ? null : isHostSnoozed(host),
     host == null ? false : isHostDisabledUntilUpdate(host),
   ]);
-  // A push may supply `hidden`; when it didn't (`undefined`), pull it for an http
-  // tab (a non-web tab has no content script to answer).
-  let summary: HiddenSummary | null;
-  if (hidden === undefined) {
-    summary = target == null ? null : await queryHidden(tabId);
-  } else {
-    summary = hidden;
-  }
+  // A push may supply `hidden`; when it didn't (`undefined`), pull it. The pull
+  // runs even without a readable URL: Chromium hides the URL of a tab Movar
+  // lacks the optional host grant for, yet still injects the content script
+  // there. A non-web tab just fails the message and reads as null.
+  const summary = hidden === undefined ? await queryHidden(tabId) : hidden;
+  // Host access matters only when nothing answered — it splits "reload" from
+  // "Movar can't see this page" (both `attention`), and makes an unreadable tab
+  // Movar has no access to read as `attention` rather than a plain non-web tab.
+  const siteAccess = summary == null ? await readSiteAccess(target) : 'unknown';
   const state = resolveActionIconState(
     settings,
     pause.paused,
@@ -116,6 +119,7 @@ export async function refreshTabIcon(
     target,
     snoozedUntil,
     disabledUntilUpdate,
+    siteAccess,
   );
 
   // Don't flash the red `attention` icon at a tab that's merely mid-load (its

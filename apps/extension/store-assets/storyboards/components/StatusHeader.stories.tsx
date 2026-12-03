@@ -108,6 +108,28 @@ const CASES: { label: string; over: Partial<Props> }[] = [
   },
   { label: 'Clean — nothing blocked here', over: { hidden: snap({ pageLang: null }) } },
   { label: 'Reload — content script not loaded yet', over: { hidden: null } },
+  {
+    label: 'No access — browser can prompt (Chrome, Firefox)',
+    over: {
+      hidden: null,
+      siteAccess: 'missing',
+      actions: {
+        onReloadTab: noop,
+        onGrantAccess: noop,
+        onEnableForSite: noop,
+        onTurnOn: noop,
+        onResumeSite: noop,
+      },
+    },
+  },
+  {
+    label: 'No access — Safari settings guidance (macOS)',
+    over: { hidden: null, siteAccess: 'missing' },
+  },
+  {
+    label: 'No access — Safari settings guidance (iOS)',
+    over: { hidden: null, siteAccess: 'missing', isIOS: true },
+  },
   { label: 'Exempt — site on the allowlist', over: { hidden: null, exempt: true } },
   { label: 'No page — non-web tab', over: { hidden: null, hasPage: false } },
   {
@@ -176,6 +198,43 @@ export const BlockedRussian: Story = { render: () => show({ hidden: snap({ pageL
 export const CleanNoBlocked: Story = { render: () => show({ hidden: snap({ pageLang: null }) }) };
 
 export const NeedsReload: Story = { render: () => show({ hidden: null }) };
+
+export const NoAccess: Story = {
+  render: () =>
+    show({
+      hidden: null,
+      siteAccess: 'missing',
+      actions: {
+        onReloadTab: noop,
+        onGrantAccess: noop,
+        onEnableForSite: noop,
+        onTurnOn: noop,
+        onResumeSite: noop,
+      },
+    }),
+};
+
+export const NoAccessSafari: Story = {
+  render: () => show({ hidden: null, siteAccess: 'missing' }),
+};
+
+export const NoAccessUkrainian: Story = {
+  render: () =>
+    show(
+      {
+        hidden: null,
+        siteAccess: 'missing',
+        actions: {
+          onReloadTab: noop,
+          onGrantAccess: noop,
+          onEnableForSite: noop,
+          onTurnOn: noop,
+          onResumeSite: noop,
+        },
+      },
+      'uk',
+    ),
+};
 
 export const Exempt: Story = { render: () => show({ hidden: null, exempt: true }) };
 

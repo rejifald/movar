@@ -8,7 +8,7 @@
  * popup's public surface is unchanged.
  *
  * `resolveActionIconState` is the toolbar's entry point: it collapses the
- * popup's 8-way `HeroState` × 3-way activity into the 6 `ActionIconState`s the
+ * popup's 9-way `HeroState` × 3-way activity into the 6 `ActionIconState`s the
  * toolbar button can actually distinguish (`@movar/ui`), mirroring the popup's
  * own `resolvePopupView` composition so the button and the popup can never
  * disagree about what Movar is doing on a tab.
@@ -20,6 +20,7 @@ import type { ActionIconState } from '@movar/ui/action-icon-svg';
 import { hostMatchesAllowlist } from './host-match';
 import { hasConcealment } from './messaging';
 import type { HiddenSummary } from './messaging';
+import type { SiteAccess } from './site-access';
 
 /** Enabled-and-not-paused, paused, or off — the three mutually exclusive
  *  top-level activity states. */
@@ -43,6 +44,9 @@ export type HeroState =
   | { kind: 'hiding'; languages: LanguageCode[] }
   | { kind: 'clean' }
   | { kind: 'reload' }
+  /** The content script stayed silent and `permissions.contains` says Movar has
+   *  no host access here. A reload can't fix that; granting access can. */
+  | { kind: 'noAccess' }
   | {
       kind: 'exempt';
       /** True when the active host was turned off from the crash screen
@@ -57,9 +61,14 @@ export type HeroState =
  * Map the live snapshot to a hero variant. Pure — the Storybook showcase and
  * any test exercise every branch by passing inputs directly.
  *
- * Ordering is deliberate: site-level reasons Movar is inert (exempt, non-web
- * tab, no content script yet) win over any page-content read, and an active
- * concealment outranks the passive "what language is this page" status.
+ * Ordering is deliberate: site-level reasons Movar is inert (exempt, snoozed)
+ * win over any page-content read, and an active concealment outranks the
+ * passive "what language is this page" status. A content-script answer wins
+ * over `hasPage`: Chromium injects `<all_urls>` content scripts without the
+ * optional host grant but hides the tab URL, so a page Movar runs on can still
+ * have no readable URL. When nothing answered, confirmed missing access
+ * (`noAccess`) outranks the non-web tab (`noPage`) and the reload prompt,
+ * because neither a reload nor another tab fixes it.
  */
 export function resolveHero(
   hidden: HiddenSummary | null,
@@ -73,12 +82,16 @@ export function resolveHero(
   /** Whether `exempt` is true because of a crash-screen disable rather than
    *  the permanent allowlist. Ignored unless `exempt`. */
   disabledUntilUpdate = false,
+  /** Host access to the active tab (see `readSiteAccess`). Only `missing`
+   *  changes the outcome; `unknown` keeps the reload prompt. */
+  siteAccess: SiteAccess = 'unknown',
 ): HeroState {
   if (exempt) return { kind: 'exempt', untilUpdate: disabledUntilUpdate };
   if (snoozedUntil != null) return { kind: 'snoozed', until: snoozedUntil };
+  if (hidden) return resolveActiveHero(hidden, settings);
+  if (siteAccess === 'missing') return { kind: 'noAccess' };
   if (!hasPage) return { kind: 'noPage' };
-  if (!hidden) return { kind: 'reload' };
-  return resolveActiveHero(hidden, settings);
+  return { kind: 'reload' };
 }
 
 /** Hero for a tab that answered and isn't exempt: an active concealment outranks
@@ -98,17 +111,19 @@ function pageLangVerdict(lang: LanguageCode | null, settings: MovarSettings): He
 }
 
 /** Collapse a resolved active-state hero to a toolbar posture. The popup draws
- *  eight distinct heroes; the 16px button can't, so several fold together:
+ *  nine distinct heroes; the 16px button can't, so several fold together:
  *  served/clean/blocked/noPage all read as the plain "on" badge (Movar is on and
  *  fine here — nothing to hide, or nothing more it can do), a live concealment is
- *  `blocking`, a per-host snooze reuses `paused`, and the reload/exempt heroes
- *  keep their own badges. */
+ *  `blocking`, a per-host snooze reuses `paused`, reload and noAccess share
+ *  `attention` (both need a click from the user before Movar can work here), and
+ *  exempt keeps its own badge. */
 function heroToActionIconState(hero: HeroState): ActionIconState {
   switch (hero.kind) {
     case 'hiding': {
       return 'blocking';
     }
-    case 'reload': {
+    case 'reload':
+    case 'noAccess': {
       return 'attention';
     }
     case 'exempt': {
@@ -142,6 +157,9 @@ export function resolveActionIconState(
    *  Movar update) — folds into `exempt` alongside the permanent allowlist,
    *  exactly like the popup's `resolvePopupView`. */
   disabledUntilUpdate = false,
+  /** Host access to the tab (see `readSiteAccess`); `missing` turns a silent
+   *  tab into `attention` even when its URL is unreadable. */
+  siteAccess: SiteAccess = 'unknown',
 ): ActionIconState {
   const activity = getActivityState(settings.enabled, paused);
   if (activity === 'off') return 'off';
@@ -150,6 +168,14 @@ export function resolveActionIconState(
     url != null &&
     (hostMatchesAllowlist(new URL(url).hostname, settings.allowlist) || disabledUntilUpdate);
   return heroToActionIconState(
-    resolveHero(hidden, exempt, url !== null, settings, snoozedUntil, disabledUntilUpdate),
+    resolveHero(
+      hidden,
+      exempt,
+      url !== null,
+      settings,
+      snoozedUntil,
+      disabledUntilUpdate,
+      siteAccess,
+    ),
   );
 }

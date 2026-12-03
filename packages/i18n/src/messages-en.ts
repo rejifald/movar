@@ -52,6 +52,14 @@ export interface Messages {
     reload: string;
     /** CTA button paired with `reload` — reloads the active tab. */
     reloadCta: string;
+    /** The content script stayed silent and the browser reports no host access
+     *  to the tab, so a reload wouldn't help. */
+    noAccessTitle: string;
+    /** Subtitle under `noAccessTitle` where the browser can prompt for access
+     *  (Chromium, Firefox). Safari shows `onboarding.access.safari*.body`. */
+    noAccessDetail: string;
+    /** CTA paired with `noAccessTitle` — raises the browser's access prompt. */
+    noAccessCta: string;
     /** Active tab's site is on the exempt list. */
     exemptTitle: string;
     exemptDetail: string;
@@ -325,6 +333,9 @@ export const messagesEn: Messages = {
     clean: 'Nothing to switch here',
     reload: "Movar isn't running here yet",
     reloadCta: 'Reload page',
+    noAccessTitle: "Movar can't access this page",
+    noAccessDetail: "The browser hasn't given it access",
+    noAccessCta: 'Allow access',
     exemptTitle: 'Movar is off on this site',
     exemptDetail: 'You asked Movar to skip it',
     exemptUntilUpdateDetail: 'Off until the next Movar update',

@@ -57,12 +57,21 @@ function originPattern(url: string | null): string {
   return `${new URL(url).origin}/*`;
 }
 
+function contentScriptNeedsGrant(): boolean {
+  const target = import.meta.env['BROWSER'] as string | undefined;
+  return target === 'firefox' || target === 'safari';
+}
+
 /** Read whether Movar holds host access to `url` (the active tab's http(s) URL),
  *  or to every site when the URL is unreadable (`null`). */
 export async function readSiteAccess(url: string | null): Promise<SiteAccess> {
   const permissions = permissionsApi();
   const contains = permissions?.contains;
   if (contains == null) return 'unknown';
+  // An unreadable URL (new tab, chrome:// page, the store) is a non-web page on
+  // Chromium, where the content script runs without the optional grant, so no
+  // grant can help there. Only Firefox and Safari tie the script to the grant.
+  if (url == null && !contentScriptNeedsGrant()) return 'unknown';
   try {
     const held = await contains.call(permissions, { origins: [originPattern(url)] });
     return held ? 'granted' : 'missing';

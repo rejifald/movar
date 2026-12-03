@@ -1,0 +1,29 @@
+{
+  "surface": "picker",
+  "shape": {
+    "description": "Next.js i18n site: prefix-less default locale (hreflang en → bare root), ru under /ru, no Ukrainian. Footer <nav> of <a hreflang> entries; the current one carries aria-current.",
+    "selectors": {
+      "link[rel='alternate'][hreflang]": 16,
+      "link[rel='alternate'][hreflang='en'][href='https://www.testerscommunity.com']": 1,
+      "nav a[hreflang]": 15,
+      "nav a[hreflang][aria-current='true']": 1,
+      "nav a[hreflang='en'][href='/en']": 1,
+      "button[aria-haspopup='listbox']": 1
+    }
+  },
+  "picker": {
+    "containerMatches": "nav.footer-langs",
+    "links": 7,
+    "languages": ["de", "en", "es", "fr", "it", "pl", "ru"],
+    "layout": "inline"
+  },
+  "page": {
+    "url": "https://www.testerscommunity.com/ru",
+    "htmlLang": "ru",
+    "activeLanguage": "ru",
+    "detectedLanguage": "ru",
+    "expectNavigation": true,
+    "navigatesTo": "https://www.testerscommunity.com/",
+    "note": "First tick follows the en hreflang to the bare root. Live, that root 307s straight back to /ru: visiting /ru sets NEXT_LOCALE=ru, and the site also maps Accept-Language uk/be/kk to ru. The rescue is the SECOND tick (the guard now knows /ru), which takes the footer's English link to /en, a 200 English page; language-switch.test.ts pins that tick ('rescues via the picker after the site hreflang already bounced back here'). Before the fix, the route-change handler wiped the guard between the ticks and the redirect looped forever (content.spa-navigation.test.ts)."
+  }
+}

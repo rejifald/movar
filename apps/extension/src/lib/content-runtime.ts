@@ -99,6 +99,18 @@ let snoozedActive = false;
  *  Reset alongside userOverride/clearAttempt on a genuine pathname change. */
 let enforceCheckedOnce = false;
 
+/** The URL this document last COMMITTED to, as far as the route-change handler
+ *  knows: the page URL when the location listener installs, then every URL
+ *  {@link applyRouteChange} ran for. It replaces the watcher's `oldUrl` as the
+ *  "where were we" side of every reset comparison, because WXT's watcher
+ *  advances its `lastUrl` on EVERY `navigate` event — including Movar's own
+ *  cross-document `location.replace`, which never commits in this document.
+ *  A same-URL `replaceState` arriving after that (Next.js's router does one on
+ *  hydration) then reports a phantom `/ → /ru` "path change", whose reset wiped
+ *  the loop guard the replace had just armed and looped the redirect forever
+ *  (docs/pitfalls.md §5). Null until the first install/dispatch. */
+let committedHref: string | null = null;
+
 /** Loaded structural concealment facade. It is separate from the optional
  *  presenter: hide mode needs this module but must not load curtain UI bytes. */
 let concealModule: ConcealFeatureModule | null = null;
@@ -1060,6 +1072,7 @@ function isNewPage(newUrl: URL, oldUrl: URL): boolean {
  *     `search_query`) is NOT new content, so the override still survives
  *     that case exactly as before. */
 function applyRouteChange(live: LiveSettings, newUrl: URL, oldUrl: URL): void {
+  committedHref = newUrl.href;
   // A new route invalidates any in-flight tick keyed to the old URL.
   invalidateInFlightApplies();
   if (newUrl.pathname !== oldUrl.pathname) {
@@ -1105,7 +1118,10 @@ function applyRouteChange(live: LiveSettings, newUrl: URL, oldUrl: URL): void {
  *  change already arrives post-commit (`location` === `newUrl`) and runs
  *  synchronously as before. */
 function handleLocationChange(live: LiveSettings, newUrl: URL, oldUrl: URL): void {
-  if (newUrl.href === oldUrl.href) return;
+  // The page we were really on — never the watcher's possibly-drifted `oldUrl`
+  // once we know better (see `committedHref`).
+  committedHref ??= oldUrl.href;
+  if (newUrl.href === committedHref) return;
   if (location.href !== newUrl.href) {
     // Pre-commit navigate event — wait for the same-document navigation to land.
     // location.href updates synchronously once the navigate-event dispatch
@@ -1132,7 +1148,7 @@ function handleLocationChange(live: LiveSettings, newUrl: URL, oldUrl: URL): voi
     }, 0);
     return;
   }
-  applyRouteChange(live, newUrl, oldUrl);
+  applyRouteChange(live, newUrl, new URL(committedHref));
 }
 
 /** Wire the WXT location-change event to {@link handleLocationChange}. WXT's
@@ -1142,6 +1158,7 @@ function handleLocationChange(live: LiveSettings, newUrl: URL, oldUrl: URL): voi
  *  when the content-script context is invalidated. The Navigation-API path
  *  fires BEFORE the navigation commits — see {@link handleLocationChange}. */
 function installLocationChangeListener(live: LiveSettings, ctx: ContentScriptContext): void {
+  committedHref = location.href;
   // Cast to Window so WXT's typed `wxt:locationchange` overload is selected
   // (its event carries newUrl/oldUrl); the generic EventTarget overload would
   // erase that to a bare Event. `globalThis` is the page window here.

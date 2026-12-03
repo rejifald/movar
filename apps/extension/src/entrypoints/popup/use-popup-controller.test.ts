@@ -89,6 +89,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('usePopupController bootstrap', () => {
@@ -606,6 +607,7 @@ describe('site access', () => {
   });
 
   it('reads access for every site when the tab URL is unreadable', async () => {
+    vi.stubEnv('BROWSER', 'firefox');
     const contains = stubContains(false);
     const { result } = await mount({ priority: ['en'] }, null);
 

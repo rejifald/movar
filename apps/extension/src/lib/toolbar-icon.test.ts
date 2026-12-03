@@ -65,6 +65,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 /** A tab whose URL the extension can't read — no `tabs` permission and no host
@@ -205,7 +206,20 @@ describe('refreshTabIcon', () => {
     expect(isHostSnoozed).toHaveBeenCalledWith('example.com');
   });
 
+  it('keeps a silent unreadable tab active on the Chrome build (a non-web page)', async () => {
+    vi.stubEnv('BROWSER', 'chrome');
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    const contains = vi.fn().mockResolvedValue(false);
+    vi.spyOn(browser.permissions, 'contains').mockImplementation(contains);
+
+    await refreshTabIcon(TAB, UNREADABLE_TAB.url);
+
+    expect(contains).not.toHaveBeenCalled();
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('active') });
+  });
+
   it('sets attention when the tab is silent and Movar has no access to every site', async () => {
+    vi.stubEnv('BROWSER', 'firefox');
     vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
     const contains = vi.fn().mockResolvedValue(false);
     vi.spyOn(browser.permissions, 'contains').mockImplementation(contains);

@@ -80,6 +80,13 @@ final class ScreenshotTests: XCTestCase {
         let window = app.windows.firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 30), "the app never showed a window")
 
+        // The resize is a real mouse drag, which goes to whatever window is on
+        // top at that point, so bring the app forward first. It is not always
+        // enough: another app's window can stay on top, and XCUITest then logs
+        // it as an "interrupting element".
+        app.activate()
+        Thread.sleep(forTimeInterval: 1)
+
         resize(window, to: targetSize)
 
         // The sidebar rows carry accessibility IDENTIFIERS (set in
@@ -93,9 +100,9 @@ final class ScreenshotTests: XCTestCase {
         // operator's step, the same bargain `capture-host-app-screenshots.mts`
         // documents for iOS.
         let scenes: [(name: String, rowID: String)] = [
-            ("02-audit", "sidebar.newAudit"),
-            ("03-settings", "sidebar.priority"),
-            ("04-about", "sidebar.about"),
+            ("01-audit", "sidebar.newAudit"),
+            ("02-settings", "sidebar.priority"),
+            ("03-about", "sidebar.about"),
         ]
         for scene in scenes {
             let row = app.descendants(matching: .any)
@@ -117,24 +124,64 @@ final class ScreenshotTests: XCTestCase {
     /// is and where it needs to be. Measured rather than assumed: macOS restores
     /// a window's frame across launches, so the starting size is not knowable
     /// from the storyboard's `contentRect`.
+    ///
+    /// Three traps, all measured on macOS 27 / Xcode 27.2:
+    /// - It must be `click(forDuration:thenDragTo:...)`. `press(forDuration:thenDragTo:)`
+    ///   is the touch-style gesture: XCUITest logs "Synthesize event" and the
+    ///   window does not change by a single point.
+    /// - A drag lands short of what it asked for, because the window server eats
+    ///   the first points of the gesture before the resize starts. An instant
+    ///   drag loses 2-5pt and varies run to run; a `.slow` drag loses a steady
+    ///   1pt. So drags are slow, and each one asks for the remaining distance
+    ///   plus the shortfall the last big drag measured.
+    /// - A drag of only a few points is sometimes dropped altogether, so a small
+    ///   remainder is never dragged directly: the window first backs off by
+    ///   `approach` points, and the final correction is a big drag again.
     private func resize(_ window: XCUIElement, to size: CGSize) {
-        for _ in 0..<3 {
+        let approach: CGFloat = 20
+        // Measured: a slow drag from rest lands exactly 1pt short, every time.
+        var slip = CGVector(dx: 1, dy: 1)
+
+        func drag(by ask: CGVector) {
+            let frame = window.frame
+            // 1pt inside the corner: the frame's own edge is outside the window.
+            let corner = window.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.width - 1, dy: frame.height - 1))
+            corner.click(
+                forDuration: 0.3,
+                thenDragTo: corner.withOffset(ask),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.3
+            )
+            Thread.sleep(forTimeInterval: 1.5)
+
+            let moved = window.frame
+            NSLog("resize: asked %.0f,%.0f, now %.0fx%.0f", ask.dx, ask.dy, moved.width, moved.height)
+            if abs(ask.dx) >= approach { slip.dx = max(0, abs(ask.dx) - abs(moved.width - frame.width)) }
+            if abs(ask.dy) >= approach { slip.dy = max(0, abs(ask.dy) - abs(moved.height - frame.height)) }
+        }
+
+        for _ in 0..<20 {
             let frame = window.frame
             let dx = size.width - frame.width
             let dy = size.height - frame.height
-            if abs(dx) < 1, abs(dy) < 1 { return }
+            if abs(dx) < 0.5, abs(dy) < 0.5 { break }
 
-            let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
-            corner.press(
-                forDuration: 0.2,
-                thenDragTo: corner.withOffset(CGVector(dx: dx, dy: dy))
-            )
-            Thread.sleep(forTimeInterval: 0.5)
+            if abs(dx) < approach, abs(dy) < approach {
+                drag(by: CGVector(dx: -approach, dy: -approach))
+                continue
+            }
+            drag(by: CGVector(
+                dx: abs(dx) < 0.5 ? 0 : dx + (dx > 0 ? slip.dx : -slip.dx),
+                dy: abs(dy) < 0.5 ? 0 : dy + (dy > 0 ? slip.dy : -slip.dy)
+            ))
         }
 
         let frame = window.frame
-        XCTAssertEqual(frame.width, size.width, accuracy: 1, "window did not reach the target width")
-        XCTAssertEqual(frame.height, size.height, accuracy: 1, "window did not reach the target height")
+        let hint = "Check the log above for an \"interrupting element\": another app's window over "
+            + "this one takes the drag instead."
+        XCTAssertEqual(frame.width, size.width, accuracy: 0.5, "window did not reach the target width. \(hint)")
+        XCTAssertEqual(frame.height, size.height, accuracy: 0.5, "window did not reach the target height. \(hint)")
     }
 
     /// Screenshot the window and attach it, refusing any size the App Store

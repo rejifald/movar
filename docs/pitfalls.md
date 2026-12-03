@@ -417,6 +417,21 @@ nothing changed here. A history/`popstate`/polling change already arrives post-c
 "skips the re-apply when a pre-commit navigation never lands", "defers when the watcher oldUrl
 drifted after a canceled nav").
 
+**Second instance — the drift hole in the synchronous branch (2026-12-02).** The deferral
+above fixed the pre-commit branch, but the post-commit branch still took `oldUrl` from the
+event. The drift has a second source beyond a canceled click: **Movar's own cross-document
+`location.replace`** fires a `navigate` event too, WXT adopts its destination as `lastUrl`,
+and that navigation never commits in this document. On testerscommunity.com (Next.js) the
+ladder armed the loop guard on `/ru` and replaced to `/`; hydration's same-URL
+`history.replaceState('/ru')` then arrived as `/ → /ru`, read as a pathname change, and
+`clearAttempt()` wiped the guard the replace had just armed. The server 307'd `/` back to
+`/ru`, the guard was empty, and the redirect **looped forever** (~2 reloads a second). Fix:
+the runtime tracks `committedHref` — the page URL when the listener installs, then every URL
+`applyRouteChange` ran for — and uses it instead of `oldUrl` everywhere: a dispatch whose
+`newUrl` equals it is no change at all, and the reset comparisons run against it. **Never
+read the watcher's `oldUrl` as "where we were".** Pinned by "a same-URL replaceState after our
+own cross-document replace keeps the loop guard" (`content.spa-navigation.test.ts`).
+
 **Companion guard — enforce-mode loop-guard retention.** `applyRouteChange` used to clear the
 URL loop guard on every pathname change. On an enforce host that guaranteed the **return** trip
 re-fired the rewrite: `/results` (marked) → click `/watch` (guard cleared) → back to `/results`
@@ -879,7 +894,49 @@ the adopted blob, nothing ever re-adopts it, and the defaults write fires
 
 ---
 
-## 11. The tab's URL read as the page's address ("unreadable tab URL")
+## 11. A navigation waited on a best-effort stats write ("stalled switch")
+
+> _Tags: redirects, language-switch, language-gate, background, messaging_
+
+**Signature.** Movar visibly decides to switch (the loop guard in `sessionStorage` already
+lists the target URL) but the page just sits in the blocked language. It happens sometimes,
+more often on a busy machine or right after the browser has been idle. The switch fires a few
+seconds later, or never if the user moves on.
+
+**Blast radius.** Every path that logs a correction and then navigates or clicks — all of them
+`await deps.record(...)` first: `tryStrategySwitch`, `tryBlockedLocaleParam`,
+`tryAnchorRedirect`, `tryButtonRedirect` (`lib/language-switch.ts`), `trySatisfyLanguageGate`
+(`lib/language-gate.ts`), and the empty-results retry (`lib/empty-results-retry.ts`). Their
+`record` is content-runtime's, which ends in `logCorrections` (`lib/events.ts`).
+
+**Root cause.** `logCorrections` posts `movar:logCorrections` to the background service
+worker. It used to `await` the worker's reply, so every caller waited for it. A cold,
+restarting or busy worker can take seconds to answer (11 s+ observed). A dashboard counter
+was gating the user-facing switch.
+
+**Guard.** Fix it once, at the sender: `logCorrections` posts the message (synchronously, so
+it is out before a caller's `location.replace`) and resolves without awaiting the reply; a
+rejection or a synchronous throw is swallowed, since it only drops a stats sample. Callers keep
+their `await`, which now means "the sample is posted". Pinned by "resolves once the message is
+posted, without waiting for the background reply" (`events.test.ts`). Any new best-effort
+message a navigating path sends follows the same shape; never await a reply you don't need
+before navigating.
+
+**Instances.**
+
+- **testerscommunity.com/ru (2026-12-02).** After the hreflang target bounced back, the
+  footer picker's `/en` link was chosen and marked, but `tryAnchorRedirect` awaited the
+  correction log first, and under load the tab stayed on `/ru`.
+
+**Review checklist.**
+
+- Does a new navigating or clicking path await a call that only feeds stats or telemetry?
+- Does a new background message the content script awaits before navigating wait on a reply
+  it doesn't use?
+
+---
+
+## 12. The tab's URL read as the page's address ("unreadable tab URL")
 
 > _Tags: popup, toolbar-icon, permissions, chrome_
 

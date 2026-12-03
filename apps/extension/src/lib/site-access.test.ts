@@ -34,11 +34,21 @@ describe('readSiteAccess', () => {
   });
 
   it('asks about every site when the URL is unreadable', async () => {
+    vi.stubEnv('BROWSER', 'firefox');
     const contains = vi.fn<PermissionsFn>().mockResolvedValue(false);
     permissions.contains = contains;
 
     await expect(readSiteAccess(null)).resolves.toBe('missing');
     expect(contains).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
+  });
+
+  it('is unknown for an unreadable URL on Chromium, where no grant can help', async () => {
+    vi.stubEnv('BROWSER', 'chrome');
+    const contains = vi.fn<PermissionsFn>().mockResolvedValue(false);
+    permissions.contains = contains;
+
+    await expect(readSiteAccess(null)).resolves.toBe('unknown');
+    expect(contains).not.toHaveBeenCalled();
   });
 
   it('is unknown when the check throws — inconclusive, never "missing"', async () => {

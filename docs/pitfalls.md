@@ -933,3 +933,69 @@ before navigating.
 - Does a new navigating or clicking path await a call that only feeds stats or telemetry?
 - Does a new background message the content script awaits before navigating wait on a reply
   it doesn't use?
+
+---
+
+## 12. The platform stored the rule and never applied it ("silent DNR no-op")
+
+> _Tags: safari, declarativeNetRequest, accept-language, verification_
+
+**Signature.** A `declarativeNetRequest` rule is installed, `getDynamicRules()` returns it,
+nothing throws, and the request still leaves the browser unchanged. On Safari the extension's
+toolbar state, the tests and the rule store all look healthy. The only symptom is on the wire:
+the server sees the browser's own `Accept-Language` (for example `uk-UA,uk;q=0.9`), not
+Movar's `uk,en;q=0.9`.
+
+**Blast radius.** Every DNR rule the background installs: the `Accept-Language`
+`modifyHeaders` rule (rule 1, `syncAcceptLanguageRule` in `apps/extension/src/lib/dnr.ts`)
+on every browser, and any future `modifyHeaders`, `redirect` or `transform` rule. The Google
+`/search` rewrite (rule 2) is already compile-time excluded on Safari for a related reason
+(its `queryTransform` handling is buggy), and the content-script fallback carries that path.
+
+**Root cause.** Accepting a rule and enforcing it are separate steps, and a platform can do the
+first without the second. Safari on iOS 26.3 stores the rule in its own
+`DeclarativeNetRequestRules.db`, compiles it into a WebKit content rule list
+(`"action":{"type":"modify-headers",…}`) and still sends the request with the original
+headers. That held for `Accept-Language` and for a plain `Cache-Control` probe, on
+`http://127.0.0.1` and on HTTPS (httpbin.org), with Movar enabled and "All websites" set to
+Allow. A second trap in the same place: in the same release, a rule naming a header outside
+WebKit's known set (`X-Movar-Probe`) makes Safari reject the whole `updateDynamicRules`
+call. The previous rule stays installed, so the update looks like a no-op rather than an
+error. WebKit fixed custom header names upstream on 2026-10-28 (bug 290922). No WebKit change
+for the headers-not-applied behaviour was found.
+
+**Guard.** Judge a DNR rule by the request it changes, never by the rule store:
+
+1. Serve a page that echoes its request headers (a ten-line local HTTP server is enough, and
+   the iOS Simulator reaches the Mac's `localhost`).
+2. Load it with the extension enabled and site access granted, and read the header the server
+   logged.
+3. To tell "this header is ignored" from "this action is ignored", add a second, standard
+   header (`Cache-Control`) to the rule in the **built** bundle only
+   (`apps/extension/safari/Movar/Shared (Extension)/Resources/background.js`, gitignored) and
+   rebuild. Never name a custom header there: on Safari before the upstream fix it makes the
+   whole update fail.
+4. On the Simulator, Safari's state lives under the device's
+   `Containers/Data/Application/<Safari>/Library/WebKit/com.apple.mobilesafari/WebExtensions/Default/<extension id>/`:
+   `DeclarativeNetRequestRules.db` (table `dynamic_rules`) shows what the extension wrote, and
+   `DeclarativeNetRequestContentRuleList.data` shows what WebKit compiled. If both hold the rule
+   and the request is unchanged, the platform is the cause.
+
+Re-run this on every new Safari major (iOS and macOS) before any copy claims that Safari asks
+sites for the reader's language list. The redirect layer's other levers (picker, hreflang,
+URL parts) do not depend on it and keep working.
+
+**Instances.**
+
+- **iOS 26.3 Safari, Movar 1.9.3 (2026-12-12).** The rule was stored and compiled, and neither
+  `Accept-Language` nor the `Cache-Control` probe reached the server. macOS Safari 27.2 with the
+  App Store build also sent the native header, but whether Movar had access to the test page
+  there was not confirmed.
+
+**Review checklist.**
+
+- Does a new DNR rule have a check that reads the changed request, or only `getDynamicRules()`?
+- Does any copy (store listing, privacy page, permission justification) say Safari sends the
+  reader's language list? Has that been checked on the current Safari major?
+- Does a rule name a header outside the standard set? On Safari before the upstream fix, that
+  makes the whole update fail.

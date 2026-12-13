@@ -115,7 +115,7 @@ export interface BrowserEnv {
 }
 
 /** Read the visitor's {@link BrowserEnv}. Client-only: never call during SSR. */
-export function readBrowserEnv(): BrowserEnv {
+function readBrowserEnv(): BrowserEnv {
   return {
     userAgent: navigator.userAgent,
     maxTouchPoints: navigator.maxTouchPoints,

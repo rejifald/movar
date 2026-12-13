@@ -5,7 +5,6 @@
  */
 import { DISCORD_URL, FEEDBACK_URL, SOURCE_URL } from '@movar/brand';
 
-import { FALLBACK_HREF } from './downloads';
 import { forLanguageLinks } from './for-language-links';
 import {
   localeChangelogHref,
@@ -70,9 +69,9 @@ export interface FooterColumn {
  * all: like the header's, it resolves client-side to the visitor's own
  * marketplace (see ./download-cta). It used to jump to the home page's
  * `#download` CTA, which meant the same word in the header and in the footer did
- * two different things — one installed, one scrolled. `FALLBACK_HREF` is the SSR
- * href, so no-JS visitors and unrecognised browsers still land on the releases
- * page rather than on nothing.
+ * two different things — one installed, one scrolled. The /install guide is the
+ * SSR href, so no-JS visitors and unrecognised browsers land on the page that
+ * lists every browser Movar runs in.
  */
 export function footerColumns(lang: Locale): FooterColumn[] {
   const t = strings[lang].footer;
@@ -81,7 +80,7 @@ export function footerColumns(lang: Locale): FooterColumn[] {
       id: 'install',
       heading: t.groups.install,
       links: [
-        { href: FALLBACK_HREF, label: t.download, external: false, download: true },
+        { href: localeInstallHref(lang), label: t.download, external: false, download: true },
         {
           href: localeInstallHref(lang),
           label: strings[lang].installGuide.linkLabel,

@@ -1,9 +1,12 @@
 ---
 /*
  * The /install guide — the whole flow from store install to the host-access
- * grant. Only the visitor's browser is shown: an inline script detects it and
- * reveals just that panel, with a selector to switch. No-JS renders every panel
- * so nothing is lost without scripting. Mirrors the extension's first-run
+ * grant. Three states, chosen by an inline script from `detectInstallTarget()`:
+ * `store` shows only the detected browser's steps (then the browser list, muted);
+ * `unsupported` states that this browser can't install Movar and lists the ones
+ * that can; `unknown` — and no-JS, which is what SSR renders — shows the list
+ * alone. Every flow panel is `hidden` until the script reveals one. Mirrors the
+ * extension's first-run
  * onboarding (apps/extension/src/entrypoints/onboarding) so the pre-install and
  * post-install guidance read as one voice — including the step illustrations,
  * which both surfaces now draw from `@movar/browser-ui` rather than keeping in
@@ -15,6 +18,7 @@ import { SOURCE_URL } from '@movar/brand';
 import { ShieldCheck } from 'lucide-astro';
 
 import { strings, type Locale } from '../i18n';
+import BrowserList from './BrowserList.astro';
 import DownloadButtons from './DownloadButtons.astro';
 import FeatureIcon from './FeatureIcon.astro';
 
@@ -82,108 +86,98 @@ for (const { key, flow } of flows) {
  */}
 <main data-install-guide class="flex-1 px-6 py-16">
   <article class="mx-auto max-w-3xl">
-    <p class="text-xs uppercase tracking-label text-ink-faint">{t.eyebrow}</p>
-    <h1
-      class="mt-2 font-display text-4xl font-extrabold tracking-display text-ink-strong sm:text-5xl">
+    <h1 class="font-display text-4xl font-extrabold tracking-display text-ink-strong sm:text-5xl">
       {t.title}
     </h1>
-    <p class="mt-6 text-lg text-ink-soft">{t.intro}</p>
 
-    {/* `width="stretch"` matches the homepage's two CTAs: below `sm` this is
-        the page's one action alone in one column, and sizing it by the
-        detected browser's label left it a different width per visitor. The
-        label stays centred inside the filled button — `align` positions the
-        button's contents, not the button. */}
     <div class="mt-8">
-      <DownloadButtons lang={lang} width="stretch" />
-    </div>
+      {/* store: the detected flow's steps, then the muted list. */}
+      <div data-state="store" hidden>
+        <div data-flows>
+          {
+            flows.map(({ key, flow }) => (
+              <section data-flow={key} hidden>
+                {key === 'chromium' && (
+                  <p
+                    data-edge-note
+                    hidden
+                    class="mb-7 rounded-lg border border-border bg-accent-surface px-4 py-3 text-sm text-ink-soft">
+                    {t.edgeNote}
+                  </p>
+                )}
+                <ol class="flex flex-col gap-7">
+                  {flow.steps.map((step, index) => {
+                    const kind = STEP_KINDS[key]?.[index];
+                    const installFlow = INSTALL_FLOWS[key];
+                    const mockup = kind && installFlow ? mockupFor(installFlow, kind) : null;
+                    return (
+                      /*
+                       * The badge is positioned rather than a flex rail, so the
+                       * title takes `pl-12` and the rest `sm:pl-12`: below `sm`
+                       * the prose and the mockup start at the column's own edge
+                       * instead of being indented by an empty rail.
+                       */
+                      <li class="relative">
+                        <span
+                          aria-hidden="true"
+                          class="absolute left-0 top-0 flex size-8 items-center justify-center rounded-full bg-accent-surface font-display text-sm font-bold text-accent-text">
+                          {index + 1}
+                        </span>
+                        <h3 class="pl-12 font-semibold text-ink-strong">{step.title}</h3>
+                        <div class="sm:pl-12">
+                          <p class="mt-1 text-ink-soft">{step.body}</p>
+                          {kind === 'store' && (
+                            <div class="mt-4">
+                              {/* Four panels each carry a step-1 button, so the
+                                  page's one `id="download"` sits on the first
+                                  (Chromium) panel's. */}
+                              <DownloadButtons
+                                lang={lang}
+                                width="stretch"
+                                align="start"
+                                anchor={key === 'chromium'}
+                              />
+                            </div>
+                          )}
+                          {mockup ? (
+                            <Fragment
+                              set:html={renderBrowserUi(mockup, { locale: lang, iconSrc: ICON_SRC })}
+                            />
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            ))
+          }
+        </div>
+        <div class="mt-12 border-t border-border pt-8">
+          <h2 class="text-base font-semibold text-ink-strong">{t.otherBrowsers}</h2>
+          <div class="mt-4">
+            <BrowserList lang={lang} tint="muted" id="install-browsers-store" />
+          </div>
+        </div>
+      </div>
 
-    {/* Browser selector — only the chosen browser's steps show (JS). */}
-    <div role="tablist" aria-label={t.eyebrow} data-flow-tabs class="mt-10 flex flex-wrap gap-2">
-      {
-        flows.map(({ key, flow }) => (
-          <button
-            type="button"
-            role="tab"
-            id={`flow-tab-${key}`}
-            aria-controls={`flow-panel-${key}`}
-            aria-selected="false"
-            data-flow-tab={key}
-            class="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-ink-soft transition hover:text-ink-strong aria-selected:border-accent aria-selected:bg-accent-surface aria-selected:text-accent-text">
-            {flow.tab}
-            <span
-              data-your-browser
-              hidden
-              class="rounded-full bg-accent-surface px-2 text-ui-micro font-semibold uppercase tracking-label text-accent-text">
-              {t.yourBrowser}
-            </span>
-          </button>
-        ))
-      }
-    </div>
+      {/* unsupported: one statement, no steps. */}
+      <div data-state="unsupported" hidden>
+        <p class="text-lg text-ink-strong">
+          <span class="font-semibold">{t.unsupportedLead}</span>{' '}{t.unsupportedAction}
+        </p>
+        <div class="mt-4">
+          <BrowserList lang={lang} tint="brand" id="install-browsers-unsupported" />
+        </div>
+      </div>
 
-    <div class="mt-6 flex flex-col gap-6" data-flows>
-      {
-        flows.map(({ key, flow }) => (
-          <section
-            id={`flow-panel-${key}`}
-            role="tabpanel"
-            aria-labelledby={`flow-tab-${key}`}
-            data-flow={key}
-            class="rounded-2xl border border-border bg-surface p-6">
-            <h2 class="font-display text-xl font-bold text-ink-strong">{flow.label}</h2>
-            {key === 'chromium' && (
-              <p
-                data-edge-note
-                hidden
-                class="mt-4 rounded-lg border border-border bg-accent-surface px-4 py-3 text-sm text-ink-soft">
-                {t.edgeNote}
-              </p>
-            )}
-            <ol class="mt-5 flex flex-col gap-5">
-              {flow.steps.map((step, index) => {
-                const kind = STEP_KINDS[key]?.[index];
-                const installFlow = INSTALL_FLOWS[key];
-                const mockup =
-                  kind && installFlow ? mockupFor(installFlow, kind) : null;
-                return (
-                  /*
-                   * The step number keeps its rail beside the title, but only
-                   * the title: below `sm` the prose and the browser mockup
-                   * start at the card's own edge instead. The rail is 48px
-                   * and empty under the first line — 17% of the card at
-                   * 375px, spent on nothing — and it was indenting the
-                   * mockups too, drawing a Firefox doorhanger at 229px of a
-                   * 277px card.
-                   *
-                   * The badge is positioned rather than a flex rail so the
-                   * wide layout is pixel-for-pixel what it was: out of flow
-                   * it can't set the first line's height, and the indents
-                   * (`pl-12` on the title, `sm:pl-12` on the rest) are
-                   * exactly the 32px badge + 16px gap it replaces.
-                   */
-                  <li class="relative">
-                    <span
-                      aria-hidden="true"
-                      class="absolute left-0 top-0 flex size-8 items-center justify-center rounded-full bg-accent-surface font-display text-sm font-bold text-accent-text">
-                      {index + 1}
-                    </span>
-                    <h3 class="pl-12 font-semibold text-ink-strong">{step.title}</h3>
-                    <div class="sm:pl-12">
-                      <p class="mt-1 text-ink-soft">{step.body}</p>
-                      {mockup ? (
-                        <Fragment
-                          set:html={renderBrowserUi(mockup, { locale: lang, iconSrc: ICON_SRC })}
-                        />
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        ))
-      }
+      {/* unknown — also what no-JS sees. */}
+      <div data-state="unknown">
+        <p class="text-base font-semibold text-ink-strong">{t.unknownLead}</p>
+        <div class="mt-4">
+          <BrowserList lang={lang} tint="brand" />
+        </div>
+      </div>
     </div>
 
     {/*
@@ -229,49 +223,31 @@ for (const { key, flow } of flows) {
     'safari-ios': 'safariIos',
   };
 
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-flow-tab]')];
-  const panels = [...document.querySelectorAll<HTMLElement>('[data-flow]')];
+  const target = detectInstallTarget();
+  const state = target.kind;
 
-  function show(key: string): void {
-    for (const panel of panels) panel.hidden = panel.dataset['flow'] !== key;
-    for (const tab of tabs) {
-      tab.setAttribute('aria-selected', String(tab.dataset['flowTab'] === key));
+  for (const el of document.querySelectorAll<HTMLElement>('[data-state]')) {
+    el.hidden = el.dataset['state'] !== state;
+  }
+
+  // The header/footer install links point at `#install-browsers`; an id may exist
+  // once per document, so move it onto the list that is showing.
+  const lists = [...document.querySelectorAll<HTMLElement>('ul[id^="install-browsers"]')];
+  for (const list of lists) {
+    const owner = list.closest<HTMLElement>('[data-state]')?.dataset['state'] ?? 'other';
+    list.id = owner === state ? 'install-browsers' : `install-browsers-${owner}`;
+  }
+
+  if (target.kind === 'store') {
+    const id = detectBrowser();
+    const detected = id ? FLOW_BY_BROWSER[id] : 'chromium';
+    for (const panel of document.querySelectorAll<HTMLElement>('[data-flow]')) {
+      panel.hidden = panel.dataset['flow'] !== detected;
     }
-  }
-
-  const id = detectBrowser();
-  // Android on Chromium has no flow of its own, because it has no install: no
-  // Chromium browser on Android runs extensions. The CTA above already points
-  // it at Firefox for Android, the one Android target that installs, so the
-  // guide opens on that flow rather than on the Chrome steps its UA would
-  // otherwise select — steps it could follow to the end and still have nothing.
-  const android = detectInstallTarget().kind === 'unsupported';
-  const detected = android ? 'firefox' : id ? FLOW_BY_BROWSER[id] : null;
-
-  // Badge the detected browser's pill so the visitor sees which one is theirs.
-  // Skipped on Android: the flow on screen is deliberately NOT their browser,
-  // and badging it "your browser" would say the opposite of the note above.
-  if (detected && !android) {
-    const tab = tabs.find((t) => t.dataset['flowTab'] === detected);
-    tab?.querySelector('[data-your-browser]')?.removeAttribute('hidden');
-  }
-
-  // Edge routes through the Chromium flow but installs from the Chrome Web Store,
-  // behind a one-time "allow extensions from other stores" prompt — reveal the
-  // heads-up that explains it. Hidden for every other browser (Chrome never sees
-  // that prompt, so the note would only confuse it), and on Android, where the
-  // Chromium flow isn't the one showing.
-  if (id === 'edge' && !android) {
-    document.querySelector('[data-edge-note]')?.removeAttribute('hidden');
-  }
-
-  // Show the detected flow, or the broadest (Chromium) when unrecognised.
-  show(detected ?? 'chromium');
-
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => {
-      const key = tab.dataset['flowTab'];
-      if (key) show(key);
-    });
+    // Edge routes through the Chromium flow but installs from the Chrome Web Store,
+    // behind a one-time "allow extensions from other stores" prompt — reveal the
+    // heads-up that explains it. Hidden for every other browser (Chrome never sees
+    // that prompt, so the note would only confuse it).
+    if (id === 'edge') document.querySelector('[data-edge-note]')?.removeAttribute('hidden');
   }
 </script>

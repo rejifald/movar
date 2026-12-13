@@ -403,29 +403,13 @@ interface DownloadStrings {
    * but show their own brand on the button.
    */
   add: Record<'chrome' | 'edge' | 'firefox' | 'opera' | 'brave' | 'safari' | 'safari-ios', string>;
-  /** Neutral SSR label, rendered before JS runs. */
-  addGeneric: string;
   /**
-   * Label shown post-detection to visitors on an unrecognised browser
-   * (Tor, mobile in-app browsers, niche/private builds). The CTA points
-   * at the GitHub releases page so power users can sideload a build.
+   * The CTA's visible label on every surface and in every state, beside a
+   * lucide Download icon — never a browser name or logo. The browser's name
+   * lives in the accessible name (`add`), so a visitor on an unsupported
+   * browser reads the same button as everyone else and lands on /install.
    */
-  viaGithub: string;
-  /**
-   * CTA label on Android Chromium (see lib/downloads `resolveInstallTarget`).
-   * None of those browsers can install Movar, so the CTA can't offer the
-   * store their UA points at — it offers the one Android target that does
-   * install Movar, Firefox for Android, and `androidNote` says why.
-   */
-  addAndroid: string;
-  /**
-   * The note under the CTA that explains the swap above. Shown ONLY on Android
-   * Chromium; without it a green "Add to Firefox for Android" button in Chrome
-   * reads as a non-sequitur. Says nothing about what sits below it — this
-   * renders on the home page as well as the /install guide, so "the steps
-   * below" would be a promise only one of the two surfaces keeps.
-   */
-  androidNote: string;
+  install: string;
   /** Inline badge on the CTA when the matched store isn't live yet. */
   soon: string;
   /**
@@ -639,10 +623,6 @@ interface WhyNotAiStrings {
 }
 
 interface InstallGuideFlow {
-  /** Browser-family heading, e.g. "Chrome, Edge, Brave & Opera". */
-  label: string;
-  /** Short label for the browser-selector pill, e.g. "Chrome & others". */
-  tab: string;
   /** Ordered install→permission steps: title + one-sentence body. */
   steps: { title: string; body: string }[];
 }
@@ -654,11 +634,17 @@ interface InstallGuideFlow {
 interface InstallGuideStrings {
   htmlTitle: string;
   metaDescription: string;
-  eyebrow: string;
   title: string;
-  intro: string;
-  /** Badge marking the flow that matches the visitor's detected browser. */
-  yourBrowser: string;
+  /** Bold lead of the statement shown on a browser that cannot run Movar. */
+  unsupportedLead: string;
+  /** What to do next, after the lead, ending in a colon: the browser list follows. */
+  unsupportedAction: string;
+  /** Lead over the browser list when the browser is unknown (and with JS off). */
+  unknownLead: string;
+  /** Heading of the browser list under the steps. */
+  otherBrowsers: string;
+  /** Per-browser caption under its name in the list: where it runs. */
+  browserWhere: Record<'chrome' | 'edge' | 'opera' | 'brave' | 'firefox' | 'safari', string>;
   /**
    * Edge-only heads-up shown in the Chromium flow: Edge installs Movar from the
    * Chrome Web Store, behind a one-time "allow extensions from other stores"
@@ -1280,11 +1266,7 @@ const en: Strings = {
       safari: 'Add to Safari',
       'safari-ios': 'Add to Safari (iOS)',
     },
-    addGeneric: 'Add Movar to your browser',
-    viaGithub: 'Get Movar from GitHub',
-    addAndroid: 'Add to Firefox for Android',
-    androidNote:
-      "Chromium browsers on Android — Chrome, Opera, Brave — can't run extensions at all. That's a limit of those browsers, not of Movar. Firefox for Android can, so the button above installs Movar there.",
+    install: 'Install',
     soon: 'Soon',
     newTab: 'opens the store in a new tab',
   },
@@ -1676,17 +1658,23 @@ const en: Strings = {
     htmlTitle: 'Install guide — Movar',
     metaDescription:
       "Step by step: install Movar from your browser's store and let it read page content, so it keeps each page in your language.",
-    eyebrow: 'Install guide',
     title: 'Install Movar',
-    intro:
-      'Movar keeps every page in your language. Pick your browser below and follow the steps — the one that matters is letting Movar read the content of the sites you visit.',
-    yourBrowser: 'Your browser',
+    unsupportedLead: "This browser isn't supported.",
+    unsupportedAction: 'To install Movar, open this page in one of these browsers:',
+    unknownLead: 'You can install Movar in these browsers:',
+    otherBrowsers: 'Where else Movar works',
+    browserWhere: {
+      chrome: 'computer',
+      edge: 'computer',
+      opera: 'computer',
+      brave: 'computer',
+      firefox: 'computer, Android',
+      safari: 'Mac, iPhone, iPad',
+    },
     edgeNote:
       'On Edge, Movar installs from the Chrome Web Store. The first time, Edge asks you to "allow extensions from other stores" — that\'s expected. Allow it once, then add Movar; it installs into Edge like any other extension.',
     flows: {
       chromium: {
-        label: 'Chrome, Edge, Brave & Opera',
-        tab: 'Chrome & others',
         steps: [
           {
             title: 'Add it from the store',
@@ -1707,8 +1695,6 @@ const en: Strings = {
         ],
       },
       firefox: {
-        label: 'Firefox',
-        tab: 'Firefox',
         steps: [
           {
             title: 'Add it from the store',
@@ -1729,8 +1715,6 @@ const en: Strings = {
         ],
       },
       safari: {
-        label: 'Safari on Mac',
-        tab: 'Safari',
         steps: [
           {
             title: 'Get it from the App Store',
@@ -1747,8 +1731,6 @@ const en: Strings = {
         ],
       },
       safariIos: {
-        label: 'Safari on iPhone & iPad',
-        tab: 'iPhone & iPad',
         steps: [
           {
             title: 'Get it from the App Store',
@@ -2184,11 +2166,7 @@ const uk: Strings = {
       safari: 'Встановити в Safari',
       'safari-ios': 'Встановити в Safari (iOS)',
     },
-    addGeneric: 'Встановити Мовар у браузер',
-    viaGithub: 'Завантажити Мовар з GitHub',
-    addAndroid: 'Встановити у Firefox для Android',
-    androidNote:
-      'Браузери на Chromium в Android — Chrome, Opera, Brave — узагалі не підтримують розширень. Це обмеження самих браузерів, а не Мовара. Firefox для Android їх підтримує, тож кнопка вище встановить Мовар саме туди.',
+    install: 'Встановити',
     soon: 'Незабаром',
     newTab: 'магазин відкриється в новій вкладці',
   },
@@ -2580,17 +2558,23 @@ const uk: Strings = {
     htmlTitle: 'Встановлення — Мовар',
     metaDescription:
       'Крок за кроком: встановіть Мовар із магазину браузера й дозвольте йому читати вміст сторінок, щоб тримати кожну сторінку вашою мовою.',
-    eyebrow: 'Інструкція зі встановлення',
     title: 'Встановіть Мовар',
-    intro:
-      'Мовар тримає кожну сторінку вашою мовою. Оберіть свій браузер нижче й виконайте кроки — головний з них: дозволити Мовару читати вміст сайтів, які ви відвідуєте.',
-    yourBrowser: 'Ваш браузер',
+    unsupportedLead: 'Цей браузер не підтримується.',
+    unsupportedAction: 'Щоб встановити Мовар, відкрийте цю сторінку в одному з цих браузерів:',
+    unknownLead: 'Мовар можна встановити в цих браузерах:',
+    otherBrowsers: 'Де ще працює Мовар',
+    browserWhere: {
+      chrome: 'компʼютер',
+      edge: 'компʼютер',
+      opera: 'компʼютер',
+      brave: 'компʼютер',
+      firefox: 'компʼютер, Android',
+      safari: 'Mac, iPhone, iPad',
+    },
     edgeNote:
       'У Edge розширення Мовар встановлюється з Chrome Web Store. Першого разу Edge попросить «дозволити розширення з інших магазинів» — так і має бути. Дозвольте один раз і додайте Мовар; він встановиться в Edge, як і будь-яке інше розширення.',
     flows: {
       chromium: {
-        label: 'Chrome, Edge, Brave і Opera',
-        tab: 'Chrome та інші',
         steps: [
           {
             title: 'Додайте з магазину',
@@ -2611,8 +2595,6 @@ const uk: Strings = {
         ],
       },
       firefox: {
-        label: 'Firefox',
-        tab: 'Firefox',
         steps: [
           {
             title: 'Додайте з магазину',
@@ -2633,8 +2615,6 @@ const uk: Strings = {
         ],
       },
       safari: {
-        label: 'Safari на Mac',
-        tab: 'Safari',
         steps: [
           {
             title: 'Встановіть з App Store',
@@ -2651,8 +2631,6 @@ const uk: Strings = {
         ],
       },
       safariIos: {
-        label: 'Safari на iPhone та iPad',
-        tab: 'iPhone та iPad',
         steps: [
           {
             title: 'Встановіть з App Store',

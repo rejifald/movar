@@ -149,8 +149,8 @@ const menuItemClass =
   // Download mirrors the hero CTA wherever it renders (desktop row + mobile
   // menu): same browser detection, same store target, same inert + "Soon"
   // state when the listing is pending, same /install handoff on the browsers
-  // that need it. SSR left the GitHub fallback href in place for unrecognised
-  // browsers / no JS. The footer's install link runs the same wiring.
+  // that need it. SSR left the /install guide href in place for unsupported
+  // and unrecognised browsers / no JS. The footer's install link runs the same wiring.
   wireDownloadCta();
 
   // The desktop group is a `<details>`, so opening and closing it is the

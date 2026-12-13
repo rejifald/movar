@@ -4,9 +4,8 @@
  * copy-and-paste pair that could silently disagree about where a link goes
  * — the exact problem ./footer-links solved for the footer.
  */
-import { FALLBACK_HREF } from './downloads';
 import { forLanguageLinks } from './for-language-links';
-import { localePrivacyHref, strings } from '../i18n';
+import { localeInstallHref, localePrivacyHref, strings } from '../i18n';
 import type { Locale } from '../i18n';
 
 export interface HeaderLink {
@@ -83,6 +82,6 @@ export function headerEntries(lang: Locale): HeaderEntry[] {
       ? [grouped[0]]
       : [{ id: 'for-language', label: t.footer.groups.forLanguage, links: grouped }]),
     { href: localePrivacyHref(lang), label: t.nav.privacy, download: false },
-    { href: FALLBACK_HREF, label: t.nav.download, download: true },
+    { href: localeInstallHref(lang), label: t.nav.download, download: true },
   ];
 }

@@ -49,9 +49,11 @@ developer marks Android-compatible is installable.
 
 The marketing site already routes for this: `resolveInstallTarget()` in
 [downloads.ts](../apps/marketing/src/lib/downloads.ts) deliberately separates
-_identity_ from _installability_, and the CTA swaps to "Add to Firefox for
-Android" with `androidNote` explaining why a Chromium browser on Android offers
-no working alternative.
+_identity_ from _installability_. Firefox for Android gets the AMO link like
+Firefox desktop; every other Android browser (Chromium ones, in-app webviews) is
+`unsupported`, so its "Install" button leads, in the same tab, to the install guide, which says
+the browser isn't supported and lists the browsers Movar does work in. Nothing
+pretends a Chromium browser on Android has a store to go to.
 
 **Known gap:** nobody has verified the extension is actually _usable_ on a phone.
 The popup, options page and onboarding were designed for desktop browser chrome;

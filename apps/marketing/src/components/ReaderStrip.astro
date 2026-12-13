@@ -20,12 +20,11 @@
  * and the footer's install link use. `wireDownloadCta()` is document-wide and
  * idempotent, and both of those surfaces render on this page, so this strip
  * needs no script of its own: it is picked up by whichever runs first, gets the
- * store logo prepended, and inherits the pending-listing and Android
- * behaviours for free.
+ * store logo prepended, and inherits the pending-listing and
+ * send-to-the-guide behaviours for free.
  *
  * The site icon rather than a drawn mark — the same file the header uses.
  */
-import { FALLBACK_HREF } from '../lib/downloads';
 import { blogStrings } from '../lib/blog';
 import { localeInstallHref, strings } from '../i18n';
 
@@ -43,7 +42,7 @@ const guideHref = localeInstallHref('uk');
     data-soon-label={t.download.soon}
     data-guide-href={guideHref}
     data-new-tab-label={t.download.newTab}
-    href={FALLBACK_HREF}
+    href={guideHref}
     class="ml-auto flex w-max shrink-0 items-center gap-2 text-sm font-semibold text-accent-text transition hover:text-ink-strong"
   >
     {t.nav.download}

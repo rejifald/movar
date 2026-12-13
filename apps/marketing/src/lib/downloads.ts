@@ -15,11 +15,6 @@ export interface Store {
   liveAt: string | null;
 }
 
-// Universal fallback for visitors on a browser we don't recognise (Tor,
-// mobile in-app browsers, niche/private builds). Also the SSR href so both
-// surfaces have a working destination before the script runs.
-export const FALLBACK_HREF = 'https://github.com/rejifald/movar/releases';
-
 const stores: Record<StoreId, Store> = {
   chrome: {
     href: 'https://chromewebstore.google.com/detail/movar/bagafijhbhalglmeecicebmgaebipdgi',
@@ -202,7 +197,8 @@ function lacksExtensionRuntime(env: BrowserEnv): boolean {
  * - `unsupported`: a browser that cannot run extensions at all. No store link
  *   can work here, so a surface lists where Movar DOES run instead of pointing
  *   at a store, or at another browser as if it were the only one.
- * - `unknown`: a browser we don't recognise. The GitHub releases fallback.
+ * - `unknown`: a browser we don't recognise. Surfaces send it to the /install
+ *   guide, which lists every browser Movar runs in.
  *
  * Every install surface asks this, and only `store` resolves a link.
  */

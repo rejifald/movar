@@ -1,24 +1,23 @@
 import type { JSX } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { Download } from 'lucide-react';
 
 import { strings } from '../i18n';
 import type { Locale } from '../i18n';
-import { browserIconPaths, githubIconPath } from '../lib/browser-icons';
 
 /**
- * React mock of `DownloadButtons.astro`. The Astro version SSR-renders the
- * neutral "Add Movar to your browser" label (with the GitHub releases href),
- * then an inline script detects the browser and swaps in the per-browser
- * label + target. The button is ALWAYS enabled; when the matched store isn't
- * live yet it becomes inert (no-op click) and shows a "Soon" chip.
+ * React mock of `DownloadButtons.astro`. The button always reads "Install" with
+ * a lucide Download icon; only its destination and accessible name change.
+ * SSR renders it pointing at the /install guide (same tab); the inline script
+ * then, for a detected browser, re-points it at the store and puts the
+ * browser's name (`download.add[id]`) in the accessible name through an
+ * sr-only span. The button is ALWAYS enabled; when the matched store isn't
+ * live yet it becomes inert (no href) and shows a "Soon" chip.
  *
  * This mock skips the script and takes `browser` + `live` controls so each
- * post-detection state has its own story. `live` is ignored for `unknown`
- * (GitHub is always available, so unknown is never Soon).
- *
- * `android` is not a detection key but a capability one — Chromium on Android,
- * where no store link can install anything and the CTA offers Firefox for
- * Android instead, under an explanatory note. See `resolveInstallTarget` in
+ * state has its own story. `unsupported` (Android except Firefox, other mobile)
+ * and `unknown` (unrecognised browser) both land on the guide, so neither is
+ * ever Soon and `live` is ignored for them. See `resolveInstallTarget` in
  * ../lib/downloads.
  */
 type Browser =
@@ -29,59 +28,38 @@ type Browser =
   | 'brave'
   | 'safari'
   | 'safari-ios'
-  | 'android'
+  | 'unsupported'
   | 'unknown';
 
 interface MockProps {
   lang?: Locale;
   browser?: Browser;
-  /** Whether the matched store has `liveAt` set. Mocks the "Soon" → live flip. */
+  /** Whether the matched store has `liveAt` set. Mocks the "Soon" -> live flip. */
   live?: boolean;
 }
 
-/** Per-browser label, with the GitHub fallback label for unknown browsers. */
-function resolveLabel(t: (typeof strings)[Locale]['download'], browser: Browser): string {
-  if (browser === 'unknown') return t.viaGithub;
-  if (browser === 'android') return t.addAndroid;
-  if (browser in t.add) return t.add[browser];
-  return t.addGeneric;
-}
-
-/**
- * Logo prepended before the label by the Astro client script on detection: the
- * matching browser glyph, or the GitHub mark for the `unknown` fallback (which
- * routes to GitHub releases).
- */
-function BrowserGlyph({ browser }: Readonly<{ browser: Browser }>): JSX.Element {
-  // Android wears the Firefox glyph because that is where its button goes.
-  const glyph = browser === 'android' ? 'firefox' : browser;
-  const path = glyph === 'unknown' ? githubIconPath : browserIconPaths[glyph];
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  );
-}
-
-/** The CTA anchor on its own — shared by the single-state mock and the gallery. */
+/** The CTA anchor on its own, shared by the single-state mock and the gallery. */
 function CtaButton({
   lang = 'en',
   browser = 'unknown',
   live = false,
 }: Readonly<MockProps>): JSX.Element {
   const t = strings[lang].download;
-  // A recognised browser whose store isn't live yet → inert + "Soon" chip.
-  // Unknown browsers route to GitHub releases, and Android routes to AMO (long
-  // live), so neither is ever Soon.
-  const soon = browser !== 'unknown' && browser !== 'android' && !live;
+  const store = browser !== 'unsupported' && browser !== 'unknown';
+  // A detected browser whose store isn't live yet -> inert + "Soon" chip.
+  const soon = store && !live;
+  // Detected browser: its name rides in an sr-only span, the visible label
+  // stays "Install". Otherwise the accessible name is the visible label.
+  const name = store ? t.add[browser] : undefined;
 
   return (
     <a
       {...(soon ? {} : { href: '#' })}
       className="group border-accent bg-accent text-accent-on inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-6 py-3 text-sm font-semibold shadow-sm transition hover:shadow-md"
     >
-      <BrowserGlyph browser={browser} />
-      <span>{resolveLabel(t, browser)}</span>
+      <Download className="size-4 shrink-0" aria-hidden="true" />
+      <span aria-hidden={name === undefined ? undefined : 'true'}>{t.install}</span>
+      {name !== undefined && <span className="sr-only">{name}</span>}
       {soon && (
         <span className="text-accent-on text-ui-2xs rounded-md bg-black/25 px-2 py-1 font-medium tracking-wide uppercase">
           {t.soon}
@@ -92,16 +70,10 @@ function CtaButton({
 }
 
 function DownloadButtonsMock(props: Readonly<MockProps>): JSX.Element {
-  const { lang = 'en', browser = 'unknown' } = props;
   return (
     <div className="grid place-items-center px-6 py-20">
       <div id="download" className="flex flex-col items-center gap-4">
         <CtaButton {...props} />
-        {browser === 'android' && (
-          <p className="text-ink-soft max-w-prose text-center text-sm">
-            {strings[lang].download.androidNote}
-          </p>
-        )}
       </div>
     </div>
   );
@@ -123,7 +95,7 @@ const meta = {
         'brave',
         'safari',
         'safari-ios',
-        'android',
+        'unsupported',
       ] satisfies Browser[],
     },
     live: { control: 'boolean' },
@@ -133,43 +105,46 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const FallbackUnknown: Story = {
-  name: 'GitHub fallback · unknown browser',
+export const Unknown: Story = {
+  name: 'Unknown browser -> /install',
   args: { lang: 'en', browser: 'unknown', live: false },
 };
+export const Unsupported: Story = {
+  name: 'Unsupported (Android, in-app) -> /install',
+  args: { lang: 'en', browser: 'unsupported', live: false },
+};
+export const UnsupportedUkrainian: Story = {
+  name: 'Unsupported · Ukrainian',
+  args: { lang: 'uk', browser: 'unsupported', live: false },
+};
 export const SoonChrome: Story = {
-  name: 'Soon · Chrome',
+  name: 'Store soon · Chrome',
   args: { lang: 'en', browser: 'chrome', live: false },
 };
+export const SoonUkrainian: Story = {
+  name: 'Store soon · Chrome · Ukrainian',
+  args: { lang: 'uk', browser: 'chrome', live: false },
+};
+export const LiveChrome: Story = {
+  name: 'Store live · Chrome',
+  args: { lang: 'en', browser: 'chrome', live: true },
+};
 export const LiveSafari: Story = {
-  name: 'Live · Safari (macOS)',
+  name: 'Store live · Safari (macOS)',
   args: { lang: 'en', browser: 'safari', live: true },
 };
 export const LiveSafariIos: Story = {
-  name: 'Live · Safari (iOS)',
+  name: 'Store live · Safari (iOS)',
   args: { lang: 'en', browser: 'safari-ios', live: true },
 };
 export const LiveFirefox: Story = {
-  name: 'Live · Firefox',
+  name: 'Store live · Firefox',
   args: { lang: 'en', browser: 'firefox', live: true },
-};
-export const SoonUkrainian: Story = {
-  name: 'Soon · Chrome · Ukrainian',
-  args: { lang: 'uk', browser: 'chrome', live: false },
-};
-export const AndroidChromium: Story = {
-  name: 'Android · Chromium (no extensions)',
-  args: { lang: 'en', browser: 'android', live: true },
-};
-export const AndroidChromiumUkrainian: Story = {
-  name: 'Android · Chromium · Ukrainian',
-  args: { lang: 'uk', browser: 'android', live: true },
 };
 
 /**
- * Every per-browser CTA on one screen so the branded glyphs can be eyeballed
- * side by side. Each row shows the live (store-linked) button next to its
- * detection key; `unknown` is the text-only GitHub fallback.
+ * Every state on one screen: the button is identical in each row (only the
+ * href and accessible name differ), which is the point of the gallery.
  */
 const GALLERY_BROWSERS: Browser[] = [
   'chrome',
@@ -179,6 +154,7 @@ const GALLERY_BROWSERS: Browser[] = [
   'brave',
   'safari',
   'safari-ios',
+  'unsupported',
   'unknown',
 ];
 

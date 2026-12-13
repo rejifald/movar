@@ -412,7 +412,7 @@ interface DownloadStrings {
    */
   viaGithub: string;
   /**
-   * CTA label on Android Chromium (see lib/downloads `isAndroidChromium`).
+   * CTA label on Android Chromium (see lib/downloads `resolveInstallTarget`).
    * None of those browsers can install Movar, so the CTA can't offer the
    * store their UA points at — it offers the one Android target that does
    * install Movar, Firefox for Android, and `androidNote` says why.

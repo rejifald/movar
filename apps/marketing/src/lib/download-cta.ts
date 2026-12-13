@@ -22,7 +22,7 @@
  * does not matter which surface's script runs first, nor whether a page renders
  * one of them or both.
  */
-import { detectBrowser, isAndroidChromium, perBrowser } from './downloads';
+import { detectBrowser, detectInstallTarget, perBrowser } from './downloads';
 import type { BrowserId } from './downloads';
 import { browserIconPaths, githubIconPath } from './browser-icons';
 import { onInstallGuide, wireInstallGuideHandoff } from './install-handoff';
@@ -69,7 +69,7 @@ function markPending(link: HTMLAnchorElement): void {
 
 /**
  * Android Chromium: no store link can work (see ../lib/downloads
- * `isAndroidChromium`), and unlike the hero CTA these links carry no label of
+ * `resolveInstallTarget`), and unlike the hero CTA these links carry no label of
  * their own, so they have nowhere to say why. Send them to the guide, which
  * renders the hero CTA — pointed at Firefox for Android — with the note that
  * explains it. Once the visitor is standing ON the guide that would be a
@@ -87,8 +87,8 @@ function resolveAndroid(link: HTMLAnchorElement): void {
 /** Resolve one link against the detected browser, or `null` for a browser we
  *  don't recognise — which keeps the SSR GitHub fallback href and takes the
  *  GitHub mark, matching the hero CTA's fallback. */
-function resolveLink(link: HTMLAnchorElement, id: BrowserId | null): void {
-  if (isAndroidChromium()) {
+function resolveLink(link: HTMLAnchorElement, id: BrowserId | null, unsupported: boolean): void {
+  if (unsupported) {
     resolveAndroid(link);
     return;
   }
@@ -111,9 +111,10 @@ const WIRED = 'downloadCtaWired';
  */
 export function wireDownloadCta(): void {
   const id = detectBrowser();
+  const unsupported = detectInstallTarget().kind === 'unsupported';
   for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-download-cta]')) {
     if (link.dataset[WIRED] !== undefined) continue;
     link.dataset[WIRED] = '';
-    resolveLink(link, id);
+    resolveLink(link, id, unsupported);
   }
 }

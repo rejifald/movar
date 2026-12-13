@@ -215,7 +215,7 @@ for (const { key, flow } of flows) {
 </main>
 
 <script>
-  import { detectBrowser, isAndroidChromium, type BrowserId } from '../lib/downloads';
+  import { detectBrowser, detectInstallTarget, type BrowserId } from '../lib/downloads';
 
   // Chrome/Edge/Brave/Opera share the one Chromium flow; Firefox and Safari each
   // have their own; iOS Safari is its own panel.
@@ -245,7 +245,7 @@ for (const { key, flow } of flows) {
   // it at Firefox for Android, the one Android target that installs, so the
   // guide opens on that flow rather than on the Chrome steps its UA would
   // otherwise select — steps it could follow to the end and still have nothing.
-  const android = isAndroidChromium();
+  const android = detectInstallTarget().kind === 'unsupported';
   const detected = android ? 'firefox' : id ? FLOW_BY_BROWSER[id] : null;
 
   // Badge the detected browser's pill so the visitor sees which one is theirs.

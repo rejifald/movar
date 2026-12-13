@@ -32,7 +32,7 @@
  *                                        Android can install an extension, so
  *                                        the store its identity earns it is a
  *                                        button that cannot work. See
- *                                        ../lib/downloads `isAndroidChromium`.
+ *                                        ../lib/downloads `resolveInstallTarget`.
  * - Unrecognised browser              → enabled link to GitHub releases.
  *
  * SSR renders the neutral "Add Movar to your browser" label with the GitHub
@@ -181,7 +181,7 @@ const guideHref = localeInstallHref(lang);
 </div>
 
 <script>
-  import { detectBrowser, isAndroidChromium, type BrowserId } from '../lib/downloads';
+  import { detectBrowser, detectInstallTarget, type BrowserId } from '../lib/downloads';
   import { wireInstallGuideHandoff } from '../lib/install-handoff';
 
   /*
@@ -193,6 +193,7 @@ const guideHref = localeInstallHref(lang);
    * renders up to three (the diagnosis, the checklist and a page's callout).
    */
   const id = detectBrowser();
+  const unsupported = detectInstallTarget().kind === 'unsupported';
   for (const cta of document.querySelectorAll<HTMLAnchorElement>('[data-cta]')) {
     const stores = JSON.parse(cta.dataset['stores'] ?? '{}') as Record<
       BrowserId,
@@ -220,7 +221,7 @@ const guideHref = localeInstallHref(lang);
       labelEl.before(icon);
     };
 
-    if (isAndroidChromium()) {
+    if (unsupported) {
       // Detection is right and useless here: this really is Chrome (or Edge, or
       // Samsung Internet), and none of them can install an extension on
       // Android, so `stores[id]` would be a Chrome Web Store link that cannot

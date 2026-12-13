@@ -18,7 +18,7 @@ import { browserIconPaths, githubIconPath } from '../lib/browser-icons';
  *
  * `android` is not a detection key but a capability one — Chromium on Android,
  * where no store link can install anything and the CTA offers Firefox for
- * Android instead, under an explanatory note. See `isAndroidChromium` in
+ * Android instead, under an explanatory note. See `resolveInstallTarget` in
  * ../lib/downloads.
  */
 type Browser =

@@ -47,7 +47,7 @@ in [wxt.config.ts](../apps/extension/wxt.config.ts) is what earns. Mozilla opene
 AMO installs to Firefox for Android in v120 (2023-12-14); any extension its
 developer marks Android-compatible is installable.
 
-The marketing site already routes for this: `isAndroidChromium()` in
+The marketing site already routes for this: `resolveInstallTarget()` in
 [downloads.ts](../apps/marketing/src/lib/downloads.ts) deliberately separates
 _identity_ from _installability_, and the CTA swaps to "Add to Firefox for
 Android" with `androidNote` explaining why a Chromium browser on Android offers
@@ -201,7 +201,7 @@ Revisit when any of these becomes true:
   Untested, and we advertise the path today.
 - Should the marketing CTA say anything about Edge on Android if we are ever
   admitted to that catalogue? It would be the first case where
-  `isAndroidChromium()` is too blunt.
+  `resolveInstallTarget()` is too blunt.
 
 ## Sources
 

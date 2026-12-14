@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
-import { CodeXml, ShieldCheck, Tag } from 'lucide-react';
+import { CodeXml, Download, ShieldCheck, Tag } from 'lucide-react';
 
 import { strings } from '../i18n';
 import type { Locale } from '../i18n';
@@ -8,8 +8,8 @@ import type { Locale } from '../i18n';
 /**
  * React mock of `Hero.astro`. Keep markup + className strings in lockstep
  * when either side changes. The inlined download button mirrors the
- * always-enabled SSR CTA from `DownloadButtons.astro` (neutral label, before
- * browser detection); the detected states have their own story.
+ * always-enabled SSR CTA from `DownloadButtons.astro` ("Install" + Download icon,
+ * the same in every state); the per-browser states have their own story.
  */
 function HeroMock({ lang = 'en' as Locale }): JSX.Element {
   const t = strings[lang].hero;
@@ -53,7 +53,8 @@ function HeroMock({ lang = 'en' as Locale }): JSX.Element {
               href="#"
               className="group border-accent bg-accent text-accent-on inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-6 py-3 text-sm font-semibold shadow-sm transition hover:shadow-md"
             >
-              <span>{dl.addGeneric}</span>
+              <Download className="size-4 shrink-0" aria-hidden="true" />
+              <span>{dl.install}</span>
             </a>
           </div>
         </div>

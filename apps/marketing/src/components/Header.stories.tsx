@@ -6,12 +6,12 @@ import { ChevronDown, Menu, X } from 'lucide-react';
 import { headerEntries, isHeaderGroup } from '../lib/header-links';
 import { strings, localeHomeHref } from '../i18n';
 import type { Locale } from '../i18n';
-import { browserIconPaths, githubIconPath } from '../lib/browser-icons';
+import { browserIconPaths } from '../lib/browser-icons';
 import type { BrowserId } from '../lib/downloads';
 
 /**
  * The detected browser whose glyph the Download link carries — or `unknown`,
- * the no-detection state where it points at GitHub releases (GitHub mark).
+ * the no-detection state where it points at the /install guide (no glyph).
  */
 type Browser = BrowserId | 'unknown';
 
@@ -22,10 +22,11 @@ interface MockProps {
 
 /**
  * Logo the client script prepends before the Download label: the matching
- * browser glyph, or the GitHub mark for the `unknown` fallback.
+ * browser glyph, or nothing for the `unknown` state.
  */
-function DownloadGlyph({ browser }: Readonly<{ browser: Browser }>): JSX.Element {
-  const path = browser === 'unknown' ? githubIconPath : browserIconPaths[browser];
+function DownloadGlyph({ browser }: Readonly<{ browser: Browser }>): JSX.Element | null {
+  if (browser === 'unknown') return null;
+  const path = browserIconPaths[browser];
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 shrink-0" aria-hidden="true">
       <path d={path} />
@@ -164,7 +165,7 @@ type Story = StoryObj<typeof meta>;
 
 export const English: Story = { args: { lang: 'en', browser: 'chrome' } };
 export const Ukrainian: Story = { args: { lang: 'uk', browser: 'chrome' } };
-export const GitHubFallback: Story = {
-  name: 'GitHub fallback · unknown browser',
+export const UnknownBrowser: Story = {
+  name: 'Unknown browser · links to the install guide',
   args: { lang: 'en', browser: 'unknown' },
 };

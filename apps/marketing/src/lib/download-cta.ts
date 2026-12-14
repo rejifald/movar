@@ -3,7 +3,7 @@
  * row + mobile menu) and the footer's "Get Movar" column. The hero's button CTA
  * has its own script (DownloadButtons.astro) because it also swaps its label;
  * these links keep their label and only change destination, so they share this
- * one implementation instead of each re-deriving the same three states:
+ * one implementation instead of each re-deriving the same states:
  *
  * - detected browser, store live     → link points at that marketplace, with
  *                                      the store's logo prepended and, on the
@@ -11,20 +11,21 @@
  *                                      handoff wired (see ./install-handoff).
  * - detected browser, store pending  → href dropped so the click is a no-op,
  *                                      plus a "Soon" chip.
- * - Android on Chromium              → the /install guide, which is the only
- *                                      surface with room to explain why no
- *                                      store link would work there.
- * - unrecognised browser             → the SSR GitHub-releases href stands, and
- *                                      gets the GitHub mark.
+ * - unsupported or unrecognised      → the /install guide (same tab), the only
+ *                                      surface with room to say which browsers
+ *                                      work where. Already on the guide, the
+ *                                      link jumps to its browser list
+ *                                      (#install-browsers) instead of
+ *                                      reloading the page.
  *
  * Every surface renders `data-download-cta` links and calls `wireDownloadCta()`
  * from its own module script. The calls are document-wide and idempotent, so it
  * does not matter which surface's script runs first, nor whether a page renders
  * one of them or both.
  */
-import { detectBrowser, isAndroidChromium, perBrowser } from './downloads';
-import type { BrowserId } from './downloads';
-import { browserIconPaths, githubIconPath } from './browser-icons';
+import { detectInstallTarget, perBrowser } from './downloads';
+import type { BrowserId, InstallTarget } from './downloads';
+import { browserIconPaths } from './browser-icons';
 import { onInstallGuide, wireInstallGuideHandoff } from './install-handoff';
 
 /**
@@ -68,34 +69,24 @@ function markPending(link: HTMLAnchorElement): void {
 }
 
 /**
- * Android Chromium: no store link can work (see ../lib/downloads
- * `isAndroidChromium`), and unlike the hero CTA these links carry no label of
- * their own, so they have nowhere to say why. Send them to the guide, which
- * renders the hero CTA — pointed at Firefox for Android — with the note that
- * explains it. Once the visitor is standing ON the guide that would be a
- * reload, so there the link goes where the button beside it goes.
+ * Unsupported or unrecognised browser: no store link can work (see
+ * ../lib/downloads `resolveInstallTarget`), and unlike the CTA button these
+ * links carry no label of their own, so they have nowhere to say why. Send
+ * them to the guide, which does. Once the visitor is standing ON the guide that
+ * would be a reload, so there the link jumps to the browser list instead.
  */
-function resolveAndroid(link: HTMLAnchorElement): void {
-  if (onInstallGuide()) {
-    prependIcon(link, browserIconPaths.firefox);
-    link.href = perBrowser.firefox.href;
-    return;
-  }
-  link.href = link.dataset['guideHref'] ?? link.href;
+function resolveGuide(link: HTMLAnchorElement): void {
+  link.href = onInstallGuide() ? '#install-browsers' : (link.dataset['guideHref'] ?? link.href);
 }
 
-/** Resolve one link against the detected browser, or `null` for a browser we
- *  don't recognise — which keeps the SSR GitHub fallback href and takes the
- *  GitHub mark, matching the hero CTA's fallback. */
-function resolveLink(link: HTMLAnchorElement, id: BrowserId | null): void {
-  if (isAndroidChromium()) {
-    resolveAndroid(link);
+/** Resolve one link against the install target: a store link for a detected
+ *  browser, the guide for everything else. */
+function resolveLink(link: HTMLAnchorElement, target: InstallTarget): void {
+  if (target.kind !== 'store') {
+    resolveGuide(link);
     return;
   }
-  if (id === null) {
-    prependIcon(link, githubIconPath);
-    return;
-  }
+  const id = target.browser;
   prependIcon(link, browserIconPaths[id]);
   const store = perBrowser[id];
   if (store.liveAt === null) markPending(link);
@@ -110,10 +101,10 @@ const WIRED = 'downloadCtaWired';
  * Safe to call more than once: links already wired are skipped.
  */
 export function wireDownloadCta(): void {
-  const id = detectBrowser();
+  const target = detectInstallTarget();
   for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-download-cta]')) {
     if (link.dataset[WIRED] !== undefined) continue;
     link.dataset[WIRED] = '';
-    resolveLink(link, id);
+    resolveLink(link, target);
   }
 }

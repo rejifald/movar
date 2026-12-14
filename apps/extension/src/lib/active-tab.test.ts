@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 import { fakeBrowser } from 'wxt/testing';
 import { browser } from 'wxt/browser';
-import { activeTabId, activeTabUrl, reloadActiveTab } from './active-tab';
+import { activeTabId, activeTabUrl, reloadActiveTab, webPageUrl } from './active-tab';
 
 interface Tab {
   id?: number;
@@ -16,6 +16,19 @@ function queryReturns(tabs: Tab[]): MockInstance<(...args: unknown[]) => Promise
     (...args: unknown[]) => Promise<Tab[]>
   >;
   spy.mockResolvedValue(tabs);
+  return spy;
+}
+
+function sendSpy(): MockInstance<(...args: unknown[]) => Promise<unknown>> {
+  return vi.spyOn(browser.tabs, 'sendMessage');
+}
+
+/** The content script answers `movar:getHidden` with `summary`'s fields. */
+function answers(summary: {
+  url?: string;
+}): MockInstance<(...args: unknown[]) => Promise<unknown>> {
+  const spy = sendSpy();
+  spy.mockResolvedValue(summary);
   return spy;
 }
 
@@ -59,11 +72,63 @@ describe('activeTabUrl', () => {
     expect(await activeTabUrl()).toBeNull();
   });
 
-  it('returns null when the tab has no url or there is no tab', async () => {
-    queryReturns([{ id: 1 }]);
-    expect(await activeTabUrl()).toBeNull();
+  it('returns null when there is no tab', async () => {
     queryReturns([]);
     expect(await activeTabUrl()).toBeNull();
+  });
+
+  describe('when the tab URL is unreadable (Chromium without the optional host grant)', () => {
+    it('falls back to the page URL the content script reports', async () => {
+      queryReturns([{ id: 4 }]);
+      const send = answers({ url: 'https://example.com/page' });
+      expect(await activeTabUrl()).toBe('https://example.com/page');
+      expect(send).toHaveBeenCalledWith(4, { type: 'movar:getHidden' });
+    });
+
+    it('is null when the content script reports a non-web URL', async () => {
+      queryReturns([{ id: 4 }]);
+      answers({ url: 'file:///tmp/a.html' });
+      expect(await activeTabUrl()).toBeNull();
+    });
+
+    it('is null when an older content script answers without a URL', async () => {
+      queryReturns([{ id: 4 }]);
+      answers({});
+      expect(await activeTabUrl()).toBeNull();
+    });
+
+    it('is null when nothing answers', async () => {
+      queryReturns([{ id: 4 }]);
+      sendSpy().mockRejectedValue(new Error('no receiver'));
+      expect(await activeTabUrl()).toBeNull();
+    });
+
+    it('is null when the tab has no id to message', async () => {
+      queryReturns([{}]);
+      const send = sendSpy();
+      expect(await activeTabUrl()).toBeNull();
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
+
+  it('never asks the content script when the tab URL is readable, even a non-web one', async () => {
+    queryReturns([{ id: 4, url: 'chrome://newtab' }]);
+    const send = answers({ url: 'https://example.com/page' });
+    expect(await activeTabUrl()).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('webPageUrl', () => {
+  it.each([
+    ['https://example.com/a', 'https://example.com/a'],
+    ['http://example.com', 'http://example.com'],
+    ['chrome://extensions', null],
+    ['about:blank', null],
+    [undefined, null],
+    [null, null],
+  ])('%s -> %s', (url, expected) => {
+    expect(webPageUrl(url)).toBe(expected);
   });
 });
 

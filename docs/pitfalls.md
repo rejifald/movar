@@ -933,3 +933,60 @@ before navigating.
 - Does a new navigating or clicking path await a call that only feeds stats or telemetry?
 - Does a new background message the content script awaits before navigating wait on a reply
   it doesn't use?
+
+---
+
+## 12. The tab's URL read as the page's address ("unreadable tab URL")
+
+> _Tags: popup, toolbar-icon, permissions, chrome_
+
+**Signature.** On Chrome, a user who skipped the onboarding access prompt sees Movar
+working on the page (cards hidden, hero says "on"), but the popup's per-site actions
+(snooze, always skip, the report link) are missing, or the toolbar icon ignores a
+snooze or an exemption. Every unit test passes, because the fixtures give each tab a `url`.
+
+**Blast radius.** Every extension-side reader of `tab.url`, `sender.tab.url` or
+`changeInfo.url`: `activeTabUrl()` in `lib/active-tab.ts` (the popup controller and the
+crash screen), `refreshTabIcon` / `refreshTabById` / `refreshActiveTabs` in
+`lib/toolbar-icon.ts`, and the `tabs.onUpdated` + `movar:hiddenChanged` handlers in
+`entrypoints/background.ts`.
+
+**Root cause.** Movar holds no `tabs` permission, so a tab's URL is readable only where
+it has explicit host access. On Chrome, `<all_urls>` is optional, but the content
+script's `matches: ['<all_urls>']` still injects without the grant. Chromium treats
+content-script hosts as scriptable, not explicit. The result is a page where the content
+script runs while `tab.url` is `undefined`, so any code that reads "no URL" as "not a web
+page" turns the per-site features off on pages where Movar is working. The same missing
+access makes Chrome ignore the DNR `modifyHeaders` and `redirect` rules. Measured in
+[`site-access-without-grant.md`](site-access-without-grant.md).
+
+**Guard.**
+
+1. Never derive "which site is this" from the tab URL alone. When `tab.url` is
+   `undefined`, fall back to the content script's own address: `HiddenSummary.url`,
+   set from `location.href` (top frame only, since the content script isn't
+   `allFrames`). A readable URL stays authoritative, so a `chrome://` tab still reads
+   as a non-web page.
+2. Gate every source through one predicate, `webPageUrl()` in `lib/active-tab.ts`, so
+   the popup and the toolbar agree on what counts as a web page.
+3. In tests, cover each reader with a tab that has an `id` and no `url` while its
+   content script answers.
+
+**Instances.**
+
+- **Popup per-site actions (2026-12-03).** `activeTabUrl()` returned null on Chrome without
+  the grant, so `resolvePopupView` hid snooze and always-skip and the report mailto
+  dropped the page. Fixed by the content-script fallback in `activeTabUrl()`.
+- **Toolbar icon (2026-12-03).** `refreshTabIcon` computed the host from the tab URL
+  before pulling the summary, so a snoozed or exempt site showed as active. It now pulls
+  first and falls back to `summary.url`.
+- **Open:** Chrome doesn't send `changeInfo.url` without host access, so the
+  `tabs.onUpdated` URL trigger never fires there. Same-host SPA navigations don't change
+  the icon state, and the `status: complete` refresh and the content script's push still
+  run.
+
+**Review checklist.**
+
+- Does this code read a tab's URL? What does it do when the URL is `undefined` but the
+  tab's content script answers?
+- Does a test cover a tab with an `id` and no `url`?

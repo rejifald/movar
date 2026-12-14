@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing';
 import { defaultSettings } from '@movar/settings';
@@ -180,6 +180,82 @@ describe('resolvePopupView', () => {
   });
 });
 
+/** A page Movar works on (served English) without host access. */
+function workingWithoutAccess(o: Partial<MovarSettings> = {}) {
+  return resolvePopupView(
+    settings(o),
+    NO_PAUSE,
+    hid({ pageLang: 'en' }),
+    'https://x.com/',
+    null,
+    false,
+    'missing',
+  );
+}
+
+describe('resolvePopupView — site-access prompt', () => {
+  it('offers the prompt where Movar works on the page without host access', () => {
+    expect(workingWithoutAccess().offerAccess).toBe(true);
+  });
+
+  it('does not offer it once access is held or unknown', () => {
+    for (const access of ['granted', 'unknown'] as const) {
+      expect(
+        resolvePopupView(settings(), NO_PAUSE, hid(), 'https://x.com/', null, false, access)
+          .offerAccess,
+      ).toBe(false);
+    }
+  });
+
+  it('does not offer it on a host where the user pressed Deny', () => {
+    const view = resolvePopupView(
+      settings(),
+      NO_PAUSE,
+      hid(),
+      'https://x.com/',
+      null,
+      false,
+      'missing',
+      true,
+    );
+    expect(view.offerAccess).toBe(false);
+  });
+
+  it('does not offer it where Movar is inert: exempt, snoozed, paused, off', () => {
+    expect(workingWithoutAccess({ allowlist: ['x.com'] }).offerAccess).toBe(false);
+    expect(workingWithoutAccess({ enabled: false }).offerAccess).toBe(false);
+    expect(
+      resolvePopupView(settings(), NO_PAUSE, hid(), 'https://x.com/', 99, false, 'missing')
+        .offerAccess,
+    ).toBe(false);
+    expect(
+      resolvePopupView(
+        settings(),
+        { paused: true, until: null, indefinite: true },
+        hid(),
+        'https://x.com/',
+        null,
+        false,
+        'missing',
+      ).offerAccess,
+    ).toBe(false);
+  });
+
+  it('does not offer it when the content script is silent (the no-access hero covers that)', () => {
+    const view = resolvePopupView(
+      settings(),
+      NO_PAUSE,
+      null,
+      'https://x.com/',
+      null,
+      false,
+      'missing',
+    );
+    expect(view.hero).toEqual({ kind: 'noAccess' });
+    expect(view.offerAccess).toBe(false);
+  });
+});
+
 describe('App', () => {
   it('renders the popup chrome once bootstrap settles (English via en priority)', async () => {
     // priority ['en'] makes uiLanguageFromPriority resolve to English so we can
@@ -275,6 +351,43 @@ describe('App', () => {
     });
     expect(screen.getByRole('button', { name: messagesEn.pageStatus.noAccessCta })).toBeTruthy();
     expect(screen.queryByText(messagesEn.pageStatus.reload)).toBeNull();
+  });
+
+  it('offers All sites / This site / Deny where Movar works without host access', async () => {
+    await seed({ priority: ['en'] }, 'https://prom.ua/ua/');
+    spyTabsSendMessage().mockResolvedValue({ ...fullHidden, languages: [], pageLang: 'en' });
+    (
+      vi.spyOn(browser.permissions, 'contains') as unknown as MockInstance<() => Promise<boolean>>
+    ).mockResolvedValue(false);
+    const request = (
+      vi.spyOn(browser.permissions, 'request') as unknown as MockInstance<
+        (p: { origins: string[] }) => Promise<boolean>
+      >
+    ).mockResolvedValue(false);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText(messagesEn.siteAccessPrompt.title)).toBeTruthy();
+    });
+    expect(screen.getByText(messagesEn.pageStatus.servedIn('English'))).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: messagesEn.siteAccessPrompt.thisSite }));
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith({ origins: ['https://prom.ua/*'] });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: messagesEn.siteAccessPrompt.allSites }));
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: messagesEn.siteAccessPrompt.deny }));
+    await waitFor(() => {
+      expect(screen.queryByText(messagesEn.siteAccessPrompt.title)).toBeNull();
+    });
+    const stored = await fakeBrowser.storage.local.get('movar:accessPromptDeclined');
+    expect(stored['movar:accessPromptDeclined']).toEqual(['prom.ua']);
   });
 
   it('treats a non-web tab as no-page (reportUrl null → hasPage false)', async () => {

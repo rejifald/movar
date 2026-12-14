@@ -11,6 +11,8 @@ interface HiddenSummaryContext {
   userOverride: boolean;
   /** True when a session guard is currently suppressing a switch on this tab. */
   switchSuppressed: boolean;
+  /** The page's own address (`location.href`). */
+  url: string;
 }
 
 /**
@@ -59,5 +61,6 @@ export function buildHiddenSummary(doc: Document, ctx: HiddenSummaryContext): Hi
     pageLang: ctx.pageLang,
     userOverride: ctx.userOverride,
     switchSuppressed: ctx.switchSuppressed,
+    url: ctx.url,
   };
 }

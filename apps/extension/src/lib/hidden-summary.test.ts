@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildHiddenSummary } from './hidden-summary';
 
+const PAGE = 'https://example.com/page';
+
 afterEach(() => {
   document.body.innerHTML = '';
 });
@@ -9,6 +11,7 @@ describe('buildHiddenSummary', () => {
   it('reports an empty summary for a pristine page, threading pageLang + userOverride through', () => {
     expect(
       buildHiddenSummary(document, {
+        url: PAGE,
         pageLang: 'uk',
         userOverride: false,
         switchSuppressed: false,
@@ -21,6 +24,7 @@ describe('buildHiddenSummary', () => {
       pageLang: 'uk',
       userOverride: false,
       switchSuppressed: false,
+      url: PAGE,
     });
   });
 
@@ -31,16 +35,24 @@ describe('buildHiddenSummary', () => {
       <a data-movar-hidden="not-in-priority" href="/uk/x" hreflang="uk">uk</a>
     `;
     expect(
-      buildHiddenSummary(document, { pageLang: null, userOverride: false, switchSuppressed: false })
-        .languages,
+      buildHiddenSummary(document, {
+        url: PAGE,
+        pageLang: null,
+        userOverride: false,
+        switchSuppressed: false,
+      }).languages,
     ).toEqual(['ru', 'uk']);
   });
 
   it('ignores hidden elements whose reason is not "not-in-priority"', () => {
     document.body.innerHTML = `<a data-movar-hidden="content-filter:ru" href="/ru" hreflang="ru">x</a>`;
     expect(
-      buildHiddenSummary(document, { pageLang: null, userOverride: false, switchSuppressed: false })
-        .languages,
+      buildHiddenSummary(document, {
+        url: PAGE,
+        pageLang: null,
+        userOverride: false,
+        switchSuppressed: false,
+      }).languages,
     ).toEqual([]);
   });
 
@@ -51,8 +63,12 @@ describe('buildHiddenSummary', () => {
       <div data-movar-curtain data-movar-kind="tooltip"></div>
     `;
     expect(
-      buildHiddenSummary(document, { pageLang: null, userOverride: false, switchSuppressed: false })
-        .containers,
+      buildHiddenSummary(document, {
+        url: PAGE,
+        pageLang: null,
+        userOverride: false,
+        switchSuppressed: false,
+      }).containers,
     ).toBe(2);
   });
 
@@ -63,6 +79,7 @@ describe('buildHiddenSummary', () => {
       <div data-movar-hidden="content-filter:be"></div>
     `;
     const s = buildHiddenSummary(document, {
+      url: PAGE,
       pageLang: null,
       userOverride: false,
       switchSuppressed: false,
@@ -82,6 +99,7 @@ describe('buildHiddenSummary', () => {
       </div>
     `;
     const s = buildHiddenSummary(document, {
+      url: PAGE,
       pageLang: null,
       userOverride: false,
       switchSuppressed: false,
@@ -91,15 +109,23 @@ describe('buildHiddenSummary', () => {
 
   it('passes the userOverride flag through verbatim', () => {
     expect(
-      buildHiddenSummary(document, { pageLang: null, userOverride: true, switchSuppressed: false })
-        .userOverride,
+      buildHiddenSummary(document, {
+        url: PAGE,
+        pageLang: null,
+        userOverride: true,
+        switchSuppressed: false,
+      }).userOverride,
     ).toBe(true);
   });
 
   it('passes the switchSuppressed flag through verbatim', () => {
     expect(
-      buildHiddenSummary(document, { pageLang: null, userOverride: false, switchSuppressed: true })
-        .switchSuppressed,
+      buildHiddenSummary(document, {
+        url: PAGE,
+        pageLang: null,
+        userOverride: false,
+        switchSuppressed: true,
+      }).switchSuppressed,
     ).toBe(true);
   });
 });

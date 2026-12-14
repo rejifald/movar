@@ -1,59 +1,58 @@
 ---
 /*
- * The install CTA. The visitor doesn't pick a store — we detect their browser
- * and point the button at the matching marketplace, with a GitHub-releases
- * fallback so unrecognised browsers still have a target.
+ * The install CTA. One button, one label: a lucide Download icon and
+ * `download.install`, on every surface and in every state. Detection decides
+ * only where it goes and what it is called to assistive tech — never what it
+ * looks like (no browser logo, no GitHub mark, no explanatory note).
  *
  * A page may render this more than once (the guide hub carries one in the
  * diagnosis and one in the checklist), so nothing here may assume it is the
- * only instance: the script resolves every `[data-cta]`, the Android note is
- * found through the instance's own `[data-cta-root]`, and `id="download"` is
- * opt-out via `anchor`.
+ * only instance: the script resolves every `[data-cta]`, and `id="download"`
+ * is opt-out via `anchor`.
  *
- * The button is always enabled (never greyed out). Per-browser states the
- * script lands on:
- * - Detected browser, store live      → enabled link to the store. On the
- *                                        browsers where the store page alone
- *                                        leaves the visitor stuck (Edge,
- *                                        Safari, iOS Safari) the store opens in
- *                                        a new tab and THIS tab follows on to
- *                                        the /install guide — see
- *                                        ../lib/install-handoff for why that
- *                                        split, and never both at once.
+ * The button is always enabled (never greyed out). States the script lands on:
+ * - Detected browser, store live      → enabled link to the store; accessible
+ *                                        name is `download.add[id]` ("Add to
+ *                                        Chrome"), carried by an sr-only span
+ *                                        while the visible label stays
+ *                                        "Install". On the browsers where the
+ *                                        store page alone leaves the visitor
+ *                                        stuck (Edge, Safari, iOS Safari) the
+ *                                        store opens in a new tab and THIS tab
+ *                                        follows on to the /install guide —
+ *                                        see ../lib/install-handoff, which
+ *                                        appends the "(opens in a new tab)"
+ *                                        hint as a further sr-only span, so
+ *                                        the name must not be an aria-label.
  * - Detected browser, store not live  → enabled but inert (no href + no-op
- *                                        click), with a "Soon" chip so the
- *                                        visitor knows the listing is pending.
- * - Android on Chromium               → enabled link to AMO, plus the note
- *                                        below the button. Checked BEFORE the
- *                                        detected browser, because there
- *                                        detection is right and useless at the
- *                                        same time: Chrome on Android is
- *                                        Chrome, and no Chromium browser on
- *                                        Android can install an extension, so
- *                                        the store its identity earns it is a
- *                                        button that cannot work. See
- *                                        ../lib/downloads `isAndroidChromium`.
- * - Unrecognised browser              → enabled link to GitHub releases.
+ *                                        click), with a "Soon" chip; the
+ *                                        accessible name is still
+ *                                        `download.add[id]`.
+ * - Unsupported (Android except
+ *   Firefox, other mobile) or
+ *   unrecognised browser              → link to the /install guide in the same
+ *                                        tab; the accessible name is the
+ *                                        visible label. The guide holds all
+ *                                        the "which browsers work where" logic.
  *
- * SSR renders the neutral "Add Movar to your browser" label with the GitHub
- * href so no-JS visitors get a working destination; the inline script swaps
- * in the per-browser label + target once it detects the browser.
+ * SSR renders the same "Install" label with the guide href, so no-JS visitors
+ * get a working destination; the inline script only re-targets it.
  *
  * Store config + browser detection live in ../lib/downloads so this CTA and
  * the header's Download nav link resolve to the same targets.
  *
  * Opera and Brave install Chromium extensions via the Chrome Web Store but
- * keep their own button label. Safari needs its own WebExtension build.
+ * keep their own accessible name. Safari needs its own WebExtension build.
  */
 
-import { FALLBACK_HREF, perBrowser } from '../lib/downloads';
-import { browserIconPaths, githubIconPath } from '../lib/browser-icons';
+import { Download } from 'lucide-astro';
+import { perBrowser } from '../lib/downloads';
 import { localeInstallHref, strings, type Locale } from '../i18n';
 
 interface Props {
   lang?: Locale;
   /**
-   * Cross-axis alignment of the button and the Android note under it. Centred
+   * Cross-axis alignment of the button. Centred
    * by default, because the surfaces this started on — the hero and /install —
    * are centred blocks. Anything sitting inside prose (the guide's CTAs, the
    * blog's closing panel) takes `start`.
@@ -143,134 +142,83 @@ const guideHref = localeInstallHref(lang);
     data-cta
     data-stores={JSON.stringify(perBrowser)}
     data-labels={JSON.stringify(t.add)}
-    data-icons={JSON.stringify(browserIconPaths)}
-    data-github-icon={githubIconPath}
     data-soon-label={t.soon}
-    data-fallback-label={t.viaGithub}
-    data-android-label={t.addAndroid}
     data-guide-href={guideHref}
     data-new-tab-label={t.newTab}
     data-soon-class={TONE[tone].soon}
-    href={FALLBACK_HREF}
+    href={guideHref}
     class:list={[
       'group inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-6 py-3 text-sm font-semibold transition',
       TONE[tone].button,
       WIDTH[width],
     ]}
   >
-    <span data-cta-label>{t.addGeneric}</span>
+    <Download class="size-4 shrink-0" aria-hidden="true" />
+    <span data-cta-label>{t.install}</span>
   </a>
-
-  {/*
-   * Android-only explanation for the button above, which on Chromium there
-   * points at Firefox's store rather than the visitor's own. Rendered hidden
-   * and revealed by the script, so it costs every other visitor nothing and
-   * leaves the visual baselines untouched (a `hidden` child draws nothing, and
-   * the wrapper's `gap-4` only spaces children that exist).
-   */}
-  <p
-    data-android-note
-    hidden
-    class:list={[
-      'max-w-prose text-sm text-ink-soft',
-      align === 'start' ? 'text-left' : 'text-center',
-    ]}
-  >
-    {t.androidNote}
-  </p>
 </div>
 
 <script>
-  import { detectBrowser, isAndroidChromium, type BrowserId } from '../lib/downloads';
+  import { detectInstallTarget, type BrowserId } from '../lib/downloads';
   import { wireInstallGuideHandoff } from '../lib/install-handoff';
 
   /*
    * Every CTA on the page, not just the first. Astro hoists this script once
    * per document however many times the component renders, so a `querySelector`
-   * here left every CTA after the first frozen on its SSR markup — a green
-   * "Add Movar to your browser" pointing at GitHub releases. That was invisible
-   * while the three original callers each owned their own page; the guide
+   * here left every CTA after the first frozen on its SSR markup. The guide
    * renders up to three (the diagnosis, the checklist and a page's callout).
+   *
+   * `unsupported` and `unknown` need no work at all: SSR already points the
+   * button at the guide, in the same tab, under the visible label.
    */
-  const id = detectBrowser();
+  const target = detectInstallTarget();
+  const id = target.kind === 'store' ? target.browser : null;
   for (const cta of document.querySelectorAll<HTMLAnchorElement>('[data-cta]')) {
+    if (id === null) continue;
     const stores = JSON.parse(cta.dataset['stores'] ?? '{}') as Record<
       BrowserId,
       { href: string; liveAt: string | null }
     >;
     const labels = JSON.parse(cta.dataset['labels'] ?? '{}') as Record<BrowserId, string>;
-    const icons = JSON.parse(cta.dataset['icons'] ?? '{}') as Record<BrowserId, string>;
-    const githubIcon = cta.dataset['githubIcon'] ?? '';
     const soonLabel = cta.dataset['soonLabel'] ?? '';
-    const fallbackLabel = cta.dataset['fallbackLabel'] ?? '';
-    const androidLabel = cta.dataset['androidLabel'] ?? '';
     const guideHref = cta.dataset['guideHref'] ?? '';
     const newTabLabel = cta.dataset['newTabLabel'] ?? '';
     const labelEl = cta.querySelector<HTMLSpanElement>('[data-cta-label]');
 
-    // Prepend a logo before the label. Built here (not in SSR) so the no-JS /
-    // neutral state has no leading icon — gap-2 only kicks in once this sized
-    // element exists, avoiding a stray gap before the text.
-    const prependIcon = (path: string) => {
-      if (!path || !labelEl) return;
-      const icon = document.createElement('span');
-      icon.setAttribute('aria-hidden', 'true');
-      icon.className = 'inline-flex shrink-0';
-      icon.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4"><path d="${path}"/></svg>`;
-      labelEl.before(icon);
-    };
+    // The visible label stays "Install"; the browser's name reaches assistive
+    // tech through a sr-only span that replaces it in the accessible name. Not
+    // an aria-label: wireInstallGuideHandoff appends its "(opens in a new tab)"
+    // hint as child text, which an aria-label would silently override.
+    if (labelEl) {
+      labelEl.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.className = 'sr-only';
+      name.dataset['ctaName'] = '';
+      name.textContent = labels[id] ?? '';
+      labelEl.after(name);
+    }
 
-    if (isAndroidChromium()) {
-      // Detection is right and useless here: this really is Chrome (or Edge, or
-      // Samsung Internet), and none of them can install an extension on
-      // Android, so `stores[id]` would be a Chrome Web Store link that cannot
-      // work. Firefox for Android can, and Movar ships an Android build for it,
-      // so the CTA offers the one target that installs — with the note below
-      // the button carrying the "why is this offering me Firefox" answer.
-      //
-      // No install-guide handoff: `needsInstallGuide` doesn't flag Firefox, and
-      // the guide's steps are desktop flows the note already disowns.
-      const firefox = stores['firefox'];
-      if (labelEl) labelEl.textContent = androidLabel;
-      prependIcon(icons['firefox'] ?? '');
-      if (firefox) cta.href = firefox.href;
-      // This CTA's own note, not the page's first one — the guide stacks
-      // several, and each button needs the answer sitting under it.
-      cta
-        .closest('[data-cta-root]')
-        ?.querySelector('[data-android-note]')
-        ?.removeAttribute('hidden');
-    } else if (!id) {
-      // Unrecognised browser — keep the SSR GitHub href, refresh the label and
-      // mark it with the GitHub logo to match "Get Movar from GitHub".
-      if (labelEl) labelEl.textContent = fallbackLabel;
-      prependIcon(githubIcon);
+    const store = stores[id];
+    if (store?.liveAt) {
+      cta.href = store.href;
+      // Only now that the CTA points at a live store: on Edge/Safari the
+      // store page isn't the whole install, so hand this tab off to the guide
+      // while the store takes the new one.
+      wireInstallGuideHandoff(cta, id, guideHref, newTabLabel);
     } else {
-      // Matching browser glyph so the button reads "[Chrome] Add to Chrome".
-      if (labelEl) labelEl.textContent = labels[id];
-      prependIcon(icons[id]);
-      const store = stores[id];
-      if (store?.liveAt) {
-        cta.href = store.href;
-        // Only now that the CTA points at a live store: on Edge/Safari the
-        // store page isn't the whole install, so hand this tab off to the guide
-        // while the store takes the new one.
-        wireInstallGuideHandoff(cta, id, guideHref, newTabLabel);
-      } else {
-        // Listing isn't live yet — drop the href so the click is a no-op, but
-        // keep the button visually enabled and add a "Soon" chip so visitors
-        // know it's coming.
-        cta.removeAttribute('href');
-        if (labelEl) {
-          const span = document.createElement('span');
-          span.dataset['ctaSoon'] = '';
-          // The chip's tint belongs to the surface, not to this script — see
-          // `TONE` above. A white button needs a dark chip, a green one needs
-          // a darker green.
-          span.className = cta.dataset['soonClass'] ?? '';
-          span.textContent = soonLabel;
-          labelEl.after(span);
-        }
+      // Listing isn't live yet — drop the href so the click is a no-op, but
+      // keep the button visually enabled and add a "Soon" chip so visitors
+      // know it's coming.
+      cta.removeAttribute('href');
+      if (labelEl) {
+        const span = document.createElement('span');
+        span.dataset['ctaSoon'] = '';
+        // The chip's tint belongs to the surface, not to this script — see
+        // `TONE` above. A white button needs a dark chip, a green one needs
+        // a darker green.
+        span.className = cta.dataset['soonClass'] ?? '';
+        span.textContent = soonLabel;
+        cta.append(span);
       }
     }
   }

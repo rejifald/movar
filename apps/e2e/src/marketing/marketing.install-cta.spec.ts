@@ -82,7 +82,7 @@ async function expectStoreRequested(attempted: string[], store: RegExp): Promise
 }
 
 /** The hero/guide CTA, after its inline script has resolved the browser. The
- *  SSR href is the GitHub fallback, so waiting for a resolved store href is what
+ *  SSR href is the /install guide, so waiting for a resolved store href is what
  *  proves detection ran — otherwise every assertion below could pass against the
  *  pre-script markup.
  *
@@ -286,49 +286,39 @@ test.describe('install CTA — footer link', () => {
  * extension at all?".
  *
  * On Android the two answers come apart. Chrome on Android really is Chrome, so
- * detection is correct — and the Chrome Web Store button that correctness earns
- * it cannot install anything, because no Chromium browser on Android can install
- * Movar. That is the bug these two cases pin: a confidently green CTA that
- * was strictly worse than the GitHub fallback an unrecognised browser gets,
- * because it looked like it worked.
+ * detection is correct — but no Chromium browser on Android can install Movar,
+ * so the CTA must not offer it a store (and must not pretend with a Firefox
+ * button either). It reads "Install" like everywhere else and leads, in this
+ * tab, to the guide, which lists the browsers that can. What the guide shows
+ * per state is covered by marketing.install-page.spec.ts.
  */
 test.describe('install CTA — Android on Chromium', () => {
   test.use({ userAgent: UA.androidChrome, locale: 'en-US' });
 
-  test('offers the store that can install, not the one the UA implies', async ({
-    context,
-    page,
-  }) => {
+  test('leads to the guide in this tab, not to a store', async ({ context, page }) => {
     const attempted = await trapStorefronts(context);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-    // Firefox for Android installs extensions and Movar ships a build for it
-    // (gecko_android, min 142), so AMO is the one Android target that works.
-    const cta = await resolvedCta(page, AMO);
+    const cta = page.locator('[data-cta]').first();
+    await expect(cta).toHaveAttribute('href', /\/install\/?$/);
     await expect(cta).not.toHaveAttribute('href', CHROME_STORE);
+    await expect(cta).not.toHaveAttribute('href', AMO);
 
-    // Without this the button is a non-sequitur: a green "Add to Firefox for
-    // Android" in Chrome, with nothing saying why.
-    await expect(page.locator('[data-android-note]').first()).toBeVisible();
-
-    // AMO is a plain same-tab link like Firefox desktop — `needsInstallGuide`
-    // doesn't flag Firefox, and the guide's steps are all desktop flows.
+    // Same-tab: the guide is the whole destination, there is no store tab.
     expect(await cta.getAttribute('target')).toBeNull();
+    await expect(cta).toContainText('Install');
+    await expect(cta).not.toContainText('Firefox');
 
     await cta.click();
-    await expectStoreRequested(attempted, AMO);
+    await page.waitForURL(/\/install\/?$/);
+    expect(context.pages()).toHaveLength(1);
+    expect(attempted).toEqual([]);
   });
 
-  test('sends the header and footer links to the guide, which can explain', async ({
-    context,
-    page,
-  }) => {
+  test('sends the header and footer links to the guide too', async ({ context, page }) => {
     await trapStorefronts(context);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-    // These carry no label of their own, so they have nowhere to say why a
-    // Firefox store link is the answer — they route through the guide, which
-    // renders the CTA and the note together.
     await expect(page.locator('[data-download-cta]').first()).toHaveAttribute(
       'href',
       /\/install\/?$/,
@@ -337,35 +327,22 @@ test.describe('install CTA — Android on Chromium', () => {
       'href',
       /\/install\/?$/,
     );
-
-    // And the guide really does carry the explanation it just promised.
-    await page.goto('/install', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-android-note]').first()).toBeVisible();
-
-    // Opened on the flow the CTA is sending them to, not on the Chrome steps
-    // their UA would otherwise select — which they could follow to the end and
-    // still have nothing installed.
-    await expect(page.locator('[data-flow="firefox"]')).toBeVisible();
-    await expect(page.locator('[data-flow="chromium"]')).toBeHidden();
-
-    // ...and that flow is not labelled as theirs, which would contradict the
-    // note sitting directly above it.
-    await expect(page.locator('[data-flow-tab="firefox"] [data-your-browser]')).toBeHidden();
   });
 });
 
 test.describe('install CTA — Firefox on Android', () => {
   test.use({ userAgent: UA.androidFirefox, locale: 'en-US' });
 
-  test('still installs normally — the Android note is not for it', async ({ context, page }) => {
+  test('still installs from AMO — the one Android browser that can', async ({ context, page }) => {
     const attempted = await trapStorefronts(context);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const cta = await resolvedCta(page, AMO);
 
-    // The regression guard for the fix above: a capability check keyed off
-    // "android" rather than off the engine would have swallowed the one mobile
-    // browser Movar actually installs into, and told it extensions don't work.
-    await expect(page.locator('[data-android-note]').first()).toBeHidden();
+    // The regression guard: a capability check keyed off "android" rather than
+    // off the engine would have swallowed the one mobile browser Movar installs
+    // into and sent it to the guide instead of its store.
+    expect(await cta.getAttribute('target')).toBeNull();
+    await expect(cta).toContainText('Install');
 
     await cta.click();
     await expectStoreRequested(attempted, AMO);

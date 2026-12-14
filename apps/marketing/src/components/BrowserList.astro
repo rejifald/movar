@@ -1,0 +1,75 @@
+---
+/*
+ * The six browsers Movar runs in, each a link to its store. Used on /install
+ * under the steps ("Where else Movar works", `muted`) and as the call to action
+ * itself when this browser can't install (`brand`). It is not a step selector:
+ * to get another browser's steps, open the page in that browser.
+ *
+ * `muted` draws the logos in one shade so the green install button stays the
+ * only accent, and lets the brand colour in on hover/focus. `brand` draws them
+ * in their brand colour from the start, because there the list is the action.
+ */
+import { strings, type Locale } from '../i18n';
+import { browserBrandColors, browserIconPaths } from '../lib/browser-icons';
+import { perBrowser } from '../lib/downloads';
+
+interface Props {
+  lang?: Locale;
+  tint: 'muted' | 'brand';
+  /** Anchor id; the header/footer install links point here on /install. */
+  id?: string;
+}
+
+const { lang = 'en', tint, id = 'install-browsers' } = Astro.props;
+const t = strings[lang].installGuide;
+
+const ORDER = ['chrome', 'edge', 'opera', 'brave', 'firefox', 'safari'] as const;
+
+/** Product names, identical in every locale. */
+const NAME_OF = {
+  chrome: 'Chrome',
+  edge: 'Edge',
+  opera: 'Opera',
+  brave: 'Brave',
+  firefox: 'Firefox',
+  safari: 'Safari',
+} as const;
+
+const LOGO = {
+  brand: 'text-[color:var(--brand)]',
+  muted:
+    'text-ink-faint group-hover:text-[color:var(--brand)] group-focus-visible:text-[color:var(--brand)]',
+} as const;
+const NAME = {
+  brand: 'text-ink-soft',
+  muted:
+    'text-ink-soft group-hover:text-ink-strong group-hover:underline group-focus-visible:text-ink-strong group-focus-visible:underline',
+} as const;
+---
+
+<ul id={id} class="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
+  {
+    ORDER.map((browser) => (
+      <li>
+        <a
+          href={perBrowser[browser].href}
+          style={`--brand:${browserBrandColors[browser]}`}
+          class="group flex min-h-12 items-center gap-2.5">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            class:list={['size-6 shrink-0', LOGO[tint]]}>
+            <path d={browserIconPaths[browser]} />
+          </svg>
+          <span class="flex flex-col">
+            <span class:list={['text-sm font-semibold', NAME[tint]]}>
+              {NAME_OF[browser]}
+            </span>
+            <span class="text-xs text-ink-soft">{t.browserWhere[browser]}</span>
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>

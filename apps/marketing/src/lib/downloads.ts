@@ -15,11 +15,6 @@ export interface Store {
   liveAt: string | null;
 }
 
-// Universal fallback for visitors on a browser we don't recognise (Tor,
-// mobile in-app browsers, niche/private builds). Also the SSR href so both
-// surfaces have a working destination before the script runs.
-export const FALLBACK_HREF = 'https://github.com/rejifald/movar/releases';
-
 const stores: Record<StoreId, Store> = {
   chrome: {
     href: 'https://chromewebstore.google.com/detail/movar/bagafijhbhalglmeecicebmgaebipdgi',
@@ -105,13 +100,37 @@ const UA_TOKENS: [string, BrowserId][] = [
 ];
 
 /**
+ * The browser facts detection reads, gathered once from `navigator` so that
+ * every rule below is a pure function of them. Pure so `downloads.test.ts` can
+ * drive the real UA table (Chrome on Android, the Threads webview, iPadOS's
+ * desktop UA) without a browser, which is where the Android CTA bug hid: no
+ * test had ever handed this module an Android UA.
+ */
+export interface BrowserEnv {
+  userAgent: string;
+  /** `navigator.maxTouchPoints`: the iPadOS tell, see `isAppleMobile`. */
+  maxTouchPoints: number;
+  /** Brave hides itself in the UA but exposes `navigator.brave`. */
+  isBrave: boolean;
+}
+
+/** Read the visitor's {@link BrowserEnv}. Client-only: never call during SSR. */
+function readBrowserEnv(): BrowserEnv {
+  return {
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    isBrave: 'brave' in navigator,
+  };
+}
+
+/**
  * iOS/iPadOS device check (lowercased UA). iPhone/iPod name themselves in the
  * UA; iPadOS Safari masquerades as desktop macOS, so a touch-capable
  * "Macintosh" is the iPad tell — no Mac ships a touchscreen.
  */
-function isAppleMobile(ua: string): boolean {
+function isAppleMobile(ua: string, maxTouchPoints: number): boolean {
   if (/iphone|ipod|ipad/.test(ua)) return true;
-  return ua.includes('macintosh') && navigator.maxTouchPoints > 1;
+  return ua.includes('macintosh') && maxTouchPoints > 1;
 }
 
 /** First UA token (in priority order) that the lowercased UA contains. */
@@ -120,47 +139,81 @@ function tokenBrowser(ua: string): BrowserId | null {
 }
 
 /**
- * Detect the visitor's browser. Client-only — reads `navigator`, so never call
- * it during SSR. Brave hides itself in the UA but exposes `navigator.brave`, so
- * it's matched on its own before the UA tokens. iOS/iPadOS is matched before the
- * tokens too: there the install target is the App Store app, not a Chromium
- * marketplace, and every browser is a WebKit shell whose UA still says "safari".
+ * Which browser the visitor is in: an IDENTITY, not a promise that it can
+ * install anything (see {@link resolveInstallTarget} for that). Brave is matched
+ * on its own before the UA tokens. iOS/iPadOS is matched before the tokens too:
+ * there the install target is the App Store app, not a Chromium marketplace,
+ * and every browser is a WebKit shell whose UA still says "safari".
  */
-export function detectBrowser(): BrowserId | null {
-  if ('brave' in navigator) return 'brave';
-  const ua = navigator.userAgent.toLowerCase();
-  if (isAppleMobile(ua)) return 'safari-ios';
+export function browserFromEnv(env: BrowserEnv): BrowserId | null {
+  if (env.isBrave) return 'brave';
+  const ua = env.userAgent.toLowerCase();
+  if (isAppleMobile(ua, env.maxTouchPoints)) return 'safari-ios';
   return tokenBrowser(ua);
 }
 
+/** {@link browserFromEnv} for the live page. Client-only. */
+export function detectBrowser(): BrowserId | null {
+  return browserFromEnv(readBrowserEnv());
+}
+
 /**
- * Android on a Chromium engine — Chrome, Edge, Opera, Brave, Samsung Internet,
- * and every in-app WebView browser (Telegram, Instagram, …).
+ * A mobile browser with no WebExtension runtime: every Android browser except
+ * Firefox — Chrome, Samsung Internet, Opera, Brave, Edge — and every in-app
+ * webview (Threads, Instagram, Facebook, Telegram, …), plus any other non-Apple
+ * mobile UA.
  *
- * This is a CAPABILITY question, deliberately separate from `detectBrowser`:
- * identity and installability are different facts, and on Android they
- * disagree. Chrome on Android really is Chrome, so `detectBrowser` rightly
- * returns `'chrome'` — but no Chromium browser on Android can install Movar, so
- * the Chrome Web Store link that identity earns it is a button that cannot work.
- * Every install surface therefore asks this FIRST and only then resolves a store.
+ * This is a CAPABILITY question, deliberately separate from `browserFromEnv`:
+ * identity and installability are different facts, and on mobile they
+ * disagree. Chrome on Android really is Chrome, so identity rightly says
+ * `'chrome'`, but the Chrome Web Store link that identity earns is a button
+ * that cannot work there.
  *
- * One narrowing, true since 2025 and deliberately not acted on: Edge for Android
- * DOES run extensions, from a small manually curated allowlist you apply to. It
- * changes nothing here — Movar isn't in that catalogue, and can't be until the
- * native Edge Add-ons listing above is public — so Edge on Android stays a
- * cannot-work button. See docs/android-extension-reach.md before widening this.
- *
- * Firefox is the one exclusion, and it is the whole reason this isn't just
- * "is Android": Firefox for Android does install extensions, and Movar ships a
- * build for it (`gecko_android`, min 142 — see apps/extension/wxt.config.ts),
- * so AMO is a genuinely working target there and must keep resolving normally.
- * Absent Gecko, an Android UA is a Chromium/WebView shell, which is why "not
- * Firefox" is a sound discriminator without enumerating engines.
- *
- * Apple mobile never reaches here — `detectBrowser` matches it first, and an
- * App Store install is the real install path on iOS.
+ * - **Firefox is the one exclusion.** Firefox for Android installs from AMO,
+ *   and Movar ships a build for it (`gecko_android`, min 142, see
+ *   apps/extension/wxt.config.ts). Absent Gecko, an Android UA is a
+ *   Chromium/WebView shell, so "not Firefox" is a sound discriminator without
+ *   enumerating engines.
+ * - **Edge for Android** runs extensions only from a small curated allowlist
+ *   that Movar isn't on, so it stays unable to install. See
+ *   docs/android-extension-reach.md before widening this.
+ * - **"mobi", not just "android"**, because a mobile UA from outside Android
+ *   and iOS (HarmonyOS, KaiOS) has no extension runtime either, and used to
+ *   fall through to the desktop tokens and get a Chrome Web Store link.
+ * - **Apple mobile is checked first** and never counts: an App Store install is
+ *   the real install path on iOS, in-app browsers included (the app installs;
+ *   the extension then runs in Safari).
  */
-export function isAndroidChromium(): boolean {
-  const ua = navigator.userAgent.toLowerCase();
-  return ua.includes('android') && !ua.includes('firefox');
+function lacksExtensionRuntime(env: BrowserEnv): boolean {
+  const ua = env.userAgent.toLowerCase();
+  if (isAppleMobile(ua, env.maxTouchPoints)) return false;
+  if (ua.includes('firefox')) return false;
+  return ua.includes('android') || ua.includes('mobi');
+}
+
+/**
+ * What an install CTA can offer this visitor:
+ * - `store`: a marketplace their browser installs from (`perBrowser[browser]`).
+ * - `unsupported`: a browser that cannot run extensions at all. No store link
+ *   can work here, so a surface lists where Movar DOES run instead of pointing
+ *   at a store, or at another browser as if it were the only one.
+ * - `unknown`: a browser we don't recognise. Surfaces send it to the /install
+ *   guide, which lists every browser Movar runs in.
+ *
+ * Every install surface asks this, and only `store` resolves a link.
+ */
+export type InstallTarget =
+  | { kind: 'store'; browser: BrowserId }
+  | { kind: 'unsupported' }
+  | { kind: 'unknown' };
+
+export function resolveInstallTarget(env: BrowserEnv): InstallTarget {
+  if (lacksExtensionRuntime(env)) return { kind: 'unsupported' };
+  const browser = browserFromEnv(env);
+  return browser === null ? { kind: 'unknown' } : { kind: 'store', browser };
+}
+
+/** {@link resolveInstallTarget} for the live page. Client-only. */
+export function detectInstallTarget(): InstallTarget {
+  return resolveInstallTarget(readBrowserEnv());
 }

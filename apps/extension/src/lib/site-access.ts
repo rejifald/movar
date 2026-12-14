@@ -12,8 +12,10 @@
  * scripts, like Movar's Chrome and Firefox builds):
  * - Chromium 148: without the optional grant, `contains` is `false` for the
  *   origin and for `<all_urls>`, and `tab.url` is unreadable. The content script
- *   still injects and answers, which is why the resolvers only consult access
- *   once the content script has stayed silent.
+ *   still injects and answers, so the heroes consult access only once the
+ *   content script has stayed silent. The popup also reads it on a page that
+ *   answered, to offer the grant there (`SiteAccessPrompt`): without it the
+ *   language rules that act before a page loads don't apply.
  * - Firefox 160: after `<all_urls>` is revoked, `contains` is `false`, `tab.url`
  *   is unreadable and the content script stops answering.
  * - Safari: not run. WebKit's `permissions.contains` reads only the granted
@@ -86,15 +88,41 @@ export function canRequestSiteAccess(): boolean {
   return permissionsApi()?.request != null;
 }
 
-/** Ask for access to every site through the browser's native prompt. Resolves
- *  `true` only when the grant landed. Must run inside a user gesture. */
-export async function requestSiteAccess(): Promise<boolean> {
+/** Ask for host access through the browser's native prompt: to `url`'s origin
+ *  when given (the popup's "This site"), else to every site. `<all_urls>` is
+ *  declared optional, so any origin inside it can be requested on its own.
+ *  Resolves `true` only when the grant landed. Must run inside a user gesture. */
+export async function requestSiteAccess(url: string | null = null): Promise<boolean> {
   const permissions = permissionsApi();
   const request = permissions?.request;
   if (request == null) return false;
   try {
-    return await request.call(permissions, { origins: [ALL_SITES] });
+    return await request.call(permissions, { origins: [originPattern(url)] });
   } catch {
     return false;
   }
+}
+
+/** Hosts where the user pressed "Deny" on the popup's site-access prompt.
+ *  `storage.local`, not sync: host access is granted per browser profile, so a
+ *  refusal on one device says nothing about another. */
+const ACCESS_PROMPT_DECLINED_KEY = 'movar:accessPromptDeclined';
+
+async function declinedHosts(): Promise<string[]> {
+  const local = await browser.storage.local.get(ACCESS_PROMPT_DECLINED_KEY);
+  const raw: unknown = local[ACCESS_PROMPT_DECLINED_KEY];
+  return Array.isArray(raw) ? raw.filter((h): h is string => typeof h === 'string') : [];
+}
+
+/** Whether the user turned down the site-access prompt on `host`. */
+export async function isAccessPromptDeclined(host: string): Promise<boolean> {
+  return (await declinedHosts()).includes(host);
+}
+
+/** Stop offering the site-access prompt on `host`. Other sites still ask, the
+ *  same scope as "This site". */
+export async function declineAccessPrompt(host: string): Promise<void> {
+  const hosts = await declinedHosts();
+  if (hosts.includes(host)) return;
+  await browser.storage.local.set({ [ACCESS_PROMPT_DECLINED_KEY]: [...hosts, host] });
 }

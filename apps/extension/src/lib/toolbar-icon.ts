@@ -19,6 +19,7 @@
 import { browser } from 'wxt/browser';
 import type { ActionIconState } from '@movar/ui/action-icon-svg';
 
+import { webPageUrl } from './active-tab';
 import { concealedCount } from './messaging';
 import type { HiddenSummary, MovarMessage } from './messaging';
 import { getPauseState, isHostDisabledUntilUpdate, isHostSnoozed } from './pause';
@@ -38,13 +39,6 @@ function iconPaths(state: ActionIconState): Record<string, string> {
     '32': `icon/state/${state}-32.png`,
     '48': `icon/state/${state}-48.png`,
   };
-}
-
-/** The tab's http(s) URL, or null for a non-web tab (chrome://, store, new tab)
- *  — the same gate `active-tab.ts` applies, so the toolbar resolves state the way
- *  the popup does. */
-function toHttpUrl(url: string | undefined): string | null {
-  return url != null && /^https?:/i.test(url) ? url : null;
 }
 
 /** Ask a tab's content script what it's currently hiding. Null when nothing
@@ -96,18 +90,21 @@ export async function refreshTabIcon(
   hidden?: HiddenSummary | null,
   loading = false,
 ): Promise<void> {
-  const target = toHttpUrl(url);
+  // A push may supply `hidden`; when it didn't (`undefined`), pull it. The pull
+  // runs even without a readable URL: Chromium hides the URL of a tab Movar
+  // lacks the optional host grant for, yet still injects the content script
+  // there. A non-web tab just fails the message and reads as null.
+  const summary = hidden === undefined ? await queryHidden(tabId) : hidden;
+  // A readable tab URL is authoritative; an unreadable one (that same
+  // Chromium case) falls back to the address the content script reports, so
+  // a snoozed or exempt site still reads as such on the toolbar.
+  const target = url == null ? webPageUrl(summary?.url) : webPageUrl(url);
   const [settings, pause] = await Promise.all([getSettings(), getPauseState()]);
   const host = target == null ? null : new URL(target).hostname;
   const [snoozedUntil, disabledUntilUpdate] = await Promise.all([
     host == null ? null : isHostSnoozed(host),
     host == null ? false : isHostDisabledUntilUpdate(host),
   ]);
-  // A push may supply `hidden`; when it didn't (`undefined`), pull it. The pull
-  // runs even without a readable URL: Chromium hides the URL of a tab Movar
-  // lacks the optional host grant for, yet still injects the content script
-  // there. A non-web tab just fails the message and reads as null.
-  const summary = hidden === undefined ? await queryHidden(tabId) : hidden;
   // Host access matters only when nothing answered — it splits "reload" from
   // "Movar can't see this page" (both `attention`), and makes an unreadable tab
   // Movar has no access to read as `attention` rather than a plain non-web tab.

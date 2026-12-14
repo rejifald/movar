@@ -35,9 +35,13 @@ on:
 permissions:
   contents: read
 
-# One in-flight run per PR; a new push or label supersedes the previous.
+# One in-flight run per PR; a new push or an `accept-metrics-regression` label
+# change supersedes the previous. A `labeled`/`unlabeled` event for any OTHER
+# label (e.g. automation adding `drain:review`) gets its own group, so it neither
+# cancels the PR's real run nor is cancelled by it. Those runs still execute the
+# full gate: skipping the job would report a green `metrics-gate` check.
 concurrency:
-  group: metrics-gate-${{ github.event.pull_request.number }}
+  group: metrics-gate-${{ github.event.pull_request.number }}${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'accept-metrics-regression' && format('-label-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:

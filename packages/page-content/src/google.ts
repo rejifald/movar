@@ -240,6 +240,40 @@ const AI_SOURCE_CARD_SELECTOR = '[data-src-id]';
  *  (empty text, kept) rather than re-admitting that chrome into the sample. */
 const AI_SOURCE_CONTENT_SELECTORS = [AI_SOURCE_SNIPPET_SELECTOR];
 
+/** What a labeled answer's sample leaves out: Google's own chrome inside the
+ *  `data-rl` region, which is written in the INTERFACE language whatever
+ *  language the answer is in. Observed live on a Ukrainian SERP (Dec 2026):
+ *   - `[role="heading"]`, `h1`–`h6` — the «Огляд від ШІ» header (a
+ *     `div[role=heading]`) and the hidden «Відповідь у режимі ШІ» `<h3>`, both
+ *     inside the labeled region;
+ *   - `[data-ignore-copy]` — Google's own "not part of the answer" marker, on
+ *     the copy/share toolbar, the citation-chip duplicates and the sources
+ *     list;
+ *   - `button`, `[role="button"]` — «Докладніше», «Про цю відповідь», the
+ *     source-name citation chips;
+ *   - {@link AI_SOURCE_CARD_SELECTOR} — the source cards, which are classified
+ *     as nodes of their own and say nothing about the answer's language.
+ *  While the answer is still streaming the header can be ALL the region holds,
+ *  and «Огляд від ШІ» read as confident Ukrainian, overrode the block's `ru`
+ *  label and kept the block for good. With the chrome pruned, a region with no
+ *  answer yet samples empty and its declaration decides. The answer's own
+ *  section headings (also `role=heading`) go with the chrome: they are a few
+ *  words, and the paragraphs carry the language. Fails open — an answer Google
+ *  marks as chrome wholesale samples empty, and the declaration decides. */
+const AI_ANSWER_CHROME_SELECTOR = [
+  '[data-ignore-copy]',
+  '[role="heading"]',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'button',
+  '[role="button"]',
+  AI_SOURCE_CARD_SELECTOR,
+].join(', ');
+
 // ─── Extractor implementation ─────────────────────────────────────────────
 //
 // Host gate: SERP structure (#rso h3 → data-hveid, related-question-pair) is
@@ -323,30 +357,37 @@ interface LabeledBlocks {
  * climbed to its whole unit ({@link declaredBlockFor}) so a conceal removes the
  * block's header and media, not just the labeled region; the label's value is
  * normalized HERE, so the model hands the filter a known code or nothing.
+ *
+ * `nestableUnits` bound the climb like `atomicUnits` but do NOT disqualify a
+ * label that contains them: units that live INSIDE a labeled answer and are
+ * judged on their own (the AI source cards).
  */
 function collectLabeledBlocks(
   root: ParentNode,
   atomicUnits: readonly HTMLElement[],
+  nestableUnits: readonly HTMLElement[],
 ): LabeledBlocks {
   const rso = root.querySelector('#rso');
   const labeled = [...root.querySelectorAll<HTMLElement>(DECLARED_LANG_SELECTOR)].filter(
     (el) => el.querySelector('#rso') === null && !atomicUnits.some((unit) => el.contains(unit)),
   );
+  const landmarks = [...atomicUnits, ...nestableUnits];
   const blocks = new Set<HTMLElement>();
   const declaredByBlock = new Map<HTMLElement, LanguageCode>();
   const labelRegionByBlock = new Map<HTMLElement, HTMLElement>();
   for (const rlEl of labeled) {
     const block = declaredBlockFor(rlEl, root, [
       ...(rso === null ? [] : [rso]),
-      ...atomicUnits,
+      ...landmarks,
       ...labeled.filter((other) => other !== rlEl),
     ]);
     blocks.add(block);
     // The classification sample is the LABELED region's own text, not the whole
-    // block's: the block carries localized UI chrome («Огляд від ШІ», «Показати
-    // більше») that would pull a language read toward the interface language and
-    // mask a foreign answer. Google labels the answer region precisely, so its
-    // text is the answer's language. First label wins per block.
+    // block's: the block carries localized UI chrome («Показати більше») that
+    // would pull a language read toward the interface language and mask a
+    // foreign answer. The region itself still holds some of that chrome (the
+    // «Огляд від ШІ» header, the sources list), which classificationText prunes
+    // with AI_ANSWER_CHROME_SELECTOR. First label wins per block.
     if (!labelRegionByBlock.has(block)) labelRegionByBlock.set(block, rlEl);
     const declared = normalizeBCP47(rlEl.getAttribute(DECLARED_LANG_ATTR) ?? '');
     if (declared !== null && !declaredByBlock.has(block)) declaredByBlock.set(block, declared);
@@ -472,9 +513,9 @@ function collectDeclaredResults(
  *  the ad is kept, failing open). AI Overview source cards classify their
  *  citation snippet ALONE via {@link AI_SOURCE_CONTENT_SELECTORS}, same no-
  *  fallback rationale. A labeled unit classifies the labeled REGION's text (the
- *  answer), keeping the block's UI chrome out even though the whole block
- *  conceals. Everything else (a PAA row) serializes whole — the row IS the
- *  question text. */
+ *  answer) minus Google's in-region chrome ({@link AI_ANSWER_CHROME_SELECTOR}),
+ *  keeping the block's UI chrome out even though the whole block conceals.
+ *  Everything else (a PAA row) serializes whole — the row IS the question text. */
 function classificationText(
   el: HTMLElement,
   organic: ReadonlySet<HTMLElement>,
@@ -493,7 +534,9 @@ function classificationText(
   }
   if (sponsored.has(el)) return serializeNodeText(el, AD_CONTENT_SELECTORS);
   if (aiSources.has(el)) return serializeNodeText(el, AI_SOURCE_CONTENT_SELECTORS);
-  return serializeElementText(labeled.labelRegionByBlock.get(el) ?? el);
+  const region = labeled.labelRegionByBlock.get(el);
+  if (region !== undefined) return serializeElementText(region, AI_ANSWER_CHROME_SELECTOR);
+  return serializeElementText(el);
 }
 
 /** Build the ContentNode for one selected element: its kind, its classification
@@ -579,13 +622,15 @@ function extractGoogle(root: ParentNode): PageContentModel {
   ]);
   for (const block of declaredResults.blocks) organic.add(block);
 
-  const labeled = collectLabeledBlocks(root, [
-    ...organic,
-    ...paa,
-    ...sponsored,
-    ...productAds,
-    ...aiSources,
-  ]);
+  // AI source cards are NESTABLE in a labeled answer: Google now renders the
+  // sources list inside the `data-rl` region itself (observed live, Dec 2026),
+  // so they must not disqualify the label the way a result card would. They
+  // still bound the climb when they sit OUTSIDE it.
+  const labeled = collectLabeledBlocks(
+    root,
+    [...organic, ...paa, ...sponsored, ...productAds],
+    [...aiSources],
+  );
 
   // One declared-language lookup keyed by element: the `lang`-anchored results
   // plus the `data-rl`-labeled answers. toContentNode reads a node's declaration
@@ -613,9 +658,15 @@ function extractGoogle(root: ParentNode): PageContentModel {
   // result container, so nested cards (e.g. sitelinks carrying their own
   // data-hveid under a parent result, or an inner `lang` quote under a product
   // card) collapse to one node instead of two.
+  // The one exception: an AI source card inside a labeled answer stays a node of
+  // its own. Each source is in its own language, whatever the answer's — a
+  // Russian citation under a Ukrainian answer must still be hidden, and a
+  // Ukrainian one must survive a Russian answer the user reveals.
   const all = [...organic, ...paa, ...sponsored, ...labeled.blocks, ...aiSources];
+  const nestedIn = (el: HTMLElement, other: HTMLElement): boolean =>
+    other !== el && other.contains(el) && !(aiSources.has(el) && labeled.blocks.has(other));
   const nodes: ContentNode[] = all
-    .filter((el) => !all.some((other) => other !== el && other.contains(el)))
+    .filter((el) => !all.some((other) => nestedIn(el, other)))
     .map((el) =>
       toContentNode(el, organic, sponsored, labeled, declaredByEl, aiSources, markupDeclared),
     );

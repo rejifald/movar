@@ -262,3 +262,99 @@ describe('GOOGLE_EXTRACTOR.extract — AI Overview source cards', () => {
     expect(model.nodes.filter((n) => n.kind === 'result')).toHaveLength(1);
   });
 });
+
+// ─── The answer as Google renders it in Dec 2026 ────────────────────────────
+//
+// The sources list moved INSIDE the data-rl region, next to Google's own
+// Ukrainian chrome (the «Огляд від ШІ» header, a hidden «Відповідь у режимі ШІ»
+// <h3>, copy/feedback buttons). Live shape: fixtures/google-serp/
+// ai-overview-nested-sources.fixture.html.
+
+/** A labeled answer in today's layout: chrome + `answer` + nested sources. */
+function liveAnswer(lang: string, answer: string, sources = ''): string {
+  return `
+    <div id="ai-block"><div>
+      <div data-rl="${lang}"><section>
+        <div role="heading" aria-level="2"><strong>Огляд від ШІ</strong></div>
+        <h3 data-ignore-copy="">Відповідь у режимі ШІ: «запит»</h3>
+        ${answer}
+        <div data-ignore-copy=""><span role="button">Копіювати</span></div>
+        <button>Про цю відповідь</button>
+        <div role="button">Докладніше</div>
+        ${sources === '' ? '' : `<div data-ignore-copy=""><ul>${sources}</ul></div>`}
+      </section></div>
+    </div></div>
+    <div id="rso"><div data-hveid="aaa"><h3>Перший результат</h3></div></div>`;
+}
+
+function source(id: string, snippet: string): string {
+  return `<li><div data-src-id="0" id="${id}">Назва джерела<span data-crb-snippet-text="">${snippet}</span></div></li>`;
+}
+
+describe('GOOGLE_EXTRACTOR.extract — AI Overview with nested sources and in-region chrome', () => {
+  it('keeps a label that contains its own source cards as one answer node', () => {
+    setBody(
+      liveAnswer(
+        'ru',
+        '<p>Цольшток — это складной измерительный метр из жестких звеньев.</p>',
+        source('src-1', 'Цольшток — складной метр, изготовленный из пластика.'),
+      ),
+    );
+    const model = GOOGLE_EXTRACTOR.extract(document);
+    const answer = model.nodes.find((n) => n.el.id === 'ai-block');
+    expect(answer, 'the labeled answer must be a node').toBeDefined();
+    expect(answer!.kind).toBe('ai-answer');
+    expect(answer!.declaredLang).toBe('ru');
+  });
+
+  it('keeps each nested source card a node of its own, judged on its snippet', () => {
+    setBody(
+      liveAnswer(
+        'uk',
+        '<p>Цольшток — складаний вимірювальний метр із жорстких ланок.</p>',
+        source('src-ru', 'Цольшток — складной метр, изготовленный из пластика.') +
+          source('src-uk', 'Цольшток — складаний метр із деревʼяних ланок.'),
+      ),
+    );
+    const model = GOOGLE_EXTRACTOR.extract(document);
+    const ru = model.nodes.find((n) => n.el.id === 'src-ru');
+    const uk = model.nodes.find((n) => n.el.id === 'src-uk');
+    expect(ru?.text).toBe('Цольшток — складной метр, изготовленный из пластика.');
+    expect(uk?.text).toBe('Цольшток — складаний метр із деревʼяних ланок.');
+    expect(ru!.declaredLang).toBeUndefined();
+    expect(model.nodes.filter((n) => n.kind === 'ai-answer')).toHaveLength(3);
+  });
+
+  it('samples the answer on its own words: header, hidden heading, buttons and sources left out', () => {
+    setBody(
+      liveAnswer(
+        'uk',
+        '<p>Цольшток — это складной <mark>измерительный метр</mark>.</p>',
+        source('src-1', 'Цольшток — складной метр, изготовленный из пластика.'),
+      ),
+    );
+    const answer = GOOGLE_EXTRACTOR.extract(document).nodes.find((n) => n.el.id === 'ai-block');
+    expect(answer!.text).toBe('Цольшток — это складной измерительный метр.');
+  });
+
+  it('samples a region that holds only Google chrome as empty, so the declaration decides', () => {
+    setBody(liveAnswer('ru', ''));
+    const answer = GOOGLE_EXTRACTOR.extract(document).nodes.find((n) => n.el.id === 'ai-block');
+    expect(answer!.text).toBe('');
+    expect(answer!.declaredLang).toBe('ru');
+  });
+
+  it('still stops the climb at a source card that sits OUTSIDE the label', () => {
+    setBody(`
+      <div id="shared">
+        <div id="ai-block"><div data-rl="ru"><p>Цольшток — это складной метр.</p></div></div>
+        <div data-src-id="0" id="outside"><span data-crb-snippet-text="">Цольшток — складной метр.</span></div>
+      </div>
+      <div id="rso"><div data-hveid="aaa"><h3>Перший результат</h3></div></div>
+    `);
+    const model = GOOGLE_EXTRACTOR.extract(document);
+    expect(model.nodes.find((n) => n.el.id === 'ai-block')?.declaredLang).toBe('ru');
+    expect(model.nodes.some((n) => n.el.id === 'shared')).toBe(false);
+    expect(model.nodes.some((n) => n.el.id === 'outside')).toBe(true);
+  });
+});

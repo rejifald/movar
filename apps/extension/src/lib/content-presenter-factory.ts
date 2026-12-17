@@ -8,7 +8,7 @@ import type {
   PickerSurvivorTooltipRequest,
   PresenterHandle,
 } from './content-presenter';
-import { attachCurtain, defaultHiddenIcon, detachAllCurtains } from './curtain';
+import { attachCurtain, defaultHiddenIcon, detachAllCurtains, detachCurtainOf } from './curtain';
 import { getContentLocale, getContentMessages } from './i18n/content';
 import { attachTooltip, detachAllTooltips } from './tooltip';
 
@@ -68,6 +68,9 @@ export function createContentPresenterAdapter({
     },
     detachCurtains(root?: ParentNode): void {
       detachAllCurtains(root);
+    },
+    detachCurtainOf(target: HTMLElement): void {
+      detachCurtainOf(target);
     },
     attachPickerContainerCurtain(request: PickerContainerCurtainRequest): PresenterHandle {
       const content = getContentMessages();

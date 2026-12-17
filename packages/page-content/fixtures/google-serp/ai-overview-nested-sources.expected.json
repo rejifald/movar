@@ -1,0 +1,48 @@
+{
+  "extractor": "google",
+  "roster": ["uk", "ru"],
+  "shape": {
+    "description": "Pin the layout that hid the answer from the model: a data-rl label that CONTAINS the source cards, with Google's Ukrainian chrome inside the same region. A re-save that moves the sources back out, or drops the header, would pass vacuously.",
+    "selectors": {
+      "[data-rl='ru']": 1,
+      "[data-rl] [data-src-id]": 2,
+      "[data-rl] [data-crb-snippet-text]": 2,
+      "[data-rl] [role='heading']": 2,
+      "[data-rl] h3[data-ignore-copy]": 1,
+      "[data-pla]": 1,
+      "#rso h3": 2
+    }
+  },
+  "nodes": [
+    {
+      "selector": "[data-fixture-id='ai-answer']",
+      "note": "Russian AI Overview under data-rl='ru' whose region also holds its own source cards. It used to get no node at all; judged on the answer's own words (header, hidden h3, buttons and sources pruned), it hides.",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='src-video']",
+      "note": "Russian citation nested inside the labeled answer — still a node of its own, judged on its snippet.",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='src-catalog']",
+      "note": "Second nested Russian citation, so one card can't pass for a special case.",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='uk-result']",
+      "note": "Ukrainian organic result below the answer — kept.",
+      "verdict": "keep",
+      "fromLang": "uk"
+    },
+    {
+      "selector": "[data-fixture-id='uk-listing']",
+      "note": "lang='uk' listing whose title is the Russian word «линейка»; the Ukrainian snippet and the declaration keep it.",
+      "verdict": "keep",
+      "fromLang": "uk"
+    }
+  ]
+}

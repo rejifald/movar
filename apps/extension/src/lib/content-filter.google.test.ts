@@ -348,6 +348,36 @@ describe('AI Overview — streams in after the first look', () => {
     // Movar's own call, not the user's: no REVEALED stamp, the card stays watched.
     expect(block.hasAttribute('data-movar-revealed')).toBe(false);
   });
+
+  it('lifting the answer keeps the curtain on a Russian source card nested inside it', async () => {
+    setBody(`
+      <div id="ai-block"><div><div data-rl="ru" id="region"></div></div></div>
+      ${gSerp(gCard('Цольшток чи рулетка', 'Порівняння цольштока та рулетки для монтажу.'))}
+    `);
+    const block = document.querySelector<HTMLElement>('#ai-block')!;
+    const region = document.querySelector<HTMLElement>('#region')!;
+    const source =
+      '<div data-ignore-copy=""><div data-src-id="0"><span data-crb-snippet-text="">' +
+      'Цольшток (Zollstok) — складной метр. Показанный в кадре цольшток изготовлен из ' +
+      'пластика и используется в строительстве.</span></div></div>';
+    region.innerHTML = ANSWER_CHROME + source;
+    await runFilter(buildModelForHost('www.google.com')!, ['ru']);
+    const card = document.querySelector<HTMLElement>('[data-src-id]')!;
+    expect(block.dataset['movarContentBlurred']).toBe('ru');
+    expect(card.dataset['movarContentBlurred']).toBe('ru');
+
+    region.innerHTML =
+      ANSWER_CHROME +
+      '<p>Цольшток — це складаний вимірювальний метр із кількох жорстких ланок, зʼєднаних ' +
+      'шарнірами. Його широко використовують у будівництві та столярній справі як ' +
+      'жорстку альтернативу рулетці.</p>' +
+      source;
+    await runFilter(buildModelForHost('www.google.com')!, ['ru']);
+    expect(block.dataset['movarContentBlurred']).toBeUndefined();
+    const nested = document.querySelector<HTMLElement>('[data-src-id]')!;
+    expect(nested.dataset['movarContentBlurred']).toBe('ru');
+    expect(nested.querySelector('[data-movar-curtain]')).not.toBeNull();
+  });
 });
 
 // ─── applyContentFilter tests — use buildModelForHost for YT model ────────

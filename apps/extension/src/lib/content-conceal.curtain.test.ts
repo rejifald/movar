@@ -23,6 +23,7 @@ const failingCurtainPresenter: ContentPresenter = {
   hasVisiblePresentation: true,
   attachContentCurtain: () => null,
   detachCurtains: () => {},
+  detachCurtainOf: () => {},
   attachPickerContainerCurtain: () => null,
   attachPickerEntryCurtain: () => null,
   pickerHiddenOptionLabel: () => 'Movar: hidden',

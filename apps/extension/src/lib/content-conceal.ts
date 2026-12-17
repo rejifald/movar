@@ -680,7 +680,7 @@ function settleCard(
 function unconcealNode(el: HTMLElement, presenter?: ContentPresenter): void {
   if (el.hasAttribute(BLURRED_ATTR)) {
     el.removeAttribute(BLURRED_ATTR);
-    presenter?.detachCurtains(el);
+    presenter?.detachCurtainOf(el);
   }
   if ((el.getAttribute(HIDDEN_ATTR) ?? '').startsWith('content-filter:')) {
     el.removeAttribute(HIDDEN_ATTR);

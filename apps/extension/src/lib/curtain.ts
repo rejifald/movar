@@ -1162,6 +1162,19 @@ export function attachCurtain(target: HTMLElement, opts: CurtainOptions): Curtai
   return handle;
 }
 
+/**
+ * Detach only the curtain mounted ON `target` (a cover-mode host is a direct
+ * child of its target), leaving curtains on nested cards inside it alone.
+ */
+export function detachCurtainOf(target: HTMLElement): void {
+  for (const host of target.querySelectorAll<HTMLElement>(`:scope > [${HOST_ATTR}]`)) {
+    const handle = (host as HTMLElement & Record<string, unknown>)[HANDLE_KEY] as
+      | { detach(): void }
+      | undefined;
+    handle?.detach();
+  }
+}
+
 export function detachAllCurtains(root: ParentNode = document): void {
   detachAllBySelector(root, `[${HOST_ATTR}]`, HANDLE_KEY);
 }

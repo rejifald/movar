@@ -39,8 +39,8 @@ import {
 /**
  * True when the node has been actively concealed — either blurred (curtain
  * attached) or hard-hidden (display:none). Does NOT include the CHECKED_ATTR
- * (scanned-but-not-blocked) marker, since that is a "was examined" sentinel,
- * not a "is hidden" one.
+ * stamp, which records the input a card was last judged on (see
+ * {@link judgmentKey}) — a "was examined" sentinel, not an "is hidden" one.
  */
 export function isConcealed(node: ContentNode): boolean {
   return node.el.hasAttribute(BLURRED_ATTR) || node.el.hasAttribute(HIDDEN_ATTR);
@@ -51,17 +51,57 @@ export function isRevealed(node: ContentNode): boolean {
   return node.el.hasAttribute(REVEALED_ATTR);
 }
 
+/** 32-bit FNV-1a parameters for {@link judgmentKey}. */
+const FNV1A_OFFSET_BASIS = 0x81_1c_9d_c5;
+const FNV1A_PRIME = 0x01_00_01_93;
+/** Base 36 keeps the stamp short: digits plus lowercase letters. */
+const STAMP_RADIX = 36;
+
 /**
- * True when this node should be skipped entirely on the next filter pass —
- * already concealed, already revealed by the user, or already scanned and
- * found not to be blocked.
+ * The CHECKED stamp's value: a fingerprint of the exact input a card was last
+ * judged on — its declared language and its sampled text.
+ *
+ * A bare "was checked" flag made the FIRST read of a card final. That is wrong
+ * for any card whose content changes after Movar first sees it: Google streams
+ * its AI Overview into a block that already exists, so the first read caught
+ * only Google's own Ukrainian header («Огляд від ШІ»), kept the block, and the
+ * Russian answer that streamed in afterwards was never looked at. Keyed on the
+ * input instead, a kept card is judged again whenever what it says changes —
+ * streaming answers, lazily hydrated snippets, an element reused for new
+ * content — and only then: an unchanged card costs one hash per pass, never a
+ * classifier call. FNV-1a over the input, plus its length, in base 36.
  */
-function shouldSkip(node: ContentNode): boolean {
+function judgmentKey(item: SnippetItem): string {
+  const input = `${item.declared ?? ''}\u0000${item.text}`;
+  let hash = FNV1A_OFFSET_BASIS;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.codePointAt(i) ?? 0;
+    hash = Math.imul(hash, FNV1A_PRIME);
+  }
+  return `${(hash >>> 0).toString(STAMP_RADIX)}.${input.length.toString(STAMP_RADIX)}`;
+}
+
+/**
+ * True when a judgment on `item` may run for `node` this pass.
+ *
+ * A user-revealed card is settled for good. A kept card never is — it is judged
+ * again whenever its {@link judgmentKey} moves. A concealed card is settled too,
+ * with one exception: a card concealed on its declaration ALONE (the label said
+ * `ru`, the text had not streamed in yet) is judged once more, the first time it
+ * has text of its own. Without that, a block Google mislabels — a Ukrainian
+ * answer under a `ru` label — would stay curtained on the label's word, and
+ * hiding untargeted content is the failure block-only forbids. Only once: after
+ * that the card's stamp is a text judgment, so a concealed card never re-judges
+ * what Movar's own concealment did to it (the curtain marks its children
+ * `aria-hidden`, hide mode sets `display:none` — either can change the read).
+ */
+function mayJudge(node: ContentNode, item: SnippetItem, priorStamp: string | null): boolean {
+  if (node.el.hasAttribute(REVEALED_ATTR)) return false;
+  if (!isConcealed(node)) return true;
   return (
-    node.el.hasAttribute(REVEALED_ATTR) ||
-    node.el.hasAttribute(BLURRED_ATTR) ||
-    node.el.hasAttribute(HIDDEN_ATTR) ||
-    node.el.hasAttribute(CHECKED_ATTR)
+    item.declared !== undefined &&
+    item.text !== '' &&
+    priorStamp === judgmentKey({ text: '', declared: item.declared })
   );
 }
 
@@ -249,9 +289,9 @@ export function concealNode(
   opts: ConcealOptions,
 ): boolean {
   // Guard against double-conceal or concealing a user-revealed card.
-  // Deliberately does NOT check CHECKED_ATTR — that marker means "was scanned
-  // but not blocked"; concealNode may be called directly by callers who set
-  // their own gate before this point.
+  // Deliberately does NOT check CHECKED_ATTR — that stamp records what a card
+  // was last judged on, not whether it is hidden; concealNode may be called
+  // directly by callers who set their own gate before this point.
   if (isRevealed(node) || isConcealed(node)) return false;
   if (concealModeToHideMode(opts.concealMode) === 'hide') {
     hideCard(node.el, node, language);
@@ -481,59 +521,58 @@ function minHideMargin(rung: SnippetVerdict['rung']): number {
   }
 }
 
-/** One card queued for the classifier: the node to conceal and the wire item
- *  (its text, plus a declared language when the model labels the node). */
+/** One card queued for the classifier: the node to conceal, the wire item (its
+ *  text, plus a declared language when the model labels the node), and the
+ *  CHECKED stamp it carried before this pass (null when never judged), so a
+ *  superseded tick can put it back. */
 interface ScannableCard {
   node: ContentNode;
   item: SnippetItem;
+  priorStamp: string | null;
 }
 
 /** Collect the cards to classify this pass. A node the model declares carries
  *  its declaration and is scannable even with empty text; an undeclared node
  *  with no text yet is lazy-loading — skipped (unmarked) for the next mutation
- *  pass. A card is marked CHECKED only when it has a full text read to commit
- *  to, so a declaration-only card (empty text) re-fuses once its text streams.
- *  This mark is provisional until the tick actually commits a verdict for it —
+ *  pass. A card is collected only when it has never been judged on exactly this
+ *  input ({@link judgmentKey}), so a declaration-only card (empty text) re-fuses
+ *  once its text streams, and a kept card whose text later changes is judged
+ *  again. The stamp is provisional until the tick actually commits a verdict —
  *  if the tick is superseded before then, {@link applyContentFilter}'s isStale
- *  bail undoes it via {@link uncheckSupersededCards} (#289). */
+ *  bail restores the prior stamp via {@link uncheckSupersededCards} (#289). */
 function collectScannableCards(nodes: readonly ContentNode[]): ScannableCard[] {
   const cards: ScannableCard[] = [];
   for (const node of nodes) {
-    if (shouldSkip(node)) continue;
     const declared = isDeclaredLangNode(node) ? node.declaredLang : undefined;
     if (declared === undefined && !node.text) continue;
-    if (node.text) node.el.setAttribute(CHECKED_ATTR, 'true');
-    cards.push({
-      node,
-      item: declared === undefined ? { text: node.text } : { text: node.text, declared },
-    });
+    const item: SnippetItem =
+      declared === undefined ? { text: node.text } : { text: node.text, declared };
+    const key = judgmentKey(item);
+    const priorStamp = node.el.getAttribute(CHECKED_ATTR);
+    if (priorStamp === key || !mayJudge(node, item, priorStamp)) continue;
+    node.el.setAttribute(CHECKED_ATTR, key);
+    cards.push({ node, item, priorStamp });
   }
   return cards;
 }
 
-/** Undo the CHECKED stamps {@link collectScannableCards} set for this pass.
- *  Called only when the tick turns out to be superseded (the isStale bail in
- *  {@link applyContentFilter}) — the classify round-trip never produced a
- *  committed verdict for these cards, so `shouldSkip` must not treat them as
- *  already-scanned on the next pass. Safe to call unconditionally: a card
- *  collected without a CHECKED stamp (declared-only, empty text) simply has
- *  nothing to remove.
+/** Undo the CHECKED stamps {@link collectScannableCards} set for this pass,
+ *  restoring whatever each card carried before it. Called only when the tick
+ *  turns out to be superseded (the isStale bail in {@link applyContentFilter}) —
+ *  the classify round-trip never produced a committed verdict for this input,
+ *  so the next pass must not treat it as already judged.
  *
  *  Not every supersede path tears down (and thus runs {@link clearAllMarks}) —
  *  a settings reaction with `{teardown:false}` (e.g. a conceal-mode flip) and a
  *  query-only SPA route change both only bump the apply generation — so this
  *  is the only place these particular cards get uncommitted (#289). */
 function uncheckSupersededCards(cards: readonly ScannableCard[]): void {
-  for (const { node } of cards) node.el.removeAttribute(CHECKED_ATTR);
+  for (const { node, priorStamp } of cards) {
+    if (priorStamp === null) node.el.removeAttribute(CHECKED_ATTR);
+    else node.el.setAttribute(CHECKED_ATTR, priorStamp);
+  }
 }
 
-/** Decide a declared card on its fused verdict — langtell already combined the
- *  page's declaration with the card's own text (the declaration decides on
- *  weak/absent text; a confident text read overrides a mislabel) and applied
- *  its own winning-score threshold, so a non-unknown verdict is a real one.
- *  Conceal iff that language isn't kept. A keep is left unmarked here: the
- *  collection loop marks CHECKED only for cards that carried text, so a
- *  declaration-only card (empty text) re-fuses once its text streams in. */
 /**
  * Movar's conceal predicate, in one place: a language is concealed iff the
  * verdict is real, the language is one of the CANDIDATES the classifier was
@@ -573,6 +612,11 @@ export function concealsLanguage(
   return candidates.has(language) && !enabled.has(language);
 }
 
+/** Decide a declared card on its fused verdict — langtell already combined the
+ *  page's declaration with the card's own text (the declaration decides on
+ *  weak/absent text; a confident text read overrides a mislabel) and applied
+ *  its own winning-score threshold, so a non-unknown verdict is a real one.
+ *  Conceal iff {@link concealsLanguage}; otherwise keep. */
 function decideFused(
   node: ContentNode,
   verdict: FusedVerdict,
@@ -581,10 +625,8 @@ function decideFused(
   hits: FilteredCard[],
   opts: ConcealOptions,
 ): void {
-  if (!concealsLanguage(verdict.language, enabled, candidates)) return;
-  if (concealNode(node, verdict.language, opts)) {
-    hits.push({ el: node.el, fromLang: verdict.language, kind: node.kind });
-  }
+  const blocked = concealsLanguage(verdict.language, enabled, candidates);
+  settleCard(node, blocked ? verdict.language : null, hits, opts);
 }
 
 /** Conceal `node` when `verdict` is a confident, non-enabled language clearing
@@ -602,14 +644,52 @@ function concealIfBlocked(
   // closed-set classifier already guarantees its candidate clause. Stating the
   // rule once, for both, is what stops the next verdict source from arriving
   // without it — the fused path was exactly that source.
-  if (
-    !concealsLanguage(verdict.language, enabled, candidates) ||
-    verdict.margin < minHideMargin(verdict.rung)
-  ) {
+  const blocked =
+    concealsLanguage(verdict.language, enabled, candidates) &&
+    verdict.margin >= minHideMargin(verdict.rung);
+  settleCard(node, blocked ? verdict.language : null, hits, opts);
+}
+
+/** Apply one committed verdict: conceal `node` in `language` and record the hit,
+ *  or — on a keep (`null`) — lift the concealment a declaration-only judgment
+ *  put on it ({@link mayJudge} is the only way a concealed card reaches here). */
+function settleCard(
+  node: ContentNode,
+  language: LanguageCode | null,
+  hits: FilteredCard[],
+  opts: ConcealOptions,
+): void {
+  if (language === null) {
+    if (isConcealed(node)) unconcealNode(node.el, opts.presenter);
     return;
   }
-  if (concealNode(node, verdict.language, opts)) {
-    hits.push({ el: node.el, fromLang: verdict.language, kind: node.kind });
+  if (concealNode(node, language, opts)) {
+    hits.push({ el: node.el, fromLang: language, kind: node.kind });
+  }
+}
+
+/**
+ * Lift Movar's concealment from `el` because a later judgment kept it — the
+ * opposite of {@link concealNode}, and unlike {@link revealNode} NOT a user
+ * choice: no REVEALED stamp, so the card stays under the filter and is judged
+ * again if what it says changes. Clears either concealment shape (curtain, or a
+ * hard hide of a content card), then the ancestors
+ * {@link concealEmptyAncestors} hid because this card had left them empty —
+ * the card is visible content inside them again.
+ */
+function unconcealNode(el: HTMLElement, presenter?: ContentPresenter): void {
+  if (el.hasAttribute(BLURRED_ATTR)) {
+    el.removeAttribute(BLURRED_ATTR);
+    presenter?.detachCurtains(el);
+  }
+  if ((el.getAttribute(HIDDEN_ATTR) ?? '').startsWith('content-filter:')) {
+    el.removeAttribute(HIDDEN_ATTR);
+    el.style.removeProperty('display');
+  }
+  for (let parent = el.parentElement; parent !== null; parent = parent.parentElement) {
+    if (!(parent.getAttribute(HIDDEN_ATTR) ?? '').startsWith(EMPTY_CONTAINER_REASON_PREFIX)) break;
+    parent.removeAttribute(HIDDEN_ATTR);
+    parent.style.removeProperty('display');
   }
 }
 
@@ -675,9 +755,9 @@ export async function applyContentFilter(
   // {teardown:false} (e.g. a conceal-mode flip) or a query-only SPA route change
   // both just bump the apply generation — so teardown's clearAllMarks can't be
   // relied on to sweep the CHECKED stamps collectScannableCards set above. This
-  // tick never committed a verdict for these cards, so undo those stamps here:
-  // otherwise shouldSkip would wrongly treat them as already-scanned and the
-  // next pass would never re-evaluate them for blocking (#289).
+  // tick never committed a verdict for these cards, so restore the stamps they
+  // had: otherwise the next pass would read this input as already judged and
+  // never re-evaluate them for blocking (#289).
   if (isStale?.() === true) {
     uncheckSupersededCards(cards);
     return hits;

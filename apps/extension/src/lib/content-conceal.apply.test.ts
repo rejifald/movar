@@ -5,7 +5,13 @@ import { francRung3Resolver } from '@movar/lang-detect/franc';
 import type { SnippetClassifier } from './content-conceal';
 import { clearAllMarks, isConcealed, applyContentFilter } from './content-conceal';
 import type { ContentNode, PageContentModel } from '@movar/page-content/types';
-import { directClassify, FILTER_LANGS, runFilter, makeNode } from './content-conceal.test-utils';
+import {
+  directClassify,
+  FILTER_LANGS,
+  runFilter,
+  makeNode,
+  setBody,
+} from './content-conceal.test-utils';
 
 /** A one-node, flat-hide PageContentModel from `text` — for franc-tier tests. */
 function oneNodeModel(text: string): PageContentModel {
@@ -186,8 +192,8 @@ describe('applyContentFilter — post-await staleness gate', () => {
     // Some supersede paths never call clearAllMarks — a settings reaction with
     // {teardown:false} (a conceal-mode flip) and a query-only SPA route change
     // both only bump the apply generation. If the superseded tick's CHECKED
-    // stamp survives, shouldSkip treats the card as already-scanned forever and
-    // it never gets (re-)evaluated for blocking again.
+    // stamp survives, the next pass reads that input as already judged and the
+    // card never gets (re-)evaluated for blocking again.
     const el = document.createElement('div');
     document.body.append(el);
     const model: PageContentModel = {
@@ -334,5 +340,134 @@ describe('applyContentFilter — a declaration outside the roster never conceals
     const hits = await runNarrowFilter({ extractor: 'google', nodes: [node] });
     expect(hits).toHaveLength(0);
     expect(isConcealed(node)).toBe(false);
+  });
+});
+
+// ─── Judgments keyed on what was judged ───────────────────────────────────
+//
+// The CHECKED stamp records the input a card was judged on (its declaration and
+// its text), so a card whose content changes after Movar's first look — a
+// streamed answer, a hydrated snippet, a recycled element — is judged again.
+
+const RUSSIAN = 'Всё о программировании на русском языке для начинающих разработчиков';
+const UKRAINIAN = 'Усе про програмування українською мовою для розробників-початківців';
+
+/** A classifier that records every batch it is handed. */
+function countingClassify(): { classify: SnippetClassifier; batches: string[][] } {
+  const batches: string[][] = [];
+  const classify: SnippetClassifier = async (items, candidateCodes) => {
+    batches.push(items.map((item) => item.text));
+    return directClassify(items, candidateCodes);
+  };
+  return { classify, batches };
+}
+
+async function filterWith(
+  model: PageContentModel,
+  classify: SnippetClassifier,
+  isStale?: () => boolean,
+) {
+  return applyContentFilter(model, {
+    candidateCodes: FILTER_LANGS,
+    enabled: new Set(['uk', 'en']),
+    classify,
+    concealMode: 'hide',
+    ...(isStale ? { isStale } : {}),
+  });
+}
+
+describe('applyContentFilter — judgments keyed on their input', () => {
+  it('does not classify a kept card again while what it says is unchanged', async () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    const { classify, batches } = countingClassify();
+    const model: PageContentModel = {
+      extractor: 'test',
+      nodes: [makeNode(el, { text: UKRAINIAN })],
+    };
+    await filterWith(model, classify);
+    await filterWith(model, classify);
+    expect(batches).toEqual([[UKRAINIAN]]);
+  });
+
+  it('judges a kept card again when its text changes, and conceals it once it reads Russian', async () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    const { classify, batches } = countingClassify();
+    expect(
+      await filterWith({ extractor: 'test', nodes: [makeNode(el, { text: UKRAINIAN })] }, classify),
+    ).toHaveLength(0);
+    const hits = await filterWith(
+      { extractor: 'test', nodes: [makeNode(el, { text: RUSSIAN })] },
+      classify,
+    );
+    expect(hits).toHaveLength(1);
+    expect(el.style.display).toBe('none');
+    expect(batches).toEqual([[UKRAINIAN], [RUSSIAN]]);
+  });
+
+  it('puts the prior stamp back on a superseded tick, so the change is judged on the next pass', async () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    await filterWith(
+      { extractor: 'test', nodes: [makeNode(el, { text: UKRAINIAN })] },
+      directClassify,
+    );
+    const keptStamp = el.getAttribute('data-movar-content-checked');
+    expect(keptStamp).not.toBeNull();
+
+    const changed: PageContentModel = {
+      extractor: 'test',
+      nodes: [makeNode(el, { text: RUSSIAN })],
+    };
+    expect(await filterWith(changed, directClassify, () => true)).toHaveLength(0);
+    expect(el.getAttribute('data-movar-content-checked')).toBe(keptStamp);
+
+    expect(await filterWith(changed, directClassify)).toHaveLength(1);
+  });
+
+  it('never judges a card again once it was concealed on its own text', async () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    const { classify, batches } = countingClassify();
+    await filterWith({ extractor: 'test', nodes: [makeNode(el, { text: RUSSIAN })] }, classify);
+    // What Movar's own concealment does to a card's read must never feed back.
+    await filterWith({ extractor: 'test', nodes: [makeNode(el, { text: UKRAINIAN })] }, classify);
+    await filterWith({ extractor: 'test', nodes: [makeNode(el, { text: '' })] }, classify);
+    expect(batches).toEqual([[RUSSIAN]]);
+    expect(el.style.display).toBe('none');
+  });
+
+  it('lifts a conceal made on the declaration alone once the card reads Ukrainian, emptied ancestor included', async () => {
+    setBody('<section id="wrap"><div id="card"></div></section><p>Інший вміст сторінки.</p>');
+    const wrap = document.querySelector<HTMLElement>('#wrap')!;
+    const el = document.querySelector<HTMLElement>('#card')!;
+    const declared = (text: string): PageContentModel => ({
+      extractor: 'test',
+      nodes: [{ el, kind: 'ai-answer', hideMode: 'hide', text, declaredLang: 'ru' }],
+    });
+
+    expect(await filterWith(declared(''), directClassify)).toHaveLength(1);
+    expect(el.style.display).toBe('none');
+    expect(wrap.getAttribute('data-movar-hidden')).toBe('content-filter:container:empty');
+
+    expect(await filterWith(declared(UKRAINIAN), directClassify)).toHaveLength(0);
+    expect(el.hasAttribute('data-movar-hidden')).toBe(false);
+    expect(el.style.display).toBe('');
+    expect(wrap.hasAttribute('data-movar-hidden')).toBe(false);
+    expect(wrap.style.display).toBe('');
+    // Movar's own call, not the user's: the card stays under the filter.
+    expect(el.hasAttribute('data-movar-revealed')).toBe(false);
+    expect(await filterWith(declared(RUSSIAN), directClassify)).toHaveLength(1);
+  });
+
+  it('judges a declaration-only conceal once more, then never again', async () => {
+    const el = document.body.appendChild(document.createElement('div'));
+    const { classify, batches } = countingClassify();
+    const declared = (text: string): PageContentModel => ({
+      extractor: 'test',
+      nodes: [{ el, kind: 'ai-answer', hideMode: 'hide', text, declaredLang: 'ru' }],
+    });
+    await filterWith(declared(''), classify);
+    await filterWith(declared(RUSSIAN), classify);
+    await filterWith(declared(`${RUSSIAN} ${UKRAINIAN}`), classify);
+    expect(batches).toEqual([[''], [RUSSIAN]]);
+    expect(el.style.display).toBe('none');
   });
 });

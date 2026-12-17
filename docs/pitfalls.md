@@ -93,6 +93,15 @@ injected Ukrainian chrome cancel out — flipping the verdict to "Ukrainian, kee
   text and flipped a short Russian shopping result to "Ukrainian", so it survived the filter.
   Fixed per the recipe: serialise the result's title + snippet via an allow-list of durable
   selectors, with a whole-card-minus-chrome fallback (`serializeContentText`).
+- **Google AI Overview** (`packages/page-content/src/google.ts`, `AI_ANSWER_CHROME_SELECTOR`) —
+  the answer is sampled from the region Google labels with `data-rl`, which looked like a
+  chrome-free allow-list until Google moved its own Ukrainian header («Огляд від ШІ»), a hidden
+  «Відповідь у режимі ШІ» `<h3>`, its buttons and the sources list inside that region. While the
+  answer streamed, the header could be all the region held, and it outvoted a `ru` label.
+  Fixed by pruning Google's own markers (`data-ignore-copy`, headings, buttons, source cards)
+  from the region's sample, so a region with no answer yet samples empty and its label decides.
+  The lesson for the class: a labeled region is not an allow-list — check what else the site
+  puts inside it.
 - **YouTube** (`packages/page-content/src/youtube.ts`) — already allow-list (video title +
   channel name only), so injected metadata (view counts, timestamps) never enters the sample;
   **not** exposed to this bug. _Adjacent, still open:_ YouTube sometimes **auto-translates the
@@ -1056,3 +1065,63 @@ URL parts) do not depend on it and keep working.
   reader's language list? Has that been checked on the current Safari major?
 - Does a rule name a header outside the standard set? On Safari before the upstream fix, that
   makes the whole update fail.
+
+---
+
+## 14. A verdict cached by element identity while the element's content changes ("first read is final")
+
+> _Tags: content-filter, streaming, mutation-observer, google, youtube_
+
+**Signature.** Content that should be hidden shows, but only sometimes: a reload, or arriving
+on the page a moment later, hides it. The card was in the page model and the classifier is
+right on its finished text. What differs is _when_ Movar first read it. Typical sightings: an
+answer or feed item that streams in, a snippet that hydrates after first paint, an element a
+single-page app recycles for new content.
+
+**Blast radius.** Any per-element memo of a judgment: the content filter's `CHECKED` stamp
+(`apps/extension/src/lib/content-conceal.ts`), which every extractor's cards share, and any
+future "skip what we already processed" mark. The content filter re-runs on every DOM
+change (a debounced `childList` MutationObserver in `content-runtime.ts`), so the repeat pass
+happens; what decides whether it helps is the memo.
+
+**Root cause.** A memo keyed on _which element_ answers "did we judge this?", while the
+question that matters is "did we judge _this content_?". When the content can change after the
+first look, the first read becomes final. On Google the AI Overview block exists before its
+answer streams in: the first pass saw only Google's Ukrainian header, judged it Ukrainian,
+stamped the block, and every later pass skipped it while a Russian answer filled in.
+
+**Guard.**
+
+1. Key the memo on the judgment's input, not the element: store a fingerprint of exactly what
+   was judged (for the content filter, the declared language plus the sampled text, hashed by
+   `judgmentKey`) and skip only when the current input has the same fingerprint. An unchanged
+   card costs one hash per pass and never a classifier call.
+2. Never re-judge what your own action changed. A concealed card reads differently because
+   Movar concealed it (the curtain marks its children `aria-hidden`, hide mode sets
+   `display:none`), so a concealed card stays settled. The one bounded exception is a card
+   concealed on its declaration alone, before it had text: it is judged once more on its first
+   text of its own, so a mislabeled block is not curtained for good on the label's word. After
+   that its stamp is a text judgment and it is never judged again.
+3. A superseded pass restores the previous fingerprint rather than clearing it, so the next
+   pass still sees the change as unjudged.
+4. Pin it with a replay test: drive the same elements through every stage of the stream (empty,
+   chrome only, partial, complete), run the filter after each, and assert the final state for
+   every possible first look, not only the finished page.
+
+**Instances.**
+
+- **Google AI Overview** (`content-conceal.ts` `collectScannableCards`, before 2026-12): the
+  `CHECKED` mark was a bare `'true'`. A `data-rl="uk"` block whose Russian answer streamed in
+  after the first pass was kept for good. The replay test is in
+  `apps/extension/src/lib/content-filter.google.test.ts` ("streams in after the first look").
+- The same mark covers every extractor's cards, YouTube's included: any card element a site
+  reuses for new content is now judged on the new content, because its text no longer matches
+  its stamp.
+
+**Review checklist.**
+
+- Does a new "already processed" mark record what was processed, or only that something was?
+- Can the element's content change after the first pass (streaming, hydration, recycling)?
+- Could the repeat pass read something your own earlier action produced? If so, is that card
+  excluded from re-judging?
+- Is there a test that takes the first look at every stage, not only at the end?

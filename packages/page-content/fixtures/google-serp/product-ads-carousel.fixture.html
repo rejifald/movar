@@ -1,0 +1,74 @@
+<!doctype html>
+<!--
+  Google SERP sponsored PRODUCT carousel («Рекламовані товари», shopping PLA) on
+  google.com.ua, mobile layout (Search language: Ukrainian). The reported miss:
+  Russian-titled tiles sat in the carousel next to Ukrainian ones and were never
+  concealed, because the [data-pla] container was a climb landmark only and its
+  tiles were never nodes. Each tile is now an ad node of its own.
+
+  Structure captured from a live mobile SERP (2026-12-18) and trimmed per
+  docs/pitfalls.md #1 and the corpus README: <script>/<style>/<img>/remote assets
+  dropped, tracking hrefs and per-render ids removed, merchants and prices
+  replaced with neutral placeholders (shop.example). Every EXTRACTOR anchor is a
+  DURABLE signal — the data-pla container, the data-pla-slot-pos tile root, the
+  role="heading" title — never an obfuscated styling class. The manifest
+  addresses a tile by an inert data-fixture-id (the extractor never reads it).
+
+  Verdict surface: GOOGLE_EXTRACTOR + classifyBySnippet.
+    - uk-tile       Ukrainian title → keep (uk).
+    - ru-tile       Russian title («порошковый», «самоспрацьовуючий» mixed with
+                    ru words) → hide (ru).
+    - ru-tile-uk-merchant  Russian title whose only Ukrainian text is the price
+                    row «грн» and the merchant label → still hide (ru): the
+                    title alone is the sample.
+-->
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <title>вогнегасник - Пошук Google</title>
+  </head>
+  <body>
+    <div id="atvcap">
+      <div data-pla="1" data-pla-slot="4">
+        <g-scrolling-carousel>
+          <div>
+            <div>
+              <div data-fixture-id="uk-tile" data-pla-slot-pos="1" data-offer-id="A1">
+                <a href="#"></a>
+                <div>
+                  <div role="heading"><div>Автоматичний порошковий вогнегасник Fire Ball 1.3 кг, самоспрацьовуюча куля</div></div>
+                  <div><span>1 303,00 грн</span></div>
+                  <div data-atc-merchant="true"><div aria-label="Від компанії shop.example">shop.example</div></div>
+                </div>
+              </div>
+              <div data-fixture-id="ru-tile" data-pla-slot-pos="2" data-offer-id="A2">
+                <a href="#"></a>
+                <div>
+                  <div role="heading"><div>Автоматический порошковый огнетушитель Fire Ball 1.3 кг самосрабатывающий</div></div>
+                  <div><span>1 499,00 грн</span></div>
+                  <div data-atc-merchant="true"><div aria-label="Від компанії shop.example">shop.example</div></div>
+                </div>
+              </div>
+              <div data-fixture-id="ru-tile-uk-merchant" data-pla-slot-pos="3" data-offer-id="A3">
+                <a href="#"></a>
+                <div>
+                  <div role="heading"><div>Автоматический порошковый огнетушитель-шар для дома и гаража</div></div>
+                  <div><span>800,00 грн</span></div>
+                  <div data-atc-merchant="true"><div aria-label="Від компанії Магазин">Безкоштовна доставка · Магазин</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </g-scrolling-carousel>
+      </div>
+    </div>
+    <div id="search">
+      <div id="rso">
+        <div data-hveid="x1" data-fixture-id="uk-organic">
+          <h3>Вогнегасник для електроустановки, електрощитової, трансформаторної</h3>
+          <div data-sncf="1">Вогнегасник для електрики складається з ємності циліндричної форми, виготовленої з пластику або сталі, запірно-випускного пристрою.</div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

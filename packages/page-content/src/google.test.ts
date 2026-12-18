@@ -249,6 +249,64 @@ describe('GOOGLE_EXTRACTOR.extract — sponsored ads', () => {
   });
 });
 
+// ─── Sponsored product tiles («Рекламовані товари») ─────────────────────────
+
+const tile = (pos: number, title: string, merchant: string) => `
+  <div data-pla-slot-pos="${pos}" data-offer-id="offer${pos}">
+    <a href="/aclk?x=${pos}"></a>
+    <div>
+      <div role="heading"><div>${title}</div></div>
+      <div><span>1 499,00 грн</span></div>
+      <div data-atc-merchant="true"><div>${merchant}</div></div>
+    </div>
+  </div>`;
+
+describe('GOOGLE_EXTRACTOR.extract — sponsored product tiles', () => {
+  it('emits one ad node per tile, never the carousel container itself', () => {
+    setBody(`
+      <div id="atvcap">
+        <div data-pla="1" data-pla-slot="4">
+          <g-scrolling-carousel>
+            <div>
+              ${tile(1, 'Автоматичний вогнегасник AFO', 'Prom')}
+              ${tile(2, 'Автоматический порошковый вогнегасник', 'joypoint.ua')}
+            </div>
+          </g-scrolling-carousel>
+        </div>
+      </div>
+      <div id="rso"><div data-hveid="aaa"><h3>Результат</h3></div></div>
+    `);
+    const model = GOOGLE_EXTRACTOR.extract(document);
+    const ads = model.nodes.filter((n) => n.kind === 'ad');
+    expect(ads).toHaveLength(2);
+    const carousel = document.querySelector('[data-pla]')!;
+    expect(model.nodes.some((n) => n.el === carousel || n.el.contains(carousel))).toBe(false);
+    expect(ads.map((n) => n.el.getAttribute('data-pla-slot-pos'))).toEqual(['1', '2']);
+  });
+
+  it('classifies a tile on its title alone — price and merchant stay out of the sample', () => {
+    setBody(`
+      <div data-pla="1">${tile(1, 'Автоматический порошковый вогнегасник', 'Магазин')}</div>
+    `);
+    const [node] = GOOGLE_EXTRACTOR.extract(document).nodes;
+    expect(node!.text).toBe('Автоматический порошковый вогнегасник');
+    expect(node!.text).not.toContain('грн');
+    expect(node!.text).not.toContain('Магазин');
+  });
+
+  it('fails open when the tile has no heading (empty text → kept)', () => {
+    setBody(`<div data-pla="1"><div data-pla-slot-pos="1"><span>1 303,00 грн</span></div></div>`);
+    const [node] = GOOGLE_EXTRACTOR.extract(document).nodes;
+    expect(node!.kind).toBe('ad');
+    expect(node!.text).toBe('');
+  });
+
+  it('ignores a slot-pos element outside a data-pla carousel', () => {
+    setBody(`<div data-pla-slot-pos="1"><div role="heading">Заголовок</div></div>`);
+    expect(GOOGLE_EXTRACTOR.extract(document).nodes).toHaveLength(0);
+  });
+});
+
 // ─── Empty / non-SERP pages ─────────────────────────────────────────────────
 
 describe('GOOGLE_EXTRACTOR.extract — no results', () => {

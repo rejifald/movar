@@ -1,0 +1,38 @@
+{
+  "extractor": "google",
+  "roster": ["uk", "ru"],
+  "shape": {
+    "description": "Pin the carousel shape: ONE data-pla container (landmark, never a node) holding three tiles keyed by data-pla-slot-pos, each titled by a role=\"heading\" div. A re-save that drops the tile anchor or the heading would pass vacuously otherwise.",
+    "selectors": {
+      "[data-pla]": 1,
+      "[data-pla] [data-pla-slot-pos]": 3,
+      "[data-pla] [role='heading']": 3
+    }
+  },
+  "nodes": [
+    {
+      "selector": "[data-fixture-id='uk-tile']",
+      "note": "Ukrainian product tile — kept.",
+      "verdict": "keep",
+      "fromLang": "uk"
+    },
+    {
+      "selector": "[data-fixture-id='ru-tile']",
+      "note": "Russian product tile in the sponsored carousel — hidden on its own title while its Ukrainian neighbour stays.",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='ru-tile-uk-merchant']",
+      "note": "Russian title with Ukrainian price/merchant chrome in the tile — the title alone is the sample, so it is still hidden.",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='uk-organic']",
+      "note": "Ordinary Ukrainian organic result on the same page — kept; proves the tile pass doesn't disturb organic extraction.",
+      "verdict": "keep",
+      "fromLang": "uk"
+    }
+  ]
+}

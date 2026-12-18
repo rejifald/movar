@@ -7,8 +7,9 @@
  * injected UI-language chrome never contaminates the language sample and new
  * chrome needs no ignore-list. A whole-card-minus-chrome fallback
  * (FALLBACK_CHROME_SELECTOR) covers the rare case where a content anchor
- * rotates. Sponsored text ads (`[data-text-ad]`) get the same treatment for the
- * same reason — they classify on their headline ALONE (AD_CONTENT_SELECTORS),
+ * rotates. Sponsored text ads (`[data-text-ad]`) and sponsored product tiles
+ * («Рекламовані товари», `[data-pla] [data-pla-slot-pos]`) get the same treatment
+ * for the same reason — they classify on their headline ALONE (AD_CONTENT_SELECTORS),
  * because Google injects a Search-UI-language location extension (address,
  * opening hours) that would otherwise flip a Russian ad to the interface
  * language. PAA rows have no inner structure, so they serialize whole. AI
@@ -205,13 +206,24 @@ const AD_CONTENT_SELECTORS = ['[role="heading"]'];
  *  `data-pla` container of product tiles, living in the `#atvcap`/`#tvcap` ad
  *  rails OUTSIDE `#rso`. Presence-matched (`[data-pla]`, the same durable
  *  ad-disclosure `data-*` family as {@link SPONSORED_AD_SELECTOR}), so a
- *  slot-value change can't drop it. Unlike text ads this is a LANDMARK ONLY,
- *  never a content node: it bounds the declared-block climbs ({@link
- *  declaredBlockFor}) so an AI-Overview answer sharing an ancestor with an
- *  adjacent carousel can't swallow it — but a carousel packs many products in
- *  possibly-mixed languages, so concealing it wholesale would bury valid items
- *  (the reported over-cover bug). */
+ *  slot-value change can't drop it. The CONTAINER is a LANDMARK ONLY, never a
+ *  content node: it bounds the declared-block climbs ({@link declaredBlockFor})
+ *  so an AI-Overview answer sharing an ancestor with an adjacent carousel can't
+ *  swallow it, and a carousel packs many products in possibly-mixed languages, so
+ *  concealing it wholesale would bury valid items (the reported over-cover bug).
+ *  The decision is per TILE — see {@link PRODUCT_AD_TILE_SELECTOR}. */
 const PRODUCT_AD_SELECTOR = '[data-pla]';
+
+/** One product tile inside a {@link PRODUCT_AD_SELECTOR} carousel: the unit to
+ *  classify and hide, so a Russian listing is concealed while its Ukrainian
+ *  neighbours stay. `data-pla-slot-pos` is the tile's 1-based position — the same
+ *  `data-pla*` family as the container, set on every tile's root (verified live on
+ *  a mobile google.com.ua SERP, 2026-12-18), and presence-matched because its
+ *  VALUE is a per-render ordinal. Tiles carry no `lang`, so the declared-result
+ *  path never saw them; they classify on their title ({@link AD_CONTENT_SELECTORS})
+ *  exactly like a text ad. The tile also holds the price and the merchant name
+ *  (a brand/domain, language-neutral), so the headline alone is the sample. */
+const PRODUCT_AD_TILE_SELECTOR = `${PRODUCT_AD_SELECTOR} [data-pla-slot-pos]`;
 
 /** AI Overview citation ("N сайтів") cards — the sources list Google renders
  *  alongside its generated answer (in a hover popup AND a persistent aside
@@ -581,24 +593,20 @@ function extractGoogle(root: ParentNode): PageContentModel {
     if (card) organic.add(card);
   }
 
-  const paa = new Set<HTMLElement>();
-  for (const question of root.querySelectorAll<HTMLElement>(PAA_QUESTION_SELECTOR)) {
-    paa.add(question);
-  }
+  const paa = new Set(root.querySelectorAll<HTMLElement>(PAA_QUESTION_SELECTOR));
 
   // Sponsored text ads — the paid rails above/below the organic results.
-  const sponsored = new Set<HTMLElement>();
-  for (const ad of root.querySelectorAll<HTMLElement>(SPONSORED_AD_SELECTOR)) {
-    sponsored.add(ad);
-  }
+  const sponsored = new Set(root.querySelectorAll<HTMLElement>(SPONSORED_AD_SELECTOR));
 
-  // Sponsored product carousels («Рекламовані товари»). LANDMARK ONLY — never
-  // added to `all` below, so never a node: they bound the climbs so a declared
-  // block (an AI Overview) whose shared ancestor also holds a shopping carousel
-  // stops at that ancestor instead of swallowing the still-valid carousel.
-  const productAds = new Set<HTMLElement>();
-  for (const carousel of root.querySelectorAll<HTMLElement>(PRODUCT_AD_SELECTOR)) {
-    productAds.add(carousel);
+  // Sponsored product carousels («Рекламовані товари»). The CONTAINER is a
+  // LANDMARK ONLY — never added to `all` below, so never a node: it bounds the
+  // climbs so a declared block (an AI Overview) whose shared ancestor also holds a
+  // shopping carousel stops at that ancestor instead of swallowing the
+  // still-valid carousel. Each product TILE inside it is its own ad node, decided
+  // on its own title, so one Russian listing never buries the rest.
+  const productAds = new Set(root.querySelectorAll<HTMLElement>(PRODUCT_AD_SELECTOR));
+  for (const tile of root.querySelectorAll<HTMLElement>(PRODUCT_AD_TILE_SELECTOR)) {
+    sponsored.add(tile);
   }
 
   // AI Overview citation cards (the "N сайтів" sources list) — outside #rso,

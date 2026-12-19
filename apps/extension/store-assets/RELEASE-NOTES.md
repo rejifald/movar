@@ -83,6 +83,50 @@ this block is parsed, so it never becomes a category.
 
 ---
 
+## 1.10.1
+
+<!-- Distil the user-facing highlights below into both locales, then delete
+     this comment. User's voice: what changed for them, not for the code.
+     `pnpm check:release-notes` fails while either fenced block is empty.
+
+     Shape of a block — a title line, then category headings owning the
+     bullets beneath them (see "The shape of a block" in RELEASE-NOTES.md):
+
+       Що нового у версії 1.10.1
+
+       Виправлено
+       • …
+
+     Categories: Нове / Виправлено / Покращено / Безпека (uk),
+                 New / Fixed / Improved / Security (en).
+
+     From CHANGELOG.md:
+
+  ### Patch Changes
+  - 8ce35cb: Google's AI Overview in Russian is hidden again, including when it appears after the page loads. Movar used to make up its mind about a card the first time it saw it. Google writes its AI Overview while the page is already open, so Movar often caught only the Ukrainian «Огляд від ШІ» header, kept the block, and never looked again while the Russian answer filled in. Movar now judges a card again whenever what it says changes. It reads the answer's own words, leaving out Google's header, buttons and sources list. It also recognises the newer layout where the sources sit inside the answer, which had hidden the answer from Movar altogether; each source is still judged on its own. An answer Google labels Russian but writes in Ukrainian is shown once its text arrives.
+  - f587874: Chrome without site access: the popup's per-site actions (snooze, always skip, report) and the crash screen's "turn off for this site" work again, and the toolbar icon shows a snoozed or skipped site correctly. Chrome hides the tab's address without the optional grant, so the content script now reports the page's address itself.
+  - 5cf80fa: Chrome without site access: when Movar works on a page but the browser hasn't given it access, the popup offers access for all sites or just this one, or lets you turn the offer down for this site. With access, Movar asks sites for your language before the page loads.
+  - 28add12: Hide Russian product listings in Google's «Рекламовані товари» shopping carousel. Each product tile is now judged on its own title, so a Russian listing is concealed while its Ukrainian neighbours stay.
+  - 3e93fa4: When the browser hasn't given Movar access to the page, the popup now says so and offers "Allow access" (Chrome, Firefox) or the Safari setting to change, instead of asking you to reload a page that a reload won't fix. The toolbar icon shows the same "needs a click" badge.
+  - 9669933: Fix an endless reload loop on sites that send you back to the Russian page when Movar
+    follows their own language link (testerscommunity.com/ru, and other Next.js sites that
+    remember the last locale in a cookie). Movar now keeps track of where it already tried, so
+    the second attempt takes the site's language menu instead, and a slow background worker
+    can no longer hold up a language switch.
+-->
+
+### Українська (uk)
+
+```
+
+```
+
+### English (en)
+
+```
+
+```
+
 ## 1.10.0
 
 A minor release because the Safari app changed shape; the two fixes ride along.

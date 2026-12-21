@@ -94,6 +94,48 @@ export async function initBadgeStyle(): Promise<void> {
   }
 }
 
+/** How long an unanswered pull is held before `attention` is painted. A content script
+ *  answered within about 0.2 s of `complete` on a loaded machine (measured: 37, 147 and
+ *  196 ms); 1 s covers that with margin and is still short for a tab that really needs
+ *  a click. */
+const ATTENTION_GRACE_MS = 1000;
+
+/** The pending re-check per tab: at most one, replaced by a newer one and cancelled by
+ *  any paint that reaches the tab. Lives only as long as the service worker: if the worker
+ *  stops first, the next tab event resolves the tab again. */
+const pendingRechecks = new Map<number, ReturnType<typeof setTimeout>>();
+
+function cancelRecheck(tabId: number): void {
+  const timer = pendingRechecks.get(tabId);
+  if (timer === undefined) return;
+  clearTimeout(timer);
+  pendingRechecks.delete(tabId);
+}
+
+/** Re-read the tab afresh (it may have navigated, be loading, or be gone) and paint
+ *  whatever it resolves to. An answer that is still missing is painted as `attention`:
+ *  the re-check never schedules another one, or an orphaned tab would never get its sign.
+ *  It keeps its entry in `pendingRechecks` while in flight and paints only if the entry is
+ *  still its own: any other paint to the tab removes it, so a verdict that was already
+ *  stale when the answer came in can't land over a newer state. */
+function scheduleRecheck(tabId: number): void {
+  cancelRecheck(tabId);
+  const timer: ReturnType<typeof setTimeout> = setTimeout(() => {
+    void (async () => {
+      try {
+        const tab = await browser.tabs.get(tabId);
+        await resolveAndPaint(tabId, tab.url, undefined, tab.status === 'loading', isCurrent);
+      } catch {
+        // Tab closed before the re-check — nothing left to paint.
+      } finally {
+        if (isCurrent()) pendingRechecks.delete(tabId);
+      }
+    })();
+  }, ATTENTION_GRACE_MS);
+  const isCurrent = (): boolean => pendingRechecks.get(tabId) === timer;
+  pendingRechecks.set(tabId, timer);
+}
+
 /**
  * Resolve and apply the toolbar icon + native count badge for one tab, from the
  * same inputs the popup composes. `hidden` may be supplied by the content-script
@@ -101,15 +143,20 @@ export async function initBadgeStyle(): Promise<void> {
  * Swallows the setIcon race a tab closing mid-resolve throws — a stale tab id
  * isn't worth surfacing.
  *
+ * `attention` ("this tab needs a click") is only ever the verdict of an unanswered
+ * pull, and an unanswered pull is not proof: the content script may simply not have
+ * started yet (it answered within ~0.2 s of `complete` when measured). So that
+ * verdict is not painted at once. The button keeps what it shows, a `!` already
+ * painted included, and one re-check of the tab runs after a grace period; a tab that
+ * still doesn't answer then gets its `!`. Any other paint to the tab, the content
+ * script's push first of all, cancels the pending re-check so it can't repaint over
+ * a newer state. The pending re-check isn't persisted: if the worker stops before it
+ * runs, the next tab event resolves the state again.
+ *
  * `loading` is the tab's in-flight status: while a tab is still loading its
- * content script hasn't answered yet, so the pull returns null and the state
- * resolves to `attention` (the "reload to activate" posture). That's a transient
- * — the page just hasn't settled — not a real reload prompt, and asserting it
- * mid-load is the red→green flash. So while loading we hold the current icon
- * instead of painting `attention`; the `complete` refresh and the content
- * script's push paint the real state once the page settles. A tab that genuinely
- * needs a reload (installed/updated under an already-open tab) is `complete`, so
- * it still gets `attention`.
+ * content script hasn't answered either, so `attention` is held without even a
+ * re-check; the `complete` refresh and the content script's push paint the real
+ * state once the page settles.
  */
 export async function refreshTabIcon(
   tabId: number,
@@ -117,11 +164,21 @@ export async function refreshTabIcon(
   hidden?: HiddenSummary | null,
   loading = false,
 ): Promise<void> {
+  await resolveAndPaint(tabId, url, hidden, loading, null);
+}
+
+/** The state a tab resolves to, from the same inputs the popup composes. */
+async function resolveState(
+  tabId: number,
+  url: string | undefined,
+  hidden: HiddenSummary | null | undefined,
+): Promise<{ state: ActionIconState; summary: HiddenSummary | null; isPull: boolean }> {
   // A push may supply `hidden`; when it didn't (`undefined`), pull it. The pull
   // runs even without a readable URL: Chromium hides the URL of a tab Movar
   // lacks the optional host grant for, yet still injects the content script
   // there. A non-web tab just fails the message and reads as null.
-  const summary = hidden === undefined ? await queryHidden(tabId) : hidden;
+  const isPull = hidden === undefined;
+  const summary = isPull ? await queryHidden(tabId) : hidden;
   // A readable tab URL is authoritative; an unreadable one (that same
   // Chromium case) falls back to the address the content script reports, so
   // a snoozed or exempt site still reads as such on the toolbar.
@@ -145,13 +202,14 @@ export async function refreshTabIcon(
     disabledUntilUpdate,
     siteAccess,
   );
+  return { state, summary, isPull };
+}
 
-  // Don't flash the red `attention` icon at a tab that's merely mid-load (its
-  // content script simply hasn't reported yet). Hold the current icon; the
-  // settled-state refresh follows. Everything else — including off/paused/exempt,
-  // resolved without the content script — paints normally while loading.
-  if (loading && state === 'attention') return;
-
+async function paintState(
+  tabId: number,
+  state: ActionIconState,
+  summary: HiddenSummary | null,
+): Promise<void> {
   try {
     await browser.action.setIcon({ tabId, path: iconPaths(state) });
     // The browser's own badge carries what the bird cannot: the count in `blocking`,
@@ -165,6 +223,35 @@ export async function refreshTabIcon(
   } catch {
     // Tab closed / navigated between resolve and apply — the id is now stale.
   }
+}
+
+async function resolveAndPaint(
+  tabId: number,
+  url: string | undefined,
+  hidden: HiddenSummary | null | undefined,
+  loading: boolean,
+  isCurrentRecheck: (() => boolean) | null,
+): Promise<void> {
+  const { state, summary, isPull } = await resolveState(tabId, url, hidden);
+
+  // Don't flash the red `attention` icon at a tab that's merely mid-load (its
+  // content script simply hasn't reported yet). Hold the current icon; the
+  // settled-state refresh follows. Everything else — including off/paused/exempt,
+  // resolved without the content script — paints normally while loading.
+  if (loading && state === 'attention') return;
+
+  // The same transient one step later: the tab is `complete`, but the pull found no
+  // content script yet. Hold, and confirm once before asserting a click is needed.
+  if (state === 'attention' && isPull && summary == null && isCurrentRecheck == null) {
+    scheduleRecheck(tabId);
+    return;
+  }
+
+  // A re-check superseded while its pull was in flight has nothing to say.
+  if (isCurrentRecheck != null && !isCurrentRecheck()) return;
+
+  cancelRecheck(tabId);
+  await paintState(tabId, state, summary);
 }
 
 /** Refresh one tab by id (looks up its URL) — for `tabs.onActivated`, which

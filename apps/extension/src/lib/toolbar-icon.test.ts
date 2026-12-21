@@ -29,6 +29,8 @@ const ATTENTION_FILL = '#b91c1c';
 
 const TAB = 7;
 const PAGE = 'https://example.com/x';
+/** Mirrors the production grace period before an unanswered pull paints `attention`. */
+const GRACE_MS = 1000;
 
 function makeHidden(over: Partial<HiddenSummary> = {}): HiddenSummary {
   return {
@@ -55,7 +57,15 @@ function pathFor(state: string): Record<string, string> {
   };
 }
 
+/** Run the one re-check an unanswered pull schedules: the tab is read afresh, still
+ *  complete, and still silent. Needs fake timers. */
+async function runRecheck(url: string | undefined = PAGE): Promise<void> {
+  vi.spyOn(browser.tabs, 'get').mockResolvedValue({ id: TAB, url, status: 'complete' } as never);
+  await vi.advanceTimersByTimeAsync(GRACE_MS);
+}
+
 beforeEach(() => {
+  vi.useFakeTimers();
   fakeBrowser.reset();
   seedSettings({ enabled: true });
   vi.mocked(getPauseState).mockResolvedValue({ paused: false, until: null, indefinite: false });
@@ -73,6 +83,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -100,10 +111,117 @@ describe('refreshTabIcon', () => {
     vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
 
     await refreshTabIcon(TAB, PAGE);
+    await runRecheck();
 
     expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
     expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '!' });
     expect(setBadgeBackgroundColor).toHaveBeenCalledWith({ tabId: TAB, color: ATTENTION_FILL });
+  });
+
+  it('paints nothing at once when the pull gets no answer on a complete tab', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+
+    await refreshTabIcon(TAB, PAGE);
+
+    expect(setIcon).not.toHaveBeenCalled();
+    expect(setBadgeText).not.toHaveBeenCalled();
+    expect(setBadgeBackgroundColor).not.toHaveBeenCalled();
+
+    await runRecheck();
+
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '!' });
+    expect(setBadgeBackgroundColor).toHaveBeenCalledWith({ tabId: TAB, color: ATTENTION_FILL });
+  });
+
+  it('paints the push and never `!` when the content script answers within the grace period', async () => {
+    const send = vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    await refreshTabIcon(TAB, PAGE);
+    send.mockClear();
+
+    await vi.advanceTimersByTimeAsync(GRACE_MS / 2);
+    await refreshTabIcon(TAB, PAGE, makeHidden());
+    expect(setIcon).toHaveBeenCalledTimes(1);
+    expect(setIcon).toHaveBeenLastCalledWith({ tabId: TAB, path: pathFor('active') });
+
+    await runRecheck();
+
+    expect(send).not.toHaveBeenCalled();
+    expect(setIcon).toHaveBeenCalledTimes(1);
+    expect(setBadgeText).toHaveBeenCalledTimes(1);
+    expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: TAB, text: '' });
+  });
+
+  it('keeps a `!` already painted while the re-check runs', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    await refreshTabIcon(TAB, PAGE);
+    await runRecheck();
+    expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: TAB, text: '!' });
+    setIcon.mockClear();
+    setBadgeText.mockClear();
+
+    await refreshTabIcon(TAB, PAGE);
+    expect(setIcon).not.toHaveBeenCalled();
+    expect(setBadgeText).not.toHaveBeenCalled();
+
+    await runRecheck();
+    expect(setBadgeText).toHaveBeenCalledTimes(1);
+    expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: TAB, text: '!' });
+  });
+
+  it('drops the re-check without throwing or painting when the tab closed', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    await refreshTabIcon(TAB, PAGE);
+    vi.spyOn(browser.tabs, 'get').mockRejectedValue(new Error('No tab with id: 7'));
+
+    await vi.advanceTimersByTimeAsync(GRACE_MS);
+
+    expect(setIcon).not.toHaveBeenCalled();
+    expect(setBadgeText).not.toHaveBeenCalled();
+  });
+
+  it('does not let a re-check paint `!` over a push that landed while its pull was in flight', async () => {
+    const send = vi
+      .spyOn(browser.tabs, 'sendMessage')
+      .mockRejectedValueOnce(new Error('no receiver'));
+    await refreshTabIcon(TAB, PAGE);
+
+    let answer!: (value: never) => void;
+    send.mockReturnValueOnce(
+      new Promise<never>((resolve) => {
+        answer = resolve;
+      }) as never,
+    );
+    vi.spyOn(browser.tabs, 'get').mockResolvedValue({
+      id: TAB,
+      url: PAGE,
+      status: 'complete',
+    } as never);
+    await vi.advanceTimersByTimeAsync(GRACE_MS);
+
+    await refreshTabIcon(TAB, PAGE, makeHidden({ feedHidden: 2 }));
+    expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: TAB, text: '2' });
+    setIcon.mockClear();
+    setBadgeText.mockClear();
+    setBadgeBackgroundColor.mockClear();
+
+    answer(null as never);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(setIcon).not.toHaveBeenCalled();
+    expect(setBadgeText).not.toHaveBeenCalled();
+    expect(setBadgeBackgroundColor).not.toHaveBeenCalled();
+  });
+
+  it('does not chain a second re-check from an unanswered re-check', async () => {
+    const send = vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    await refreshTabIcon(TAB, PAGE);
+    await runRecheck();
+    send.mockClear();
+
+    await vi.advanceTimersByTimeAsync(GRACE_MS * 5);
+
+    expect(send).not.toHaveBeenCalled();
+    expect(setBadgeText).toHaveBeenCalledTimes(1);
   });
 
   it('holds the icon (no attention flash) while a loading tab has no content script yet', async () => {
@@ -235,6 +353,7 @@ describe('refreshTabIcon', () => {
     vi.spyOn(browser.permissions, 'contains').mockImplementation(contains);
 
     await refreshTabIcon(TAB, UNREADABLE_TAB.url);
+    await runRecheck(UNREADABLE_TAB.url);
 
     expect(contains).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
     expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
@@ -246,6 +365,7 @@ describe('refreshTabIcon', () => {
     vi.spyOn(browser.permissions, 'contains').mockImplementation(contains);
 
     await refreshTabIcon(TAB, PAGE);
+    await runRecheck();
 
     expect(contains).toHaveBeenCalledWith({ origins: [`${new URL(PAGE).origin}/*`] });
     expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
@@ -265,6 +385,11 @@ async function paint(): Promise<void> {
   await refreshTabIcon(TAB, PAGE);
 }
 
+async function paintAfterRecheck(): Promise<void> {
+  await paint();
+  await runRecheck();
+}
+
 describe('badge per state', () => {
   it('shows the count on the green fill in blocking', async () => {
     vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden({ feedHidden: 4 }) as never);
@@ -282,7 +407,7 @@ describe('badge per state', () => {
 
   it('shows `!` on the red fill in attention', async () => {
     vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
-    await paint();
+    await paintAfterRecheck();
     expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '!' });
     expect(setBadgeBackgroundColor).toHaveBeenCalledWith({ tabId: TAB, color: ATTENTION_FILL });
   });

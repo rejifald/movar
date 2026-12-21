@@ -207,8 +207,9 @@ function registerHiddenPushHandler(): void {
     if (msg?.type === 'movar:hiddenChanged') {
       const tabId = sender.tab?.id;
       // The push carries a real summary (the content script is alive), so this
-      // never resolves to `attention` — the `loading` flag is passed through only
-      // for consistency with the tab-event refreshes.
+      // never resolves to `attention`. It paints the real state and cancels the
+      // re-check an unanswered pull may have scheduled; the `loading` flag is
+      // passed through only for consistency with the tab-event refreshes.
       if (tabId != null)
         void refreshTabIcon(tabId, sender.tab?.url, msg.summary, sender.tab?.status === 'loading');
     }
@@ -327,7 +328,9 @@ export default defineBackground({
         // `tab.status === 'loading'` on the navigation-commit event (the early
         // `changeInfo.url` tick): the new document's content script hasn't run
         // yet, so refreshTabIcon holds the icon rather than flashing `attention`
-        // red. The later `status: 'complete'` tick repaints the settled state.
+        // red. On `complete` the script may still be starting, so an unanswered
+        // pull is held for a grace period too; the script's push or the re-check
+        // paints the settled state.
         void refreshTabIcon(tabId, tab.url, undefined, tab.status === 'loading');
       }
     });

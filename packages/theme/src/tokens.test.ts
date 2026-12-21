@@ -60,15 +60,17 @@ describe('color tokens', () => {
     expect(dead).toEqual([]);
   });
 
-  it('the theme-stable tokens are absent from the dark override set', () => {
-    // `danger-on` used to be on this list. It is not theme-stable and never
-    // was: `danger` flips, so white-on-danger went from 6.47:1 in light to
-    // 2.77:1 in dark. An "on" colour inherits its fill's theme behaviour —
-    // `accent-on` may stay put only because `accent` does.
-    for (const stable of ['accent', 'accent-on'] as const) {
-      expect(colorDarkOverrides).not.toHaveProperty(stable);
-    }
+  it('`accent` differs per theme while `accent-on` stays white on both fills', () => {
+    // Deep (#166534) is 2.45:1 on the dark surface and a control needs 3, so
+    // dark keeps #15803d. `danger-on` flips with its fill (white-on-danger fell
+    // to 2.77:1 in dark), but white clears AA on each accent fill, so
+    // `accent-on` has no override.
+    expect(colorDarkOverrides).toHaveProperty('accent', '#15803d');
+    expect(colorDarkOverrides).not.toHaveProperty('accent-on');
     expect(colorDarkOverrides).toHaveProperty('danger-on');
+    for (const palette of [colorLight, colorDark]) {
+      expect(contrast(palette['accent-on'], palette.accent)).toBeGreaterThanOrEqual(AA);
+    }
   });
 
   it('the literal colorDark stays in sync with light + overrides (tree-shaking drift guard)', () => {
@@ -172,6 +174,10 @@ const TEXT_ON: readonly { text: ColorToken; on: readonly ColorToken[] }[] = [
   { text: 'danger-deep', on: ['danger-surface', 'danger-soft'] },
   { text: 'accent-on', on: ['accent'] },
   { text: 'danger-on', on: ['danger'] },
+  { text: 'brand-umber', on: ['brand-linen'] },
+  { text: 'brand-charcoal', on: ['brand-linen'] },
+  { text: 'brand-cream', on: ['brand-umber'] },
+  { text: 'brand-ink', on: ['bg', 'surface'] },
 ];
 
 /** The ramp that carries prose, held to `PROSE` on the reading surfaces. */
@@ -354,7 +360,6 @@ describe('per-set CSS renderers', () => {
     expect(css).toContain('--text-ui-base: var(--text-ui-base);');
     expect(css).toContain('--text-ui-lg: 15px;');
     expect(css).toContain('--text-ui-xl: 22px;');
-    expect(css).toContain('--tracking-wordmark: -0.045em;');
     expect(css).toContain('--leading-wordmark: 0.86;');
     expect(css).toContain(`--font-mono: ${fontFamily.mono};`);
     // Tracking/leading must be raw `:root` vars (before `@theme`), not
@@ -384,7 +389,8 @@ describe('per-set CSS renderers', () => {
     expect(css).toContain('font-size: var(--text-ui-xl);');
     expect(css).toContain('letter-spacing: var(--tracking-label);'); // eyebrow
     expect(css).toContain('text-transform: uppercase;'); // eyebrow
-    expect(css).toContain('letter-spacing: var(--tracking-wordmark);'); // wordmark
+    expect(typeRoles.wordmark['font-family']).toBe('var(--font-display)');
+    expect(typeRoles.wordmark['letter-spacing']).toBe('var(--tracking-display)');
     expect(css).not.toContain('-0.025em'); // no smuggled-back tracking-tight
   });
 
@@ -393,8 +399,8 @@ describe('per-set CSS renderers', () => {
     for (const [role, decls] of Object.entries(typeRoles)) {
       // Every role names a face — a role with no font-family is a bug, and so is
       // one naming a family that isn't declared (the var would resolve to nothing).
-      // Derived from `fontFamily` rather than spelled out: the hardcoded list
-      // here is what let `--font-brand` ship unemitted.
+      // Derived from `fontFamily` rather than spelled out: a hardcoded list
+      // here once let a role's `--font-brand` ship unemitted.
       const declared = Object.keys(fontFamily).join('|');
       expect(decls['font-family']).toMatch(new RegExp(String.raw`^var\(--font-(${declared})\)$`));
       const hasSize = 'font-size' in decls;

@@ -59,17 +59,17 @@ export const colorLight = {
 
   /* Forest accent — the single confident hue; reserved for moments Movar acted
    * on the user's behalf. */
-  accent: '#15803d',
+  accent: '#166534' /* forest-800 ("Deep") — the fill on light screens; white on it
+    is 7.1:1. Dark screens use forest-700 instead (see `colorDarkOverrides`). */,
   /* Accent as TEXT. Split from `accent` because that one is a *fill* (paired
-   * with `--accent-on`) and must stay theme-stable for `bg-accent` CTAs — which
+   * with `--accent-on`) and was once pinned to one value in both themes, which
    * left accent-coloured text at 3.0-3.9:1 on every dark surface. This token
-   * flips instead, the way the danger family already does. Use `text-accent-text`
-   * for any accent-coloured text on ordinary chrome; `accent-deep` remains the
+   * flips, the way the danger family does. Use `text-accent-text` for any
+   * accent-coloured text on ordinary chrome; `accent-deep` remains the
    * emphasis colour for text sitting on accent-tinted surfaces. */
   'accent-text': '#166534' /* forest-800 — 6.8:1 on --bg, 6.5:1 on --accent-soft.
-    Was forest-700, the same hex as the `accent` fill, which scored 4.8:1: an AA
-    pass against a dark-mode twin at 14:1. Deepening it to 800 keeps the hue and
-    leaves `accent` itself untouched, so `bg-accent` CTAs are unaffected. */,
+    Was forest-700, the former `accent` fill, which scored 4.8:1: an AA pass
+    against a dark-mode twin at 14:1. */,
   'accent-deep': '#14532d',
   'accent-soft': '#dcfce7',
   'accent-surface': '#f0fdf4',
@@ -83,9 +83,14 @@ export const colorLight = {
   'danger-surface': '#fef2f2',
   'danger-on': '#ffffff',
 
-  /* Brand-mark letter — flips with the theme so the `r` reads against whatever
-   * currentColor the BrandMark tile picks up. */
-  'brand-letter': '#ffffff',
+  /* Brand palette. The first four are fixed grounds and type colours that do not
+   * follow the theme: umber and charcoal are type on linen, cream is type on
+   * umber. `brand-ink` is the wordmark on product chrome, so it flips. */
+  'brand-umber': '#26170f',
+  'brand-charcoal': '#4f443e',
+  'brand-cream': '#f4d9c3',
+  'brand-linen': '#f6ecd9',
+  'brand-ink': '#26170f',
 } as const;
 
 /** Every semantic color token name. */
@@ -93,19 +98,20 @@ export type ColorToken = keyof typeof colorLight;
 
 /**
  * Dark-theme overrides. Only the tokens that actually change between themes are
- * listed — `accent` and `accent-on` are intentionally theme-stable: `accent` is
- * a *fill*, and the forest reads correctly as a fill on both light and dark
- * chrome, so the white it is paired with holds in both too. Accent-coloured
- * *text* is a different job with a different contrast floor, so it has its own
- * token — `accent-text` — which does flip.
+ * listed. `accent` is a *fill* and differs per theme: Deep (#166534) on light,
+ * but it scores only 2.45:1 against the dark surface and a control needs 3, so
+ * dark keeps the lighter #15803d. White clears 4.5:1 on both fills (7.1:1 and
+ * 5.0:1), which is why `accent-on` is the one companion that stays put.
+ * Accent-coloured *text* is a different job with a different contrast floor, so
+ * it has its own token — `accent-text` — which also flips.
  *
- * `danger-on` was on that stable list too, and should never have been: `danger`
- * DOES flip (#b91c1c → #f87171), so a companion pinned to white followed a deep
- * red into a light one and landed at 2.77:1. `bg-danger text-danger-on` is live
- * in the guide checklist's "bad" badge and the diagnostics count badge; the
- * first is applied by script on a runtime event, so the rendered-page contrast
- * suite never reached the state that fails. **An "on" colour is only
- * theme-stable when the fill beneath it is.**
+ * `danger-on` is not theme-stable: `danger` flips (#b91c1c → #f87171), so a
+ * companion pinned to white followed a deep red into a light one and landed at
+ * 2.77:1. `bg-danger text-danger-on` is live in the guide checklist's "bad"
+ * badge and the diagnostics count badge; the first is applied by script on a
+ * runtime event, so the rendered-page contrast suite never reached the state
+ * that fails. **An "on" colour is only theme-stable when it clears the floor
+ * on the fill of each theme.**
  *
  * The generator emits exactly these keys into the
  * `prefers-color-scheme: dark` block, so the CSS stays as small as the design
@@ -129,6 +135,8 @@ export const colorDarkOverrides = {
     light-only) */,
   ink: '#d6d3d1',
   'ink-strong': '#fafaf9',
+  accent: '#15803d' /* forest-700: Deep (#166534) scores 2.45:1 on --surface and a
+    control needs 3; white on this is 5.0:1 */,
   'accent-text': '#86efac' /* 14.1:1 on --bg, 10.9:1 on --accent-surface; the
     light-mode forest scores 2.8:1 and 2.1:1 there, hence the flip */,
   'accent-deep': '#86efac' /* light green for text on dark accent surfaces */,
@@ -136,11 +144,11 @@ export const colorDarkOverrides = {
   'accent-surface': '#122a1d' /* dark green-tinted panel bg */,
   danger: '#f87171' /* lighter red for borders/text on dark (~5.5:1 on --surface) */,
   'danger-on': '#0c0a09' /* 7.1:1 on the light-red fill above. Follows `danger`
-    the way `brand-letter` follows the tile it sits on — white scored 2.77:1. */,
+    into the dark theme — white scored 2.77:1. */,
   'danger-deep': '#fca5a5' /* emphasis text on --danger-surface */,
   'danger-soft': '#7f1d1d' /* deep red, solid backgrounds */,
   'danger-surface': '#2a1414' /* dark red-tinted panel bg */,
-  'brand-letter': '#0c0a09' /* reads as a cutout on the light-flipped tile */,
+  'brand-ink': '#f4d9c3' /* cream: the wordmark on dark chrome */,
 } as const satisfies Partial<Record<ColorToken, string>>;
 
 /**
@@ -191,7 +199,11 @@ export const colorDark = {
   'danger-soft': '#7f1d1d',
   'danger-surface': '#2a1414',
   'danger-on': '#0c0a09',
-  'brand-letter': '#0c0a09',
+  'brand-umber': '#26170f',
+  'brand-charcoal': '#4f443e',
+  'brand-cream': '#f4d9c3',
+  'brand-linen': '#f6ecd9',
+  'brand-ink': '#f4d9c3',
 } as const satisfies Record<ColorToken, string>;
 
 /** Both themes together, for consumers that genuinely need both. References
@@ -215,17 +227,6 @@ export const fontFamily = {
   sans: "'Fixel Text', ui-sans-serif, system-ui, sans-serif",
   display: "'Fixel Display', ui-sans-serif, system-ui, sans-serif",
   mono: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
-  /**
-   * The brand lockup only — the mark's cutout "r" and the wordmark.
-   *
-   * It is deliberately NOT `--font-display`. The "r" is cut into artefacts no
-   * CSS token reaches: the toolbar icon rasterised through fontconfig by
-   * `apps/extension/scripts/generate-icons.mts`, the Safari host's inline SVG,
-   * and a committed e2e visual snapshot. Pinning the lockup here let the rest of
-   * the product move to Fixel without redrawing the logo and re-shooting four
-   * stores' icons. Change this only as a deliberate rebrand.
-   */
-  brand: "'Manrope', ui-sans-serif, system-ui, sans-serif",
 } as const;
 
 /**
@@ -263,8 +264,7 @@ export const fontSizeUi = {
  * directly). Generic body/UI tracking keeps Tailwind's defaults.
  */
 export const letterSpacing = {
-  display: '-0.02em' /* display headings + brand letter (§2.1 −2%, §4.1) */,
-  wordmark: '-0.045em' /* wordmark lockup (§2.1 −4.5%) */,
+  display: '-0.02em' /* display headings + the wordmark (§2.1 −2%, §4.1) */,
   label: '0.1em' /* mono uppercase micro-labels (§6.1); equals Tailwind widest */,
 } as const;
 
@@ -369,13 +369,13 @@ export const typeRoles = {
     'font-size': 'var(--text-ui-xs)',
     'font-weight': '500',
   },
-  /** Wordmark lockup — display 800 at wordmark tracking; size per surface. Pair
+  /** Wordmark lockup — display 800 at display tracking; size per surface. Pair
    *  with a size utility and, for the tall lockup, the `leading-wordmark`
    *  utility (kept off the role so a paired size utility's leading can't clash). */
   wordmark: {
-    'font-family': 'var(--font-brand)',
+    'font-family': 'var(--font-display)',
     'font-weight': '800',
-    'letter-spacing': 'var(--tracking-wordmark)',
+    'letter-spacing': 'var(--tracking-display)',
   },
 } as const;
 

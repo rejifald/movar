@@ -8,9 +8,6 @@
     "apps/extension/safari/Movar/Shared (App)/AuditView.swift": {
       "spacing": 1
     },
-    "apps/extension/safari/Movar/Shared (App)/MovarRootView.swift": {
-      "color": 1
-    },
     "apps/extension/safari/Movar/Shared (App)/PlatformSeams.swift": {
       "padding": 4,
       "frame": 1,

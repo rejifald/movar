@@ -52,7 +52,7 @@ export const chartColor = {
   inkFaint: 'var(--chart-ink-faint, #525252)',
   grid: 'var(--chart-grid, #E7E5E4)',
   /** The language the reader asked for. */
-  ua: 'var(--chart-ua, #15803D)',
+  ua: 'var(--chart-ua, #166534)',
   /** Label ink for `ua` — lightens in dark mode, where the fill reads too dark as text. */
   uaLabel: 'var(--chart-ua-label, #14532D)',
   /** The imposed default: reads as mass, never as a "bad" colour. */

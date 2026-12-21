@@ -158,7 +158,7 @@ Type by asking for it.
 
 The **brand core** is what survives:
 
-- **The accent**, `--accent` (Forest 700, `#15803d`) plus `accent-on`. It becomes
+- **The accent**, `--accent` (light `#166534`, dark `#15803d`) plus `accent-on`. It becomes
   the SwiftUI tint, the Material seed, and the WinUI accent override. This is the
   whole of the "brand color change" and it is a first-class API on all three.
   **Caveat found in the first slice:** `.tint()` is macOS 12, and this app ships to

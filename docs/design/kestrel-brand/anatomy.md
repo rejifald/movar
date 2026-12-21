@@ -114,6 +114,11 @@ Taken in this handover. Each can be reversed here before dispatch:
 21. **`paused`, `off` and `exempt` look the same on the toolbar**: the grey head. The popup says
     which. The owner picked the option knowing it. No tooltip per state is added; the extension
     sets none today.
+22. **The About chip's one-colour bird is 16 px**, the smallest size board 02 gives the
+    one-colour mark, although the lucide icons in the neighbouring chips are 12 px. The owner
+    picked it on 2026-12-21, after acceptance found that a bird sized like its neighbours reads as
+    a blob. No board draws the chip, so no reference image changes. Switch: `MONO_MARK_MIN_SIZE`
+    in `apps/safari-host-app/src/tabs/AboutTab.tsx`.
 
 Rejected by the owner: Pine `#10553a` (shown beside Deep, not chosen). Its 2.0:1 on dark surfaces
 was the argument against it.
@@ -258,7 +263,8 @@ The mark as it sits on a product surface.
 - **A11y.** Without `title` it is decorative: empty `alt`, `aria-hidden`. With `title` it is an
   image named by the title.
 - **Call sites.** `onboarding/App.tsx:125` (48) · `safari-host-app/src/tabs/AboutTab.tsx:210`
-  (`outline` → `variant="glyph"`, sized by `.ico`). The lockup call sites move to §5.3.
+  (`outline` → `variant="glyph"`, 16 px by decision 22; `.ico` gives it the accent colour). The
+  lockup call sites move to §5.3.
 - **Token map.** `head`: none, the file owns its colours. `glyph`: the caller's text colour.
 - **Tests.** Unit (new `brand-mark.test.tsx`): the default renders a 20 px image; `title` gives
   the accessible name; `glyph` takes the small cut under 24. Stories: head at 20, 48 and 128 on

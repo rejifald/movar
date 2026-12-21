@@ -148,6 +148,13 @@ describe('AboutTab — enablement banner (host-state driven)', () => {
     expect(screen.queryByRole('button', { name: messagesEn.openPreferences.label })).toBeNull();
   });
 
+  it('iOS — draws the Movar chip mark 16 px square', () => {
+    render(<AboutTab messages={messagesEn} locale="en" state={ios} />);
+    const mark = screen.getByText(messagesEn.chips.movar).querySelector<HTMLElement>('.ico');
+    expect(mark?.style.width).toBe('16px');
+    expect(mark?.style.height).toBe('16px');
+  });
+
   it('iOS ≤17 — drops the "Apps" hop but keeps the Movar chip + the action', () => {
     render(<AboutTab messages={messagesEn} locale="en" state={iosLegacy} />);
     expect(screen.getByText(messagesEn.chips.settingsApp)).toBeTruthy();

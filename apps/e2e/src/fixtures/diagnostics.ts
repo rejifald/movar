@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { test as base } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { emulateReducedMotion, settleMotionAndFonts } from './motion-and-fonts-settling';
 import { launchFileAccessContext } from './file-context';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -72,27 +73,12 @@ export async function openDiagnostics(
 ): Promise<Page> {
   const page = await context.newPage();
   await page.setViewportSize({ ...DIAGNOSTICS_VIEWPORT });
-  await page.emulateMedia(
-    options.colorScheme === 'dark'
-      ? { reducedMotion: 'reduce', colorScheme: 'dark' }
-      : { reducedMotion: 'reduce', colorScheme: 'light' },
-  );
+  await emulateReducedMotion(page, options.colorScheme === 'dark' ? 'dark' : 'light');
 
   await page.goto(harnessUrl());
   await diagnosticsFab(page).waitFor({ state: 'visible' });
 
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        animation-duration: 0s !important;
-        animation-delay: 0s !important;
-        transition-duration: 0s !important;
-        transition-delay: 0s !important;
-        caret-color: transparent !important;
-      }
-    `,
-  });
-  await page.evaluate(async () => document.fonts.ready);
+  await settleMotionAndFonts(page);
 
   return page;
 }

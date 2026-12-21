@@ -25,6 +25,7 @@
  *    Seed-then-open is the only safe order, same as the popup.
  */
 import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { openSettledPage } from './motion-and-fonts-settling';
 
 /** Pinned visual viewport for options snapshots. Width is past Tailwind's
  *  `lg` breakpoint (1024px) so the two-column grid + aside render; height
@@ -70,45 +71,10 @@ export async function openOptions(
   extensionId: string,
   options: OpenOptionsOptions = {},
 ): Promise<Page> {
-  const page = await context.newPage();
-  await page.setViewportSize({ ...OPTIONS_VIEWPORT });
-  // Match the popup helper's shape: pass `colorScheme: 'dark'` only
-  // when explicitly asked for, so the default light path stays identical
-  // to the pre-dark-mode behaviour.
-  await page.emulateMedia(
-    options.colorScheme === 'dark'
-      ? { reducedMotion: 'reduce', colorScheme: 'dark' }
-      : { reducedMotion: 'reduce' },
-  );
-  await page.goto(`chrome-extension://${extensionId}/options.html`);
-
-  // Wait for React to mount under `#root`. `<main>` is the App's outer
-  // container; its appearance proves the React tree rendered past the
-  // I18nProvider into OptionsBody.
-  await page.waitForSelector('#root main', { state: 'attached' });
-
-  // Belt + braces — emulateMedia handles components that gate on
-  // `prefers-reduced-motion`, the injected rule handles components that
-  // unconditionally use `transition-*` / `animate-*`. Either alone would
-  // leave residual motion in some Tailwind utilities.
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        animation-duration: 0s !important;
-        animation-delay: 0s !important;
-        transition-duration: 0s !important;
-        transition-delay: 0s !important;
-        caret-color: transparent !important;
-      }
-    `,
+  return openSettledPage(context, {
+    url: `chrome-extension://${extensionId}/options.html`,
+    viewport: OPTIONS_VIEWPORT,
+    colorScheme: options.colorScheme,
+    mountSelector: '#root main',
   });
-
-  // Fonts: the options page uses the same Fixel (@movar/fonts) +
-  // @fontsource/ibm-plex-mono as the popup. A snapshot taken before fonts.ready
-  // resolves uses the platform's fallback font — different glyph
-  // metrics on macOS vs Linux. Await once explicitly; subsequent reads
-  // are cached.
-  await page.evaluate(async () => document.fonts.ready);
-
-  return page;
 }

@@ -39,6 +39,7 @@ import path from 'node:path';
 // local use.
 import { expect, test as base } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { emulateReducedMotion, settleMotionAndFonts } from './motion-and-fonts-settling';
 import { launchFileAccessContext } from './file-context';
 import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
@@ -220,11 +221,7 @@ export async function openHostApp(
   // native macOS window's content width) so the wider reflow is exercised too.
   const width = options.width ?? HOST_VIEWPORT.width;
   await page.setViewportSize({ width, height: HOST_VIEWPORT.height });
-  await page.emulateMedia(
-    options.colorScheme === 'dark'
-      ? { reducedMotion: 'reduce', colorScheme: 'dark' }
-      : { reducedMotion: 'reduce', colorScheme: 'light' },
-  );
+  await emulateReducedMotion(page, options.colorScheme === 'dark' ? 'dark' : 'light');
 
   // Init script: pin the device language and install the mocked native bridge
   // BEFORE any bundle code runs. `bridge.ts` installs `window.show` /
@@ -316,24 +313,7 @@ export async function openHostApp(
     await page.setViewportSize({ width, height: naturalHeight });
   }
 
-  // Belt + braces motion kill — `emulateMedia` covers `prefers-reduced-motion`
-  // gates, this rule covers unconditional `transition-*` utilities (the tab
-  // colour transition, the Switch thumb, the conceal-mode segmented control).
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        animation-duration: 0s !important;
-        animation-delay: 0s !important;
-        transition-duration: 0s !important;
-        transition-delay: 0s !important;
-        caret-color: transparent !important;
-      }
-    `,
-  });
-
-  // Fonts settle before the first snapshotted frame so glyph metrics are stable
-  // across runners (macOS local vs CI Linux).
-  await page.evaluate(async () => document.fonts.ready);
+  await settleMotionAndFonts(page);
 
   return page;
 }

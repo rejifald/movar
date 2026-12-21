@@ -23,6 +23,7 @@
  *     `browser.permissions` directly rather than relying on the real API.
  */
 import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { openSettledPage } from './motion-and-fonts-settling';
 
 /** Pinned visual viewport for onboarding snapshots. The page is a single
  *  `max-w-xl` (576px) column with generous padding; 800px comfortably
@@ -60,34 +61,10 @@ export async function openOnboarding(
   extensionId: string,
   options: OpenOnboardingOptions = {},
 ): Promise<Page> {
-  const page = await context.newPage();
-  await page.setViewportSize({ ...ONBOARDING_VIEWPORT });
-  await page.emulateMedia(
-    options.colorScheme === 'dark'
-      ? { reducedMotion: 'reduce', colorScheme: 'dark' }
-      : { reducedMotion: 'reduce' },
-  );
-  await page.goto(`chrome-extension://${extensionId}/onboarding.html`);
-
-  // Wait for React to mount under `#root`; `<main>` is the App's outer
-  // container.
-  await page.waitForSelector('#root main', { state: 'attached' });
-
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        animation-duration: 0s !important;
-        animation-delay: 0s !important;
-        transition-duration: 0s !important;
-        transition-delay: 0s !important;
-        caret-color: transparent !important;
-      }
-    `,
+  return openSettledPage(context, {
+    url: `chrome-extension://${extensionId}/onboarding.html`,
+    viewport: ONBOARDING_VIEWPORT,
+    colorScheme: options.colorScheme,
+    mountSelector: '#root main',
   });
-
-  // Fonts: same @fontsource bundle as popup/options. Await once explicitly
-  // so the snapshot never captures a fallback-font frame.
-  await page.evaluate(async () => document.fonts.ready);
-
-  return page;
 }

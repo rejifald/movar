@@ -25,6 +25,7 @@
  *    into an "active" one. Seed-then-open is the only safe order.
  */
 import type { BrowserContext, Locator, Page, Worker } from '@playwright/test';
+import { emulateReducedMotion, settleMotionAndFonts } from './motion-and-fonts-settling';
 
 /** Pinned visual viewport for popup snapshots. Width covers the popup's
  *  360px body plus a small gutter; height is comfortable for the longest
@@ -99,14 +100,7 @@ export async function openPopup(
 ): Promise<Page> {
   const page = await context.newPage();
   await page.setViewportSize({ ...POPUP_VIEWPORT });
-  // `colorScheme: 'light'` is Playwright's default and matches the
-  // pre-dark-mode behaviour; pass `'dark'` only when explicitly asked
-  // for so the default-light call path stays semantically untouched.
-  await page.emulateMedia(
-    options.colorScheme === 'dark'
-      ? { reducedMotion: 'reduce', colorScheme: 'dark' }
-      : { reducedMotion: 'reduce' },
-  );
+  await emulateReducedMotion(page, options.colorScheme === 'dark' ? 'dark' : undefined);
   // Clock setup must precede `goto` — Playwright only intercepts time
   // functions for code loaded after install. `pauseAt` installs the
   // controllable clock AND freezes it at the given epoch (vs plain
@@ -138,27 +132,7 @@ export async function openPopup(
   // cheap insurance against a slow CI worker.
   await page.waitForSelector('#root > *', { state: 'attached' });
 
-  // Belt + braces — emulateMedia handles components that gate on
-  // `prefers-reduced-motion`, the injected rule handles components that
-  // unconditionally use `transition-*` / `animate-*`. Either alone would
-  // leave residual motion in some Tailwind utilities.
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        animation-duration: 0s !important;
-        animation-delay: 0s !important;
-        transition-duration: 0s !important;
-        transition-delay: 0s !important;
-        caret-color: transparent !important;
-      }
-    `,
-  });
-
-  // Fonts: the popup uses Fixel (@movar/fonts) + @fontsource/ibm-plex-mono
-  // via the bundled CSS. A snapshot taken before fonts.ready resolves uses the
-  // platform's fallback font — different glyph metrics on macOS vs
-  // Linux. Await once explicitly; subsequent reads are cached.
-  await page.evaluate(async () => document.fonts.ready);
+  await settleMotionAndFonts(page);
 
   return page;
 }

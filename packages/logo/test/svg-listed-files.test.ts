@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GLYPH_FILES, HEAD_FILES, LOGO_FILES, SQUARE_FILES } from './logo-files';
 
-const SVG_DIRECTORY = fileURLToPath(new URL('../svg', import.meta.url));
+const SVG_DIRECTORY = nodePath.join(nodePath.dirname(fileURLToPath(import.meta.url)), '..', 'svg');
 
 // Reads the root element's viewBox only, so a nested <svg viewBox> cannot satisfy it.
 function rootViewBox(source: string): number[] | undefined {

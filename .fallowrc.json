@@ -47,6 +47,12 @@
     // unused despite being required to resolve the token stylesheets.
     "@fontsource/ibm-plex-mono",
     "@movar/theme",
+    // Asset-only dep — the logo is SVG files, never a module. Consumers import
+    // one as a URL (`import url from '@movar/logo/svg/head-free.svg'`, `?raw`,
+    // `?url`) or resolve its path in a Node script (`import.meta.resolve(...)`),
+    // and fallow's tracer counts neither as a reference, so every consumer's
+    // manifest reads as carrying an unused dependency.
+    "@movar/logo",
     // Build tooling whose only import lives in `scripts/**` (subset-fixel.mts),
     // which is in ignorePatterns above — so that import isn't counted as a
     // reference and the dep reads as unused on every run. Recorded here rather

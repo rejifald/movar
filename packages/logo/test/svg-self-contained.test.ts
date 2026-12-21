@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-const SVG_DIRECTORY = fileURLToPath(new URL('../svg', import.meta.url));
+const SVG_DIRECTORY = nodePath.join(nodePath.dirname(fileURLToPath(import.meta.url)), '..', 'svg');
 
 const svgFiles = readdirSync(SVG_DIRECTORY).filter((name) => name.endsWith('.svg'));
 

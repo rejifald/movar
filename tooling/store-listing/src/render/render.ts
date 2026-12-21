@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import sharp from 'sharp';
@@ -32,6 +33,17 @@ import {
 import type { SplitTagLabels } from './pieces.js';
 import { readPngSize } from './png.js';
 import type { PixelSize } from './png.js';
+
+let cachedHeadUri: string | undefined;
+
+/** The kestrel head (`head-free.svg` of `@movar/logo`) as a data URI, read once. */
+export async function loadHeadUri(): Promise<string> {
+  cachedHeadUri ??= dataUri(
+    'image/svg+xml',
+    await readFile(fileURLToPath(import.meta.resolve('@movar/logo/svg/head-free.svg'))),
+  );
+  return cachedHeadUri;
+}
 
 export interface ShotSpec {
   canvas: PixelSize;
@@ -192,7 +204,7 @@ export async function renderLayout(
       height: canvas.height,
       imageUri: await backgroundUri(spec.background, canvas),
     }),
-    h(LogoRow, { layout, tone }),
+    h(LogoRow, { layout, tone, headUri: await loadHeadUri() }),
     h(Headline, { layout, text: spec.headline, tone }),
     h(ShadowLayer, { placement: layout.phone, canvasWidth: canvas.width, tone }),
     h(Phone, {

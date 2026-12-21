@@ -25,7 +25,7 @@ import { dataUri, Ground, Headline, LogoRow, Seam, ShadowLayer } from './pieces.
 import type { SplitTagLabels } from './pieces.js';
 import { readPngSize } from './png.js';
 import type { PixelSize } from './png.js';
-import { measureHeadlineLinesAt } from './render.js';
+import { loadHeadUri, measureHeadlineLinesAt } from './render.js';
 
 export interface LandscapeShotSpec {
   canvas: PixelSize;
@@ -141,7 +141,7 @@ export async function renderLandscapeLayout(
       height: canvas.height,
       imageUri: await backgroundUri(spec.background, canvas),
     }),
-    h(LogoRow, { layout, tone }),
+    h(LogoRow, { layout, tone, headUri: await loadHeadUri() }),
     h(Headline, { layout, text: spec.headline, tone }),
     h(ShadowLayer, {
       placement: { phone: rect, shape: { bodyRadius: radius } },

@@ -11,12 +11,6 @@ export interface TonePalette {
   ground: string;
   /** Headline + wordmark. */
   ink: string;
-  /** Logo tile fill. */
-  markTile: string;
-  /** Logo letter ("r") fill. */
-  markLetter: string;
-  /** Logo dot. */
-  markDot: string;
   /** CTA pill fill / label. */
   ctaFill: string;
   ctaLabel: string;
@@ -39,9 +33,6 @@ export const PALETTE: Record<GroundTone, TonePalette> = {
   light: {
     ground: '#edeae6', // tokens: colorLight['surface-3'] (warm stone)
     ink: INK_STRONG,
-    markTile: INK_STRONG,
-    markLetter: '#ffffff',
-    markDot: ACCENT_ON_DARK, // on the INK_STRONG tile
     ctaFill: INK_STRONG,
     ctaLabel: PAPER,
     shadow: 'rgba(28, 25, 23, 0.34)',
@@ -52,10 +43,6 @@ export const PALETTE: Record<GroundTone, TonePalette> = {
   dark: {
     ground: '#1c1917', // tokens: colorDarkOverrides.surface
     ink: PAPER,
-    // All-white mark on dark grounds: the letter and dot knock out to the ground.
-    markTile: '#ffffff',
-    markLetter: '#1c1917',
-    markDot: '#1c1917',
     ctaFill: PAPER,
     ctaLabel: INK_STRONG,
     shadow: 'rgba(0, 0, 0, 0.55)',

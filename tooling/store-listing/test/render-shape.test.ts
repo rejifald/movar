@@ -1,3 +1,5 @@
+import { Children } from 'react';
+import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   ANDROID_GENERIC,
@@ -10,6 +12,8 @@ import {
   resolveDevice,
   unknownDevice,
 } from '../src/render/index.js';
+import { LogoRow } from '../src/render/pieces.js';
+import { loadHeadUri } from '../src/render/render.js';
 import { colorDarkOverrides, colorLight } from '../../../packages/theme/src/tokens.js';
 import { PALETTE, ACCENT, ACCENT_ON_DARK } from '../src/render/palette.js';
 import sharp from 'sharp';
@@ -115,5 +119,44 @@ describe('palette', () => {
     expect(PALETTE.dark.captionAccent).toBe(ACCENT_ON_DARK);
     expect(PALETTE.light.ctaChip).toBe(ACCENT_ON_DARK);
     expect(PALETTE.dark.ctaChip).toBe(ACCENT);
+  });
+});
+
+describe('LogoRow', () => {
+  const layout = { logo: { x: 10, y: 20, markSize: 84, fontSize: 59 } };
+  const headUri = 'data:image/svg+xml;base64,PHN2Zy8+';
+  interface Piece {
+    type: string;
+    props: {
+      src?: string;
+      width?: number;
+      height?: number;
+      style: Record<string, unknown>;
+      children?: unknown;
+    };
+  }
+  const row = LogoRow({ layout, tone: 'light', headUri });
+  const pieces = Children.toArray(
+    (row.props as { children: ReactElement[] }).children,
+  ) as unknown as Piece[];
+  const [head, name] = pieces;
+
+  it('holds one image: the head file, markSize square', () => {
+    expect(pieces.filter((piece) => piece.type === 'img')).toHaveLength(1);
+    expect(head?.props.src).toBe(headUri);
+    expect(head?.props.width).toBe(84);
+    expect(head?.props.height).toBe(84);
+  });
+
+  it('puts a quarter of the head between it and the name, tracked at -0.02em', () => {
+    expect(name?.props.style['marginLeft']).toBe(84 * 0.25);
+    expect(name?.props.style['letterSpacing']).toBe('-0.02em');
+    expect(name?.props.children).toBe('Мовар');
+  });
+
+  it('reads the head from @movar/logo', async () => {
+    const uri = await loadHeadUri();
+    expect(uri.startsWith('data:image/svg+xml;base64,')).toBe(true);
+    expect(Buffer.from(uri.split(',')[1] ?? '', 'base64').toString()).toContain('<svg');
   });
 });

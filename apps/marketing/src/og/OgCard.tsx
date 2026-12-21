@@ -1,7 +1,8 @@
 import type { CSSProperties, JSX } from 'react';
 
-import { colorLight, fontFamily, letterSpacing } from '@movar/theme';
-import { BrandMark } from '@movar/ui';
+import { colorLight, fontFamily } from '@movar/theme';
+import { BrandLockup } from '@movar/ui';
+import birdUrl from '@movar/logo/svg/bird-plain.svg?url';
 
 import { strings } from '../i18n';
 import type { Locale } from '../i18n';
@@ -17,104 +18,107 @@ export interface OgCardProps {
  * each locale story into `public/og/<lang>/01-default.png`, which
  * `BaseLayout.astro` then references from `<meta property="og:image">`.
  *
- * Pixel-precise inline sizing: the OG image is a fixed-size deliverable,
- * so the wrapper is hard-wired to 1200×630 instead of relying on
- * responsive Tailwind units. Tailwind would still resolve at the Storybook
- * viewport size, but locking dimensions here means the capture script
- * can't accidentally crop the card if a future viewport change drifts.
+ * Pixel-precise inline sizing: the OG image is a fixed-size picture, so the
+ * wrapper and every part of it are placed in exact pixels instead of
+ * responsive Tailwind units. Locking the dimensions here means the capture
+ * script can't crop the card if a future viewport change drifts.
  *
  * Colours come from `@movar/theme`'s typed tokens, pinned to the **light**
  * palette (`color.light.*`): social network crawlers don't honour
  * `prefers-color-scheme`, so a dark-mode visitor would otherwise see the link
- * preview captured against a dark surface nobody else sees. Because these are
- * the same constants the CSS is generated from, the card can't drift from the
- * live tokens the way the old hard-coded literals could.
+ * preview captured against a dark surface nobody else sees. The card draws no
+ * accent colour: umber type and the kestrel on a linen ground.
  */
 export function OgCard({ lang = 'en' }: Readonly<OgCardProps>): JSX.Element {
   const t = strings[lang].og;
   return (
     <div style={frameStyle}>
-      <div style={wordmarkStyle}>
-        <BrandMark size={64} />
-        <span style={wordmarkTextStyle}>
-          movar<span style={{ color: ACCENT }}>.fyi</span>
-        </span>
+      <div style={lockupStyle}>
+        <BrandLockup size={LOCKUP_SIZE} tone="on-light" />
       </div>
 
       <div style={taglineStackStyle}>
         <p style={taglineLineStyle}>{t.taglineLine1}</p>
-        <p style={{ ...taglineLineStyle, color: ACCENT, marginTop: 8 }}>{t.taglineLine2}</p>
+        <p style={taglineLineStyle}>{t.taglineLine2}</p>
       </div>
 
       <p style={captionStyle}>{t.caption}</p>
+
+      <img src={birdUrl} alt="" style={birdStyle} />
     </div>
   );
 }
 
-const BG = colorLight.bg;
-const INK = colorLight['ink-strong'];
-const INK_FAINT = colorLight['ink-faint'];
-const ACCENT = colorLight.accent;
+const CARD_WIDTH = 1200;
+const CARD_HEIGHT = 630;
+const MARGIN_LEFT = 72;
+const MARGIN_TOP = 64;
+const MARGIN_BOTTOM = 64;
+const LOCKUP_SIZE = 64;
+const TAGLINE_TOP = '36%';
+const TAGLINE_MAX_WIDTH = 624;
+const TAGLINE_FONT_SIZE = 76;
+const TAGLINE_LINE_HEIGHT = 1.04;
+/** The card's own measure from the kestrel-brand anatomy (§5.9); no theme token has −0.025em. */
+const TAGLINE_TRACKING = '-0.025em';
+const CAPTION_FONT_SIZE = 23;
+const BIRD_WIDTH = 480;
+const BIRD_MARGIN_RIGHT = 54;
+
+const BG = colorLight['brand-linen'];
+const TAGLINE_COLOR = colorLight['brand-umber'];
+const CAPTION_COLOR = colorLight['brand-charcoal'];
 
 const frameStyle: CSSProperties = {
-  width: 1200,
-  height: 630,
+  width: CARD_WIDTH,
+  height: CARD_HEIGHT,
   position: 'relative',
   background: BG,
-  color: INK,
+  color: TAGLINE_COLOR,
   fontFamily: fontFamily.sans,
   colorScheme: 'light',
   overflow: 'hidden',
 };
 
-const wordmarkStyle: CSSProperties = {
+const lockupStyle: CSSProperties = {
   position: 'absolute',
-  top: 64,
-  left: 72,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 16,
-  color: INK,
-};
-
-const wordmarkTextStyle: CSSProperties = {
-  fontWeight: 800,
-  fontSize: 44,
-  letterSpacing: letterSpacing.display,
-  lineHeight: 1,
+  top: MARGIN_TOP,
+  left: MARGIN_LEFT,
 };
 
 const taglineStackStyle: CSSProperties = {
   position: 'absolute',
-  left: 72,
-  right: 72,
-  top: '50%',
-  transform: 'translateY(-50%)',
+  left: MARGIN_LEFT,
+  top: TAGLINE_TOP,
+  maxWidth: TAGLINE_MAX_WIDTH,
 };
 
 const taglineLineStyle: CSSProperties = {
   margin: 0,
+  fontFamily: fontFamily.display,
   fontWeight: 800,
-  fontSize: 96,
-  lineHeight: 1.05,
-  letterSpacing: letterSpacing.display,
-  color: INK,
+  fontSize: TAGLINE_FONT_SIZE,
+  lineHeight: TAGLINE_LINE_HEIGHT,
+  letterSpacing: TAGLINE_TRACKING,
+  color: TAGLINE_COLOR,
 };
 
-/**
- * Deliberately no trailing accent dot. The card once ended the caption with a
- * 14px forest circle; at social-preview scale it read as a footnote marker
- * hanging off the last claim — exactly the "terms apply" implication a privacy
- * line must not carry. The accent now lives only in the wordmark and tagline
- * line 2, and the caption ends flush with the 72px right margin the wordmark
- * and tagline share.
- */
 const captionStyle: CSSProperties = {
   position: 'absolute',
-  right: 72,
-  bottom: 56,
+  left: MARGIN_LEFT,
+  bottom: MARGIN_BOTTOM,
   margin: 0,
-  color: INK_FAINT,
-  fontSize: 28,
+  fontFamily: fontFamily.sans,
+  fontSize: CAPTION_FONT_SIZE,
   fontWeight: 400,
+  color: CAPTION_COLOR,
+};
+
+const birdStyle: CSSProperties = {
+  position: 'absolute',
+  right: BIRD_MARGIN_RIGHT,
+  top: '50%',
+  transform: 'translateY(-50%)',
+  width: BIRD_WIDTH,
+  height: 'auto',
 };

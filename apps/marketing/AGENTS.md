@@ -304,19 +304,21 @@ public/
 
 ## Dependencies
 
-| Package                                                  | Why                                                                                                                                                        |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `astro` ^5                                               | Static site framework                                                                                                                                      |
-| `@tailwindcss/vite` ^4 + `tailwindcss` ^4                | Utility CSS; integrated as a Vite plugin (no `@astrojs/tailwind`)                                                                                          |
-| `@astrojs/sitemap`                                       | Generates `sitemap-index.xml` at build with per-locale hreflang alternates                                                                                 |
-| `lucide-astro`                                           | Icons in `.astro` components                                                                                                                               |
-| `lucide-react`                                           | Icons in Storybook (React) stories                                                                                                                         |
-| `@movar/brand` (workspace)                               | `FEEDBACK_URL`, `SOURCE_URL`, `DISCORD_URL`/`INSTAGRAM_URL`/`FACEBOOK_URL` used in Header, Footer, Close, Limitations                                      |
-| `@movar/lang-detect` (workspace)                         | `distinctiveLetters`/`getProfiles` derive the hidden-words guide's letter + Threads lists at build time; build-time/test-only, never shipped to the client |
-| `@movar/ui` (workspace)                                  | `tokens.css` design tokens (imported in `global.css`); `BrandMark` component used in `OgCard.tsx`                                                          |
-| `@movar/fonts` (workspace) + `@fontsource/ibm-plex-mono` | Self-hosted fonts (Fixel, IBM Plex Mono); no external font requests                                                                                        |
-| `@storybook/react-vite` ^10                              | Component dev/review; runs on `:6007` (`MARKETING_STORYBOOK_PORT`)                                                                                         |
-| `playwright`                                             | Headless screenshot for OG card capture                                                                                                                    |
+| Package                                                  | Why                                                                                                                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `astro` ^5                                               | Static site framework                                                                                                                                       |
+| `@tailwindcss/vite` ^4 + `tailwindcss` ^4                | Utility CSS; integrated as a Vite plugin (no `@astrojs/tailwind`)                                                                                           |
+| `@astrojs/sitemap`                                       | Generates `sitemap-index.xml` at build with per-locale hreflang alternates                                                                                  |
+| `lucide-astro`                                           | Icons in `.astro` components                                                                                                                                |
+| `lucide-react`                                           | Icons in Storybook (React) stories                                                                                                                          |
+| `@movar/brand` (workspace)                               | `FEEDBACK_URL`, `SOURCE_URL`, `DISCORD_URL`/`INSTAGRAM_URL`/`FACEBOOK_URL` used in Header, Footer, Close, Limitations                                       |
+| `@movar/lang-detect` (workspace)                         | `distinctiveLetters`/`getProfiles` derive the hidden-words guide's letter + Threads lists at build time; build-time/test-only, never shipped to the client  |
+| `@movar/ui` (workspace)                                  | `tokens.css` design tokens (imported in `global.css`); `BrandLockup` component used in `OgCard.tsx`                                                         |
+| `@movar/logo` (workspace)                                | The logo files: the header's `public/icon.svg`, the favicons (`pnpm gen:favicons`) and the bird on the OG card are copies or rasters of them, never redrawn |
+| `sharp` (dev)                                            | Rasterises the favicons in `scripts/gen-favicons.mts`. A script dependency only: the site build still uses no image service (see "No Sharp in the build")   |
+| `@movar/fonts` (workspace) + `@fontsource/ibm-plex-mono` | Self-hosted fonts (Fixel, IBM Plex Mono); no external font requests                                                                                         |
+| `@storybook/react-vite` ^10                              | Component dev/review; runs on `:6007` (`MARKETING_STORYBOOK_PORT`)                                                                                          |
+| `playwright`                                             | Headless screenshot for OG card capture                                                                                                                     |
 
 No `@astrojs/react` integration — React is only used in Storybook and the OG card capture script.
 
@@ -331,6 +333,7 @@ pnpm typecheck      # astro check
 pnpm lint           # eslint .
 pnpm storybook      # storybook dev on :6007
 pnpm capture:og     # regenerate OG PNG images via Playwright
+pnpm gen:favicons   # regenerate public/icon.svg, favicon.ico, icon-32.png, apple-touch-icon.png from @movar/logo
 
 # Via nx from repo root — builds dist/ first, then adjudicates it:
 nx run marketing:audit   # or `pnpm audit:site`
@@ -373,6 +376,6 @@ uncovered would understate the repo. The header comment there says when to chang
 - **The blog is Ukrainian-only**: a new post page must pass `localeAlternates={false}` to `BaseLayout`, or every English-preferring visitor who opens a shared link is redirected to a URL that 404s. Covered by `marketing.blog.spec.ts`.
 - **`localeAlternates` and `hreflangAlternates` are two switches, not one**: the first turns off the inline locale-redirect script _and_ (by default) the `hreflang` block; the second turns off only the `hreflang` block. The error pages want the second — they keep the redirect but must not advertise a translation set, because Astro writes the English 404 to `dist/404.html`, so the `https://movar.fyi/404/` the alternates would name is not a URL this build serves. `nx run marketing:audit` catches a regression here as `core/hreflang-target-unresolvable` plus `core/hreflang-not-reciprocal`.
 - **A new single-locale page moves the audit's suppression count**: `core/inventory-varies-across-pages` fires once for the whole group of pages declaring no alternates, so adding one does not add a suppression — but do update the reason text in `audit-suppressions.json` if the group's membership changes, since the entry names what is in it.
-- **No Sharp**: `astro.config.mjs` sets `image: { service: passthroughImageService() }` so `src/`-relative post images don't pull in a native build dependency. Images are served at their captured size, like every other PNG on this site. Installing Sharp is the right call only once a post needs genuinely responsive imagery.
+- **No Sharp in the build**: `astro.config.mjs` sets `image: { service: passthroughImageService() }` so `src/`-relative post images don't pull in a native build dependency. Images are served at their captured size, like every other PNG on this site. Turning Sharp on as the image service is the right call only once a post needs genuinely responsive imagery. (`sharp` is a devDependency all the same: `scripts/gen-favicons.mts` rasterises the favicons with it, by hand, and the build never loads it.)
 - **All strings live in `i18n.ts` — except the blog's**: `src/lib/blog.ts` holds the Ukrainian-only chrome, and post bodies are Markdown.
 - **OG images are committed artefacts**: `public/og/` contains static PNGs generated by `pnpm capture:og`; regenerate and commit them when OG copy or layout changes.

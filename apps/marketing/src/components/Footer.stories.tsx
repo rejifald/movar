@@ -26,7 +26,7 @@ function FooterMock({ lang = 'en' as Locale, year = new Date().getFullYear() }):
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between lg:gap-10">
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
-              <img src="/icon.svg" alt="" width={20} height={20} className="rounded" />
+              <img src="/icon.svg" alt="" width={20} height={20} />
               <span className="font-display text-ink-strong font-bold">movar.fyi</span>
             </div>
             <p className="text-ink-faint">{tagline}</p>

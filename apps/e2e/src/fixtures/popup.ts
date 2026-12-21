@@ -16,9 +16,9 @@
  *    a few components key off the media query and others use bare
  *    `transition-colors`.
  *  - `document.fonts.ready` awaited so the first paint after navigate
- *    isn't a fallback-font frame. The popup loads @fontsource/manrope
- *    + @fontsource/ibm-plex-mono; both are subset to the popup's
- *    glyph set and resolve quickly, but "quickly" isn't "synchronously".
+ *    isn't a fallback-font frame. The popup loads Fixel Text + Fixel Display
+ *    (@movar/fonts) and @fontsource/ibm-plex-mono; all are Latin + Cyrillic
+ *    subsets and resolve quickly, but "quickly" isn't "synchronously".
  *  - All non-default seeding (settings, pause, events) happens BEFORE
  *    navigation — the popup reads each on mount, never re-polls, so
  *    a mid-mount mutation race would silently turn an "off" snapshot
@@ -154,8 +154,8 @@ export async function openPopup(
     `,
   });
 
-  // Fonts: the popup uses @fontsource/manrope + ibm-plex-mono via the
-  // bundled CSS. A snapshot taken before fonts.ready resolves uses the
+  // Fonts: the popup uses Fixel (@movar/fonts) + @fontsource/ibm-plex-mono
+  // via the bundled CSS. A snapshot taken before fonts.ready resolves uses the
   // platform's fallback font — different glyph metrics on macOS vs
   // Linux. Await once explicitly; subsequent reads are cached.
   await page.evaluate(async () => document.fonts.ready);

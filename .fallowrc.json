@@ -45,7 +45,6 @@
     // (ignored above); `@movar/theme` is consumed the same way (diagnostics'
     // only usage is its ignored `src/styles/globals.css`), so it reads as
     // unused despite being required to resolve the token stylesheets.
-    "@fontsource/manrope",
     "@fontsource/ibm-plex-mono",
     "@movar/theme",
     // Build tooling whose only import lives in `scripts/**` (subset-fixel.mts),

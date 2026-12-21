@@ -7,10 +7,6 @@
 @import '@movar/fonts/fixel-display-700.css';
 @import '@movar/fonts/fixel-display-800.css';
 
-/* Manrope at 800 and nothing else: `--font-brand`, i.e. the mark's "r" and the
- * wordmark. The rest of the product is Fixel. */
-@import '@fontsource/manrope/latin-800.css';
-@import '@fontsource/manrope/cyrillic-800.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/cyrillic-400.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';

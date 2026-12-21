@@ -280,7 +280,7 @@ src/
     how-movar-works.astro / why-not-ai.astro / changelog.astro / 404.astro
     uk/              # mirrors the nine English pages, plus blog/ and guide/ (uk-only)
   styles/
-    global.css       # imports @movar/theme tokens + @theme wiring, Tailwind v4, IBM Plex Mono + Manrope fonts
+    global.css       # imports @movar/theme tokens + @theme wiring, Tailwind v4, Fixel (`@movar/fonts`) + IBM Plex Mono fonts
   lib/
     downloads.ts     # browser detection + store URL helpers for DownloadButtons
     browser-icons.ts # vendored Simple Icons browser logos (CC0) for the install CTA
@@ -304,19 +304,19 @@ public/
 
 ## Dependencies
 
-| Package                                             | Why                                                                                                                                                        |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `astro` ^5                                          | Static site framework                                                                                                                                      |
-| `@tailwindcss/vite` ^4 + `tailwindcss` ^4           | Utility CSS; integrated as a Vite plugin (no `@astrojs/tailwind`)                                                                                          |
-| `@astrojs/sitemap`                                  | Generates `sitemap-index.xml` at build with per-locale hreflang alternates                                                                                 |
-| `lucide-astro`                                      | Icons in `.astro` components                                                                                                                               |
-| `lucide-react`                                      | Icons in Storybook (React) stories                                                                                                                         |
-| `@movar/brand` (workspace)                          | `FEEDBACK_URL`, `SOURCE_URL`, `DISCORD_URL`/`INSTAGRAM_URL`/`FACEBOOK_URL` used in Header, Footer, Close, Limitations                                      |
-| `@movar/lang-detect` (workspace)                    | `distinctiveLetters`/`getProfiles` derive the hidden-words guide's letter + Threads lists at build time; build-time/test-only, never shipped to the client |
-| `@movar/ui` (workspace)                             | `tokens.css` design tokens (imported in `global.css`); `BrandMark` component used in `OgCard.tsx`                                                          |
-| `@fontsource/manrope` + `@fontsource/ibm-plex-mono` | Self-hosted fonts; no external font requests                                                                                                               |
-| `@storybook/react-vite` ^10                         | Component dev/review; runs on `:6007` (`MARKETING_STORYBOOK_PORT`)                                                                                         |
-| `playwright`                                        | Headless screenshot for OG card capture                                                                                                                    |
+| Package                                                  | Why                                                                                                                                                        |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `astro` ^5                                               | Static site framework                                                                                                                                      |
+| `@tailwindcss/vite` ^4 + `tailwindcss` ^4                | Utility CSS; integrated as a Vite plugin (no `@astrojs/tailwind`)                                                                                          |
+| `@astrojs/sitemap`                                       | Generates `sitemap-index.xml` at build with per-locale hreflang alternates                                                                                 |
+| `lucide-astro`                                           | Icons in `.astro` components                                                                                                                               |
+| `lucide-react`                                           | Icons in Storybook (React) stories                                                                                                                         |
+| `@movar/brand` (workspace)                               | `FEEDBACK_URL`, `SOURCE_URL`, `DISCORD_URL`/`INSTAGRAM_URL`/`FACEBOOK_URL` used in Header, Footer, Close, Limitations                                      |
+| `@movar/lang-detect` (workspace)                         | `distinctiveLetters`/`getProfiles` derive the hidden-words guide's letter + Threads lists at build time; build-time/test-only, never shipped to the client |
+| `@movar/ui` (workspace)                                  | `tokens.css` design tokens (imported in `global.css`); `BrandMark` component used in `OgCard.tsx`                                                          |
+| `@movar/fonts` (workspace) + `@fontsource/ibm-plex-mono` | Self-hosted fonts (Fixel, IBM Plex Mono); no external font requests                                                                                        |
+| `@storybook/react-vite` ^10                              | Component dev/review; runs on `:6007` (`MARKETING_STORYBOOK_PORT`)                                                                                         |
+| `playwright`                                             | Headless screenshot for OG card capture                                                                                                                    |
 
 No `@astrojs/react` integration — React is only used in Storybook and the OG card capture script.
 

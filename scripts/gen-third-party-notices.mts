@@ -10,8 +10,8 @@
  * dependency closure (trigram-utils → n-gram + collapse-white-space, all MIT)
  * for on-device language detection; and (2) the popup/options UI bundles a React
  * runtime (react, react-dom, scheduler — MIT), the Lucide icon set (lucide,
- * lucide-react — ISC), and two web fonts (@fontsource/manrope,
- * @fontsource/ibm-plex-mono — OFL-1.1, which ships the actual font binaries).
+ * lucide-react — ISC), and a web font (@fontsource/ibm-plex-mono — OFL-1.1,
+ * which ships the actual font binaries).
  * MIT and ISC require the copyright-and-permission notice to travel "in all
  * copies or substantial portions of the Software"; OFL-1.1 adds reserved-font-
  * name and same-name-redistribution clauses. The repo's own `LICENSE` covers
@@ -58,8 +58,7 @@ const require = createRequire(import.meta.url);
  *     on-device language detection.
  *   • Popup/options UI — the React runtime (`react`, `react-dom`, which pulls in
  *     `scheduler`, all MIT), the Lucide icon set (`lucide`, `lucide-react`, both
- *     ISC), and the two bundled web fonts (`@fontsource/manrope`,
- *     `@fontsource/ibm-plex-mono`, both OFL-1.1).
+ *     ISC), and the bundled web font (`@fontsource/ibm-plex-mono`, OFL-1.1).
  *
  * The closure walk picks up transitive `dependencies` automatically, so naming a
  * root is enough (e.g. `scheduler` arrives via `react-dom`). `licenseTextFor`
@@ -74,12 +73,11 @@ const require = createRequire(import.meta.url);
 const BUNDLED_ROOTS = [
   // Background service worker: on-device language detection (all MIT).
   'franc',
-  // Popup/options UI: React runtime (MIT) + Lucide icons (ISC) + web fonts (OFL-1.1).
+  // Popup/options UI: React runtime (MIT) + Lucide icons (ISC) + web font (OFL-1.1).
   'react',
   'react-dom',
   'lucide',
   'lucide-react',
-  '@fontsource/manrope',
   '@fontsource/ibm-plex-mono',
 ] as const;
 
@@ -277,7 +275,7 @@ Movar ships its own MIT-licensed code (see [\`LICENSE\`](./LICENSE)). The shippe
 extension additionally bundles the third-party packages listed below: the
 background service worker bundles a language-detection closure (franc and its
 dependencies), and the popup/options UI bundles a React runtime, the Lucide icon
-set, and two web fonts. Each is reproduced here under the terms of its license;
+set, and a web font. Each is reproduced here under the terms of its license;
 the notices travel with the shipped artifact (this file is copied into
 \`apps/extension/.output/<target>/\` via WXT's \`publicDir\`).
 
@@ -285,8 +283,8 @@ the notices travel with the shipped artifact (this file is copied into
 > shipped artifact — the franc language-detection closure in the background
 > worker (MIT) plus the popup/options UI dependencies: react + react-dom (and
 > their \`scheduler\` dependency), all MIT; lucide + lucide-react (ISC); and the
-> @fontsource fonts (OFL-1.1, whose reserved-font-name and redistribution terms
-> are reproduced verbatim from each package's shipped license file). Build- and
+> @fontsource font (OFL-1.1, whose reserved-font-name and redistribution terms
+> are reproduced verbatim from the package's shipped license file). Build- and
 > test-only tooling is never shipped and carries no attribution duty. See the
 > scope note in \`scripts/gen-third-party-notices.mts\`.
 

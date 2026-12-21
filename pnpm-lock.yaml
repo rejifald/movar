@@ -152,9 +152,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/settings
     devDependencies:
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config-movar
@@ -182,9 +179,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -352,9 +346,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config-movar
@@ -418,9 +409,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -891,9 +879,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config-movar
@@ -2253,9 +2238,6 @@ packages:
 
   '@fontsource/ibm-plex-mono@5.2.7':
     resolution: {integrity: sha512-MKAb8qV+CaiMQn2B0dIi1OV3565NYzp3WN5b4oT6LTkk+F0jR6j0ZN+5BKJiIhffDC3rtBULsYZE65+0018z9w==}
-
-  '@fontsource/manrope@5.2.8':
-    resolution: {integrity: sha512-gJHJmcuUk7qWcNCfcAri/DJQtXtBYqi9yKratr4jXhSo0I3xUtNNKI+igQIcw5c+m95g0vounk8ZnX/kb8o0TA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -9370,8 +9352,6 @@ snapshots:
     optional: true
 
   '@fontsource/ibm-plex-mono@5.2.7': {}
-
-  '@fontsource/manrope@5.2.8': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

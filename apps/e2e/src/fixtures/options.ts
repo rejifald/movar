@@ -103,8 +103,8 @@ export async function openOptions(
     `,
   });
 
-  // Fonts: the options page uses the same @fontsource/manrope +
-  // ibm-plex-mono as the popup. A snapshot taken before fonts.ready
+  // Fonts: the options page uses the same Fixel (@movar/fonts) +
+  // @fontsource/ibm-plex-mono as the popup. A snapshot taken before fonts.ready
   // resolves uses the platform's fallback font — different glyph
   // metrics on macOS vs Linux. Await once explicitly; subsequent reads
   // are cached.

@@ -21,10 +21,9 @@ The shape deliberately mirrors `@fontsource/*`: per-cut CSS with a sibling
 `files/` directory, so a surface imports exactly the weights it renders and the
 existing import blocks did not have to change shape when Fixel replaced Manrope.
 
-**This package does not carry Manrope.** The brand lockup still renders in
-Manrope (`fontFamily.brand` in `@movar/theme`), and that comes from
-`@fontsource/manrope` at weight 800 only, imported alongside these. See
-"Boundaries" below for why.
+**This package carries Fixel only.** IBM Plex Mono, the technical face
+(`fontFamily.mono` in `@movar/theme`), comes from `@fontsource/ibm-plex-mono`,
+imported alongside these.
 
 ## Boundaries & invariants
 
@@ -70,8 +69,8 @@ None at runtime. `scripts/subset-fixel.mts` (repo root) uses `subset-font`.
 ## Consumers
 
 `apps/extension`, `apps/marketing`, `apps/safari-host-app`, `packages/ui`
-(Storybook). Each imports the cuts it renders and pairs them with
-`@fontsource/manrope` 800 for the lockup.
+(Storybook). Each imports the cuts it renders; the surfaces that show mono text pair them
+with `@fontsource/ibm-plex-mono`.
 
 ## Working on it
 
@@ -94,5 +93,5 @@ so `subset-fixel.mts`'s `CUTS` entry for it is unverified against a fresh zip
 until someone runs the regeneration with the archive in hand.
 
 Changing the _family_ is a `@movar/theme` change (`fontFamily`), not a change
-here — and it moves the whole product, so read `fontFamily.brand`'s comment
-before touching `sans` or `display`.
+here — and it moves the whole product, so read `fontFamily`'s comment before
+touching `sans` or `display`.

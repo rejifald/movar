@@ -16,7 +16,7 @@ import type { ReactNode } from 'react';
 import type { LanguageCode } from '@movar/lang-detect';
 import type { MovarSettings } from '@movar/settings';
 import { iconSize } from '@movar/theme';
-import { BrandMark, Button, Text } from '@movar/ui';
+import { BrandLockup, Button, Text } from '@movar/ui';
 import type { HiddenSummary } from '../../lib/messaging';
 import type { PauseState } from '../../lib/pause';
 import type { SiteAccess } from '../../lib/site-access';
@@ -239,10 +239,7 @@ function crashView(t: Messages, onReload: () => void): HeroView {
 function BrandBar() {
   return (
     <header className="border-border flex items-center gap-3 border-b px-5 py-4">
-      <BrandMark size={20} className="text-ink-strong" title="Movar" />
-      <span className="font-display text-ink-strong tracking-display text-base font-bold">
-        Movar
-      </span>
+      <BrandLockup size={20} />
     </header>
   );
 }

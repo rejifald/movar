@@ -207,7 +207,7 @@ function StatusBanner({
       { icon: <Compass className="ico" aria-hidden="true" />, label: chips.safari },
       { icon: <Puzzle className="ico" aria-hidden="true" />, label: chips.extensions },
       // The extension's own row — the Movar mark, as it appears in the list.
-      { icon: <BrandMark outline className="ico" />, label: chips.movar },
+      { icon: <BrandMark variant="glyph" className="ico" />, label: chips.movar },
     ];
     return (
       <Status headline={messages.ios.headline} helper={messages.ios.helper}>

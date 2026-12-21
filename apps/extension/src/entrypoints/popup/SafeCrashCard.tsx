@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { iconSize } from '@movar/theme';
-import { BrandMark, Button, cn, Text } from '@movar/ui';
+import { BrandLockup, Button, cn, Text } from '@movar/ui';
 import { messagesEn, messagesUk } from '@movar/i18n';
 // Pure literal module (no imports of its own) — safe for this crash backstop.
 import { POPUP_WIDTH_CLASS } from './popup-shell';
@@ -41,10 +41,7 @@ export function SafeCrashCard(): JSX.Element {
     >
       {/* Brand bar — mirrors StatusHeader's. */}
       <header className="border-border flex items-center gap-3 border-b px-5 py-4">
-        <BrandMark size={20} className="text-ink-strong" title="Movar" />
-        <span className="font-display text-ink-strong tracking-display text-base font-bold">
-          Movar
-        </span>
+        <BrandLockup size={20} />
       </header>
 
       {/* Hero — mirrors StatusHeader's muted HeroBody: badge + title + subtitle,

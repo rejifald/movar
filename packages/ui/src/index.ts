@@ -15,6 +15,8 @@ export type { ActionIconState, ActionIconStateMeta } from './action-icon-svg';
 
 export { BrandMark } from './brand-mark';
 export type { BrandMarkProps } from './brand-mark';
+export { BrandLockup } from './brand-lockup';
+export type { BrandLockupProps } from './brand-lockup';
 
 export { Button } from './button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './button';

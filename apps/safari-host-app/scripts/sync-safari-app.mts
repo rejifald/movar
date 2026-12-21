@@ -6,8 +6,8 @@
  * `apps/safari-host-app/dist/`:
  *   - `host-app.js`  — one self-contained IIFE, not ESM (React + @movar/ui +
  *                      @movar/options-ui + @movar/i18n + @movar/settings +
- *                      this app, brand PNG inlined as a
- *                      data URI). Classic script, not `type="module"`: WKWebView
+ *                      this app, the logo SVGs inlined as
+ *                      data URIs). Classic script, not `type="module"`: WKWebView
  *                      on a real iOS device silently fails to execute a module
  *                      script loaded from `file://` (confirmed on-device —
  *                      no console error, no network error, the module just
@@ -22,9 +22,9 @@
  * WKWebView report a Ukrainian `navigator.language` on a Ukrainian device).
  *
  * The shell carries a near-strict CSP (`default-src 'self'; font-src 'self'
- * data:`): the single JS + CSS are same-origin (`file://` from the bundle), the
- * brand image + fonts are inlined data: URIs, so nothing else the CSP blocks
- * remains.
+ * data:; img-src 'self' data:`): the single JS + CSS are same-origin
+ * (`file://` from the bundle), the brand fonts and the kestrel head are inlined
+ * data: URIs, so nothing else the CSP blocks remains.
  *
  * Output layout (relative to `Shared (App)/Resources/`):
  *   host-app.js
@@ -108,12 +108,12 @@ function buildShell(): string {
 <html lang="en">
   <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-    <!-- font-src allows data: so the base64-inlined brand fonts (Manrope +
-         IBM Plex Mono, folded into the single CSS by Vite) load under the
-         otherwise same-origin CSP — as gracious-bassi's fonts.css did. -->
+    <!-- font-src and img-src allow data: so the base64-inlined brand fonts
+         (Fixel + IBM Plex Mono, folded into the single CSS by Vite) and the
+         inlined kestrel head load under the otherwise same-origin CSP. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; font-src 'self' data:"
+      content="default-src 'self'; font-src 'self' data:; img-src 'self' data:"
     />
 
     <meta

@@ -70,9 +70,9 @@ export default defineConfig({
     emptyOutDir: true,
     // No <link> preload modulepreload injection — there is a single module.
     modulePreload: false,
-    // Inline every asset (the 1.8 KB brand PNG) as a data URI so the bundle is
-    // genuinely one JS + one CSS with no sidecar files. Generous ceiling: this
-    // screen has only the brand icon, and a data URI is same-document (CSP-safe).
+    // Inline every asset (fonts, the kestrel head SVG) as a data URI so the bundle is
+    // genuinely one JS + one CSS with no sidecar files. Generous ceiling: a data URI
+    // is same-document (CSP-safe under `font-src`/`img-src 'self' data:`).
     assetsInlineLimit: 1024 * 1024,
     // One CSS file for the whole build instead of per-chunk stylesheets.
     cssCodeSplit: false,

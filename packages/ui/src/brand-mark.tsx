@@ -1,134 +1,83 @@
-import type { CSSProperties, JSX, ReactNode } from 'react';
+// Referenced by path: `@movar/app-shell` and `@movar/options-ui` compile this source through
+// the `@movar/ui` alias and load no bundler types of their own.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference -- see above; an `import` of a .d.ts would emit nothing and break bundling
+/// <reference path="./asset-modules.d.ts" />
+import glyphUrl from '@movar/logo/svg/glyph.svg';
+import glyphSmallUrl from '@movar/logo/svg/glyph-small.svg';
+import headUrl from '@movar/logo/svg/head-free.svg';
+import type { CSSProperties, JSX } from 'react';
 
-/**
- * Movar brand mark — the rounded "r." rectangle with the accent dot.
- *
- * Two visual modes:
- *   - `solid` (default) — filled rectangle, cutout letter via `--brand-letter`
- *     (defaults to `#fff` if the host page hasn't defined the var), accent dot.
- *   - `outline` — stroked rectangle, currentColor letter, currentColor dot.
- *     Useful as a typographic glyph inside body copy.
- *
- * `currentColor` drives both the rectangle (solid mode) and the strokes
- * (outline mode), so the mark inherits the surrounding text color and flips
- * naturally with the rest of the design system.
- */
+/** Below this size the glyph's detail would clog, so it takes the simplified cut. */
+const SMALL_GLYPH_BELOW = 24;
+const DEFAULT_HEAD_SIZE = 20;
+
 export interface BrandMarkProps {
-  /** Rendered px. The mark is a logo, so its size is per-surface rather than a
-   *  rung of the icon-glyph ladder (`iconSize` in `@movar/theme`); the PNG
-   *  manifest sizes live in that package's `size.brandMark`. Optional only so a
-   *  CSS-sized call site — the Safari host's `.ico` chips — can omit it and let
-   *  the stylesheet size the SVG; the default matches the popup's brand bar, the
-   *  one piece of chrome that renders the mark at UI scale. */
+  /** Rendered px, square. The mark is a logo, so its size is per-surface rather than a
+   *  rung of the icon-glyph ladder (`iconSize` in `@movar/theme`). Omit it where a
+   *  stylesheet sizes the mark: a glyph then carries no width or height of its own and
+   *  takes the small cut; a head falls back to 20. */
   size?: number;
-  outline?: boolean;
-  /** Override the cutout-letter color. Defaults to `var(--brand-letter, #fff)`. */
-  letterColor?: string;
+  /** `head` is the full-colour kestrel; `glyph` is one flat colour, the caller's text colour. */
+  variant?: 'head' | 'glyph';
   className?: string;
-  /** Accessible name. Omit to render aria-hidden (decorative). */
+  /** Accessible name. Omit to render the mark as decorative. */
   title?: string;
 }
 
+/**
+ * The Movar mark as it sits on a product surface.
+ *
+ * The head owns its colours, so it is always an `<img>` of its SVG file: never inlined,
+ * never recoloured with `currentColor`, never given a tile. The glyph is the opposite: a
+ * mask of the glyph file over a `currentColor` fill, so it follows the surrounding text.
+ */
 export function BrandMark({
-  size = 20,
-  outline = false,
-  letterColor,
+  size,
+  variant = 'head',
   className,
   title,
 }: Readonly<BrandMarkProps>): JSX.Element {
-  if (outline) {
-    return (
-      <BrandMarkSvg size={size} title={title} className={className}>
-        <rect
-          x={9}
-          y={9}
-          width={110}
-          height={110}
-          rx={22}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={6}
-        />
-        <BrandLetter fill="currentColor" />
-        <circle cx={89.6} cy={90.4} r={9.6} fill="currentColor" />
-      </BrandMarkSvg>
-    );
-  }
+  if (variant === 'glyph') return <GlyphMark size={size} className={className} title={title} />;
 
+  const headSize = size ?? DEFAULT_HEAD_SIZE;
   return (
-    <BrandMarkSvg size={size} title={title} className={className} letterColor={letterColor}>
-      <rect x={6} y={6} width={116} height={116} rx={28} fill="currentColor" />
-      <BrandLetter fill="var(--brand-letter, #fff)" />
-      <circle cx={89.6} cy={90.4} r={9.6} fill="var(--accent)" />
-    </BrandMarkSvg>
+    <img
+      src={headUrl}
+      width={headSize}
+      height={headSize}
+      alt={title ?? ''}
+      aria-hidden={title === undefined ? true : undefined}
+      className={className}
+    />
   );
 }
 
-interface BrandMarkSvgProps {
-  size: number;
-  title: string | undefined;
+interface GlyphMarkProps {
+  size: number | undefined;
   className: string | undefined;
-  /** Only meaningful for the solid variant; the outline variant uses
-   *  currentColor for everything and ignores the CSS-var override. */
-  letterColor?: string | undefined;
-  children: ReactNode;
+  title: string | undefined;
 }
 
-/** Shared SVG shell — owns the viewBox, sizing, aria/title slot, and the
- *  optional `--brand-letter` override. Each variant supplies its own shapes
- *  as children, which keeps the per-variant geometry colocated with the
- *  variant that needs it while the framing stays in one place. */
-function BrandMarkSvg({
-  size,
-  title,
-  className,
-  letterColor,
-  children,
-}: Readonly<BrandMarkSvgProps>) {
-  const { ariaHidden, role } = svgTitleA11y(title);
-  const style =
-    letterColor === undefined ? undefined : ({ ['--brand-letter']: letterColor } as CSSProperties);
+function GlyphMark({ size, className, title }: Readonly<GlyphMarkProps>): JSX.Element {
+  const isSmall = size === undefined || size < SMALL_GLYPH_BELOW;
+  const mask = `url("${isSmall ? glyphSmallUrl : glyphUrl}") center / contain no-repeat`;
+  // The `-webkit-` form is for Safari's WebView; a CSS-sized call site gets no
+  // dimensions here so its stylesheet decides.
+  const style = {
+    display: 'inline-block',
+    backgroundColor: 'currentColor',
+    mask,
+    WebkitMask: mask,
+    ...(size === undefined ? {} : { width: size, height: size }),
+  } satisfies CSSProperties;
+
   return (
-    <svg
-      viewBox="0 0 128 128"
-      width={size}
-      height={size}
-      aria-hidden={ariaHidden}
-      role={role}
+    <span
+      role={title === undefined ? undefined : 'img'}
+      aria-label={title}
+      aria-hidden={title === undefined ? true : undefined}
       className={className}
       style={style}
-    >
-      {title === undefined ? null : <title>{title}</title>}
-      {children}
-    </svg>
-  );
-}
-
-/** Pair of `aria-hidden` / `role` values derived from whether a title is
- *  present. Extracted so BrandMarkSvg only has one branch on `title` for the
- *  inline `<title>` element — the a11y pair travels together as a destructure. */
-function svgTitleA11y(title: string | undefined): {
-  ariaHidden: true | undefined;
-  role: 'img' | undefined;
-} {
-  if (title === undefined) return { ariaHidden: true, role: undefined };
-  return { ariaHidden: undefined, role: 'img' };
-}
-
-/** The "r" glyph. Identical geometry in both variants; only the fill changes. */
-function BrandLetter({ fill }: Readonly<{ fill: string }>) {
-  return (
-    <text
-      x={56}
-      y={100}
-      textAnchor="middle"
-      className="font-display"
-      fontWeight={800}
-      fontSize={96}
-      fill={fill}
-      letterSpacing="-0.02em"
-    >
-      r
-    </text>
+    />
   );
 }

@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { BrandLockup } from '@movar/ui';
 import type { HostMessages } from './i18n';
 
 /**
@@ -83,39 +84,24 @@ export function HostLayout<TabId extends string>({
 }
 
 /**
- * The fixed top app-bar — the "r." brand mark + "Movar" wordmark. Rendered only
- * when the caller passes `showBrand` (the About tab on every platform except
- * macOS, which takes its "Movar" from the native window title bar); the
+ * The head's height in the app-bar, in px. The old `.brand-mark` rule resolved to
+ * 2.5rem (the later About-card `.brand-mark` block overrode the bar's 1.5rem at
+ * equal specificity), and the root font size is 16px on iOS and floored to 16px
+ * on macOS, so 2.5rem is 40px.
+ */
+const BRAND_HEAD_SIZE_PX = 40;
+
+/**
+ * The fixed top app-bar — the kestrel head and the "Movar" name, as the shared
+ * `BrandLockup` (tone `auto`, so the name follows the colour scheme). Rendered
+ * only when the caller passes `showBrand` (the About tab on every platform
+ * except macOS, which takes its "Movar" from the native window title bar); the
  * functional tabs go without it.
- * The mark is the inlined `ic-brand` glyph: a rounded square (`currentColor` =
- * `--ink-strong`), the accent dot, and the Manrope "r" (`--brand-letter`), so
- * it reads as Movar, not an Apple-generic WebView.
- *
- * The "r" stays Manrope on purpose while the rest of the app is Fixel: this is
- * `--font-brand` (see `fontFamily` in @movar/theme), the lockup face, and it is
- * spelled out here because an SVG `font-family` attribute cannot read a CSS var
- * through to the rasterisers that also cut this mark.
  */
 function BrandBar(): JSX.Element {
   return (
     <header className="appbar">
-      <svg className="brand-mark" viewBox="0 0 128 128" aria-hidden="true">
-        <rect x="6" y="6" width="116" height="116" rx="28" fill="currentColor" />
-        <text
-          x="56"
-          y="100"
-          textAnchor="middle"
-          fontFamily="Manrope, -apple-system, sans-serif"
-          fontWeight="800"
-          fontSize="96"
-          letterSpacing="-0.02em"
-          className="brand-letter"
-        >
-          r
-        </text>
-        <circle cx="89.6" cy="90.4" r="9.6" className="brand-dot" />
-      </svg>
-      <span className="wordmark">Movar</span>
+      <BrandLockup size={BRAND_HEAD_SIZE_PX} />
     </header>
   );
 }

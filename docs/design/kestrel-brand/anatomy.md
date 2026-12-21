@@ -51,20 +51,27 @@ Settled by the owner:
 - The brand green must not be mistaken for a success colour, 2026-12-21.
 - No scene on the mark or the icon: "We don't need scene on the logo. Just a background",
   2026-12-21. The icon is the head on a plain ground.
+- Only the designer's shapes, with the agreed recolour: "You should use only what's provided +
+  recolour we agreed to", 2026-12-21. A derived file may recolour one of the designer's shapes,
+  leave it open or remove it. It never adds a shape and never changes one.
+- The bare head (`head-free.svg`, the designer's circle version with its ground removed) is
+  approved: "Yes, bare head", 2026-12-21.
+- The toolbar shows state with two birds and the browser's own badge, and nothing is drawn on the
+  bird. Picked on 2026-12-21 from three drawn options ("A: bird and badge").
 
 Taken in this handover. Each can be reversed here before dispatch:
 
 1. **Dark screens keep `#15803d` as the fill.** Deep scores 2.45:1 against the dark surface
    `#1c1917`; a control needs 3. So `accent` stops being the same value in both themes.
-2. **Marks drawn on the toolbar keep `#15803d` and `#b91c1c`.** One PNG has to read on light and
-   dark toolbars, so it takes the dark-safe values.
-3. **The head keeps the whole toolbar canvas; the mark sits inside its top right corner.**
-   Geometry in §5.4. Rejected: the head drawn at 87.5% to give the mark a free corner, which
-   leaves a 14 px head on a 16 px button.
+2. **The toolbar's badge is `#15803d` for the count and `#b91c1c` for attention.** One badge has
+   to read on light and dark toolbars, so it takes the dark-safe values.
+3. **The head keeps the whole toolbar canvas in every state.** Withdrawn with the drawn marks on
+   2026-12-21: a mark in the icon's top right corner, and the head drawn at 87.5% to give it room.
 4. **The manifest `default_icon` is the colour head with no mark**, the same art as `active`. The
    brandbook does not draw this state. A grey default would flash grey, then colour, on every tab
    Movar resolves, and a non-web tab already resolves to `active` (`status-resolver.ts:130`).
-5. **The `attention` mark carries no glyph**, as the brandbook draws it.
+5. **`attention` is the colour head with the browser's badge reading `!`.** One character, so no
+   locale needs a string for it.
 6. **The logo files get their own leaf package, `@movar/logo`**, modelled on `@movar/fonts`.
    Rejected: `@movar/brand`, whose guide says it holds constants and URL builders and "nothing
    else" (`packages/brand/AGENTS.md`).
@@ -98,29 +105,38 @@ Taken in this handover. Each can be reversed here before dispatch:
 18. **The icon's plain ground is linen on light screens, umber on dark ones and black for the
     tinted cut**, as the brandbook draws them. The owner asked for "just a background" and named
     no colour. Switch: the three tile files of §5.5.
-19. **`blocking` draws no dot of its own; the browser's count badge marks it.** Put to the owner
-    on 2026-12-21 with both versions side by side, and not answered, so the recommended one is
-    built. Switch: one entry in the table of §5.4.
+19. **`blocking` draws no dot of its own; the browser's count badge marks it.** Settled by the
+    owner's pick of 2026-12-21: no state draws a mark.
+20. **The one-colour glyph is the eye-stripe cut, until the owner has looked.** Three cuts made
+    from the designer's shapes alone were shown on 2026-12-21 with their blind reads. The owner
+    answered "Let me eyeball", so the recommended cut is in `glyph.svg` and `glyph-small.svg`.
+    Switch: replace those two files and their hashes in §5.1. Nothing else names the cut.
+21. **`paused`, `off` and `exempt` look the same on the toolbar**: the grey head. The popup says
+    which. The owner picked the option knowing it. No tooltip per state is added; the extension
+    sets none today.
 
 Rejected by the owner: Pine `#10553a` (shown beside Deep, not chosen). Its 2.0:1 on dark surfaces
 was the argument against it.
 
 Changed in the reference on 2026-12-21, so the build follows it as drawn:
 
-- **The corner mark sits inside the icon.** The first drawing hung it outside the icon's box,
-  which a toolbar PNG cannot do (decision 3).
-- **`blocking` has no dot.** The first drawing gave it a forest dot. The extension already sets
-  the browser's count badge on every `blocking` tab
-  (`apps/extension/src/lib/toolbar-icon.ts:130-132`), in the same forest, and that badge covers
-  the icon's lower right. A dot as well leaves two green marks and little bird on a 16 px button
-  (decision 19). This also takes the green tick off the toolbar.
+- **The toolbar is two birds and the browser's badge** (`07-toolbar.png`,
+  `11-toolbar-states.png`). Earlier drawings put a disc with a sign at the icon's corner and cut
+  a ring out of the head around it. Those were shapes added to the bird, and the owner withdrew
+  them. The extension already sets the browser's count badge on every `blocking` tab
+  (`apps/extension/src/lib/toolbar-icon.ts:130-132`); `attention` now uses the same badge.
+- **The one-colour glyph and the silhouette are cut from the designer's shapes**
+  (`01-family.png`, `06-appearances.png`). The earlier glyph had an eye and cut lines that the
+  designer did not draw.
+- **Misuse gains "draw on the bird"** (`10-misuse.png`).
 
 Diverges from the reference:
 
 - **The site header's type size and gap** are the nearest steps of the scale, not the lockup
   rule's exact values (decision 11).
 
-Open: nothing open.
+Open: the owner is still choosing the one-colour cut (decision 20). It holds nothing up: the
+build uses the two glyph files as they are.
 
 ## 3. Code archaeology
 
@@ -129,14 +145,15 @@ Open: nothing open.
   `icon/state/<state>-<size>.png` are pinned by `toolbar-icon.test.ts` and by
   `apps/e2e/src/offline/toolbar-icon.behavior.spec.ts`. Keep the names and the six states.
 - `apps/extension/src/lib/toolbar-icon.ts:31` — `BADGE_BG` is the count badge's fill, set once
-  at `:64`. It stays `#15803d` (decision 2).
+  at `:64`. It stays `#15803d` (decision 2). The badge's text is set per tab at `:130-132`, and
+  only `blocking` has any. `attention` is not painted while a tab loads (`:126`).
 - `apps/extension/src/lib/status-resolver.ts:18` and `toolbar-icon.ts:20` import
   `ActionIconState` from `@movar/ui/action-icon-svg` **as a type only**. Keep it that way: the
   service worker needs none of the drawing code.
 - `packages/ui/src/action-icon-svg.ts` — today's drawing is a dark tile, a ring in the state's
-  colour, the letter in Manrope, and a 42% badge at the lower right. All of it goes. What stays:
-  `ActionIconState`, `ACTION_ICON_STATES`, the string-returning shape of the two functions, and
-  the three stone glyphs (pause, power, slash).
+  colour, the letter in Manrope, and a 42% badge at the lower right with the pause, power and
+  slash signs. All of it goes. What stays: `ActionIconState`, `ACTION_ICON_STATES` and the
+  string-returning shape of the two functions.
 - `apps/extension/scripts/generate-icons.mts` — reads `src/public/icon.svg` and the action-icon
   strings; writes the manifest sizes, `default-*`, 18 state PNGs, the store pictograms and the 11
   `AppIcon` files. It lifts the letter and dot out of `icon.svg` by regex (`foreground`), which
@@ -177,24 +194,24 @@ Open: nothing open.
 
 ## 4. Component inventory
 
-| Element in the reference                   | Component                               | Status | Where                                                           | Fidelity           | Reference  |
-| ------------------------------------------ | --------------------------------------- | ------ | --------------------------------------------------------------- | ------------------ | ---------- |
-| The logo files                             | `@movar/logo`                           | new    | `packages/logo`                                                 | as-drawn           | 01         |
-| Mark inside the product                    | `BrandMark`                             | extend | `packages/ui/src/brand-mark.tsx`                                | as-drawn           | 02, 03     |
-| Horizontal lockup                          | `BrandLockup`                           | new    | `packages/ui/src/brand-lockup.tsx`                              | as-drawn           | 08         |
-| Toolbar button, six states and the default | `actionIconSvg`, `defaultActionIconSvg` | extend | `packages/ui/src/action-icon-svg.ts`                            | as-drawn           | 07, 11     |
-| Every PNG icon                             | icon script                             | extend | `apps/extension/scripts/generate-icons.mts`                     | as-drawn           | 02, 06, 11 |
-| Accent fill and brand colours              | theme tokens                            | extend | `packages/theme/src/tokens.ts`                                  | as-drawn           | 05, 12–14  |
-| Hand-written copies of the fill            | sweep                                   | extend | §5.7                                                            | as-drawn           | 05         |
-| Site header                                | `Header.astro`                          | extend | `apps/marketing/src/components/Header.astro`                    | diverges → §2 (11) | 09         |
-| Favicon, touch icon, in-page marks         | favicon script and five components      | extend | `apps/marketing/scripts/gen-favicons.mts`                       | as-drawn           | 02         |
-| Social card                                | `OgCard`                                | extend | `apps/marketing/src/og/OgCard.tsx`                              | as-drawn           | 09         |
-| Store promo tile                           | `ChromeTile`                            | extend | `apps/extension/store-assets/storyboards/promo/chrome-tile.tsx` | as-drawn           | 09         |
-| Safari web app bar and About chip          | `BrandBar`, `AboutTab`                  | extend | `apps/safari-host-app/src`                                      | as-drawn           | 02, 08     |
-| Logo row on framed store screenshots       | `LogoRow`                               | extend | `tooling/store-listing/src/render/pieces.ts`                    | as-drawn           | 08         |
-| Popup status badge, switches, buttons      | `bg-accent` users                       | reuse  | `@movar/ui`                                                     | as-drawn           | 13, 14     |
-| Manrope                                    | removal sweep                           | extend | §5.13                                                           | as-drawn           | 08         |
-| Style guide and agent guides               | docs                                    | extend | §5.14                                                           | as-drawn           | all        |
+| Element in the reference                | Component                               | Status | Where                                                           | Fidelity           | Reference  |
+| --------------------------------------- | --------------------------------------- | ------ | --------------------------------------------------------------- | ------------------ | ---------- |
+| The logo files                          | `@movar/logo`                           | new    | `packages/logo`                                                 | as-drawn           | 01         |
+| Mark inside the product                 | `BrandMark`                             | extend | `packages/ui/src/brand-mark.tsx`                                | as-drawn           | 02, 03     |
+| Horizontal lockup                       | `BrandLockup`                           | new    | `packages/ui/src/brand-lockup.tsx`                              | as-drawn           | 08         |
+| Toolbar button: two birds and the badge | `actionIconSvg`, `defaultActionIconSvg` | extend | `packages/ui/src/action-icon-svg.ts`                            | as-drawn           | 07, 11     |
+| Every PNG icon                          | icon script                             | extend | `apps/extension/scripts/generate-icons.mts`                     | as-drawn           | 02, 06, 11 |
+| Accent fill and brand colours           | theme tokens                            | extend | `packages/theme/src/tokens.ts`                                  | as-drawn           | 05, 12–14  |
+| Hand-written copies of the fill         | sweep                                   | extend | §5.7                                                            | as-drawn           | 05         |
+| Site header                             | `Header.astro`                          | extend | `apps/marketing/src/components/Header.astro`                    | diverges → §2 (11) | 09         |
+| Favicon, touch icon, in-page marks      | favicon script and five components      | extend | `apps/marketing/scripts/gen-favicons.mts`                       | as-drawn           | 02         |
+| Social card                             | `OgCard`                                | extend | `apps/marketing/src/og/OgCard.tsx`                              | as-drawn           | 09         |
+| Store promo tile                        | `ChromeTile`                            | extend | `apps/extension/store-assets/storyboards/promo/chrome-tile.tsx` | as-drawn           | 09         |
+| Safari web app bar and About chip       | `BrandBar`, `AboutTab`                  | extend | `apps/safari-host-app/src`                                      | as-drawn           | 02, 08     |
+| Logo row on framed store screenshots    | `LogoRow`                               | extend | `tooling/store-listing/src/render/pieces.ts`                    | as-drawn           | 08         |
+| Popup status badge, switches, buttons   | `bg-accent` users                       | reuse  | `@movar/ui`                                                     | as-drawn           | 13, 14     |
+| Manrope                                 | removal sweep                           | extend | §5.13                                                           | as-drawn           | 08         |
+| Style guide and agent guides            | docs                                    | extend | §5.14                                                           | as-drawn           | all        |
 
 ## 5. Components
 
@@ -206,9 +223,12 @@ package first and mirror its shape.
 - **Files** (already at `packages/logo/svg/`, byte copies of the kit; first 12 hex of sha256):
   `head-free.svg` `3f3100ee4611` · `head-free-idle.svg` `f9885036dcc9` · `head-round-linen.svg`
   `67177e8f085c` · `head-tile-linen.svg` `a4cda299738c` · `head-tile-umber.svg` `22374984f759` ·
-  `head-tinted.svg` `ac0d0d0cb6b4` · `head-idle.svg` `8d745bb6c72c` · `glyph.svg` `660012569733` ·
-  `glyph-small.svg` `fc0cfaad80ad` · `bird-plain.svg` `3c299b9bcff7` · `bird-contour-light.svg`
+  `head-tinted.svg` `ac0d0d0cb6b4` · `head-idle.svg` `8d745bb6c72c` · `glyph.svg` `328040b042a9` ·
+  `glyph-small.svg` `18d9462e7366` · `bird-plain.svg` `3c299b9bcff7` · `bird-contour-light.svg`
   `391036c7f854`. Never edit one by hand.
+- **The two glyph files are cut from the head's own shapes** (decision 20 and the owner's rule in §2): some are
+  filled with `currentColor`, some left open, none is added or changed. Each shape is written
+  once in `<defs>` and painted through `<use>`; the files carry a `<mask>`, and no colour.
 - **Contract.** A bundler consumer gets a URL for a file; a Node script gets a file path; no
   consumer reaches a file by a relative path that crosses a package boundary. How the package
   offers both is the implementer's.
@@ -267,39 +287,48 @@ The head and the name on one line (`08-wordmark.png`, "Horizontal").
 - **Tests.** Unit: font size and gap follow `size`; `tone` maps to the three colour classes.
   Story: 20, 28 and 64, on `bg`, on linen and on umber. Visual: the popup-crash (8) baselines.
 
-### 5.4 Toolbar button — extend `action-icon-svg.ts`
+### 5.4 Toolbar button — extend `action-icon-svg.ts` and `toolbar-icon.ts`
 
-Six states and the default, as standalone SVG strings for the rasteriser.
+Two birds and the browser's own badge (`07-toolbar.png`, `11-toolbar-states.png`). Nothing is
+drawn on the bird.
 
-- **API.** `actionIconSvg(state, art, options?)` and `defaultActionIconSvg(art, options?)`, where
-  `art` is `{ head: string; headIdle: string }`: the text of `head-free.svg` and
-  `head-free-idle.svg`, supplied by the caller. The module itself reads no file, so it stays
-  loadable by Node and by a bundler. `ActionIconState` and `ACTION_ICON_STATES` do not change.
-- **Geometry**, in the 128-unit canvas. The head file is nested whole at `0 0 128 128`. The mark
-  is a disc centred at `(102, 26)` with radius 24. Around it a clear ring to radius 30 is cut out
-  of the head with a mask, so the toolbar shows through. Glyphs are today's pause, power and slash
-  shapes scaled by 24/27 and centred on the disc.
+- **API.** `actionIconSvg(state, art)` and `defaultActionIconSvg(art)`, where `art` is
+  `{ head: string; headIdle: string }`: the text of `head-free.svg` and `head-free-idle.svg`,
+  supplied by the caller. Each returns one of the two texts as it is. The module itself reads no
+  file, so it stays loadable by Node and by a bundler. `ActionIconState` and `ACTION_ICON_STATES`
+  do not change, and neither do the PNG names of §5.5.
 
-  | State       | Head                 | Mark                                       |
-  | ----------- | -------------------- | ------------------------------------------ |
-  | `default`   | `head-free.svg`      | none                                       |
-  | `active`    | `head-free.svg`      | none                                       |
-  | `blocking`  | `head-free.svg`      | none of its own; the browser's count badge |
-  | `attention` | `head-free.svg`      | disc `#b91c1c`, no glyph                   |
-  | `paused`    | `head-free-idle.svg` | disc `#a8a29e`, white pause                |
-  | `off`       | `head-free-idle.svg` | disc `#a8a29e`, white power                |
-  | `exempt`    | `head-free-idle.svg` | disc `#a8a29e`, white slash                |
+  | State       | Head                 | Browser's badge                |
+  | ----------- | -------------------- | ------------------------------ |
+  | `default`   | `head-free.svg`      | none                           |
+  | `active`    | `head-free.svg`      | none                           |
+  | `blocking`  | `head-free.svg`      | the count on `#15803d`, as now |
+  | `attention` | `head-free.svg`      | `!` on `#b91c1c`               |
+  | `paused`    | `head-free-idle.svg` | none                           |
+  | `off`       | `head-free-idle.svg` | none                           |
+  | `exempt`    | `head-free-idle.svg` | none                           |
 
-- **Never.** The bird is not recoloured for a state, and the head is the same size in every
-  state.
-- **A consequence to know.** `blocking` with no count to show (`toolbar-icon.ts:131`) looks the
-  same as `active`. Both mean Movar is on.
+- **The badge** (`apps/extension/src/lib/toolbar-icon.ts`, beside `setIcon` at `:129`). Text: the
+  count in `blocking` when it is above zero, as today; `!` in `attention`; empty in every other
+  state. Fill: `#15803d` for the count and `#b91c1c` for `!`, set for the tab together with the
+  text. `initBadgeStyle` (`:64`) keeps setting the count's fill once, as the default. A browser
+  that refuses a colour call still shows the text: keep the non-fatal catch.
+- **Not verified here: Safari.** Whether Safari honours a badge colour, and how it draws `!`, was
+  not checked. Look at it in the Safari build and report what it shows.
+- **Never.** No mark, disc, sign or cut-out on the bird, and no shape added to it. The head is the
+  same size in every state.
+- **Consequences to know.** `blocking` with no count to show (`toolbar-icon.ts:131`) looks the
+  same as `active`: both mean Movar is on. `paused`, `off` and `exempt` look the same
+  (decision 21). `attention` is still not painted while a tab loads (`:126`), so its badge waits
+  too.
 - **`ActionIcon`** (`action-icon.tsx`, used only by its stories) shows the string as an `<img>`
   with a data URL, never as inlined markup (decision 8).
-- **Tests.** Unit (new): each state's string is one standalone SVG with no `<text`; the three idle
-  states use the idle head; mark colour per the table. E2E: `action-icon.visual.spec.ts` drops the
-  Manrope font and shows each state as a data-URL image; its one baseline is regenerated.
-  `toolbar-icon.test.ts` and `toolbar-icon.behavior.spec.ts` pass unchanged.
+- **Tests.** Unit (new, for the strings): each state returns the colour head or the idle head per
+  the table, unchanged, so no state can carry a shape its head file lacks. Unit
+  (`toolbar-icon.test.ts`, extended): badge text and fill per state. E2E:
+  `action-icon.visual.spec.ts` drops the Manrope font and shows each state as a data-URL image;
+  its one baseline is regenerated. `toolbar-icon.behavior.spec.ts` follows wherever it asserts the
+  badge.
 
 ### 5.5 Icon script — extend `generate-icons.mts`
 
@@ -372,7 +401,7 @@ Keep sharp at density 384.
 | `apps/marketing/src/article-assets/chartKit.tsx:55`                 | `#15803D` fallback | `#166534`, then `pnpm --filter @movar/marketing gen:charts` and `pnpm check:charts`                                                 |
 | `tooling/store-listing/src/render/palette.ts:29`                    | `#15803d`          | `#166534`; a use on a dark ground takes `colorDark.accent`                                                                          |
 | `…/Shared (App)/MovarRootView.swift:40` (`MovarBrand.accent`)       | one value          | a light/dark colour in `MovarKit/MovarPalette.swift` (`brandFill`), light `22 101 52`, dark `21 128 61`; the Swift baseline shrinks |
-| `packages/ui/src/action-icon-svg.ts:45`, `toolbar-icon.ts:31`       | `#15803d`          | stays (decision 2); fix the comments                                                                                                |
+| `packages/ui/src/action-icon-svg.ts:45`, `toolbar-icon.ts:31`       | `#15803d`          | `:45` goes with the drawn badge; `:31` stays (decision 2); fix its comment                                                          |
 | `…/storyboards/promo/chrome-tile.tsx:42` (`ACCENT`)                 | `#15803D`          | removed with the dot it colours (§5.10)                                                                                             |
 | `apps/marketing/src/content/blog/assets/*.svg` (8 baked charts)     | `15803d`           | rewritten by `gen:charts`, never by hand                                                                                            |
 | `…/Shared (App)/MovarRootView.swift:28` (comment)                   | names `#15803d`    | rewritten with the value it describes                                                                                               |
@@ -476,7 +505,7 @@ Afterwards `git grep -il manrope` lists only the files of the last bullet.
 - `docs/styleguide.md`: the accent rows and the paragraph under them (`:67`, `:74-82`); the
   forest scale's star (`:27-28`); the Manrope row and the wordmark role (`:127-142`); §4 "Brand
   mark" (`:196-228`) rewritten as the family, which file goes where, clear space, smallest sizes
-  and misuse; §5.1 (`:232-244`) rewritten as the seven toolbar looks of §5.4; the Avoid list
+  and misuse; §5.1 (`:232-244`) rewritten as the toolbar looks of §5.4; the Avoid list
   (`:353`, decision 12).
 - `docs/copy.md:596` repeats the Avoid list; `:309` names Manrope.
 - Agent guides that describe the old mark or Manrope as current: `packages/ui/AGENTS.md:67`,
@@ -505,7 +534,7 @@ header keeps its 28 px head at both 1280 and 390.
 
 1. `@movar/logo` (§5.1).
 2. Tokens and the copies of the fill (§5.6, §5.7), with the style guide's colour tables.
-3. `BrandMark`, `BrandLockup`, the toolbar strings (§5.2–§5.4).
+3. `BrandMark`, `BrandLockup`, the toolbar strings and the badge (§5.2–§5.4).
 4. The icon script and its outputs (§5.5).
 5. Call sites: popup, onboarding, Safari host app, marketing, social card, promo tile, store
    renderer (§5.8–§5.12).
@@ -520,7 +549,9 @@ the end; an early regeneration conflicts with every marketing PR that lands mean
 **Acceptance** (skill step 5). Capture the marketing header at 1280 and 390, the popup's crash
 state, onboarding, the Safari host app's About tab, the seven toolbar PNGs at 16 and 32 px on
 `#f1f3f4` and `#202124`, the social card and the promo tile, and compare each with its reference
-image line by line. Then one sweep for the old mark: no `r` letter mark, no `brand-letter`, no
+image line by line. Load the built extension in a browser and look at a `blocking` tab and an
+`attention` tab: the count on forest, `!` on red, and no badge in any other state. Then one sweep
+for the old mark: no `r` letter mark, no `brand-letter`, no
 `Manrope`, no `#15803d` that §5.7 does not account for.
 
 ## 7. Out of scope

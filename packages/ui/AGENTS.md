@@ -120,7 +120,7 @@ Run from `packages/ui/`:
 ```bash
 pnpm typecheck        # tsc --noEmit
 pnpm lint             # eslint .
-pnpm test             # vitest run --passWithNoTests (no test files yet)
+pnpm test             # vitest run --passWithNoTests, in jsdom; tests sit beside their source
 pnpm storybook        # Storybook dev server on :6006 (STORYBOOK_PORT overrides)
 pnpm build-storybook  # static build → storybook-static/
 ```
@@ -140,6 +140,6 @@ Stories live next to their component files (`button.stories.tsx` beside `button.
 
 - **`./tooltip-position` firewall** — `tooltip-position.ts` is a zero-import pure module exposed as its own sub-path _specifically_ so `apps/extension`'s vanilla content-script bundle can import `computeTooltipPosition` without pulling React or react-dom (which are peers and would be undefined in a non-React context). Never add a React or DOM import to `tooltip-position.ts`, and never re-export it from the main `"."` entry if you want the firewall to hold.
 - **Tokens must be wired by the consumer** — these primitives render unstyled unless the app's global CSS imports `@movar/theme/tokens.css` (raw variables) and `@movar/theme/theme.css` (the Tailwind `@theme` mapping). Missing either means token-named utilities silently produce no styles.
-- **`vitest.config.ts` is absent** — `pnpm test` passes `--passWithNoTests` because there are currently no unit tests; add a `vitest.config.ts` if/when tests are introduced.
+- **Unit tests run in jsdom** — `vitest.config.ts` sets the environment, `src/test-setup.ts` resets the document between tests, and the `json-summary` coverage reporter keeps this package in the repo's coverage number. A test sits beside its source (`button.test.tsx`).
 - **`tooltip.tsx` re-exports `TooltipPlacement`** from `./tooltip-position` so consumers don't need to know about the sub-path module; the type is importable as `import type { TooltipPlacement } from '@movar/ui'`.
 - **`Select` dev warning** — a `console.warn` fires in non-production builds when a `<Select>` renders without an accessible name (`aria-label`, `aria-labelledby`, or `id`). This is intentional; silence it by wiring the label, not by suppressing the warning.

@@ -46,6 +46,7 @@
     "@movar/i18n": "workspace:*",
     "@movar/lang-detect": "workspace:*",
     "@movar/lang-pickers": "workspace:*",
+    "@movar/logo": "workspace:*",
     "@movar/options-ui": "workspace:*",
     "@movar/page-content": "workspace:*",
     "@movar/page-language": "workspace:*",

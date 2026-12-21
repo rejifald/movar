@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@movar/eslint-config": "workspace:*",
+    "@movar/logo": "workspace:*",
     "@movar/ui": "workspace:*",
     "@playwright/test": "^1.49.1",
     "@types/chrome": "^0.0.287",

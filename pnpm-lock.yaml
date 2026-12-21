@@ -155,6 +155,9 @@ importers:
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config-movar
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../../packages/logo
       '@movar/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -206,6 +209,9 @@ importers:
       '@movar/lang-pickers':
         specifier: workspace:*
         version: link:../../packages/lang-pickers
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../../packages/logo
       '@movar/options-ui':
         specifier: workspace:*
         version: link:../../packages/options-ui
@@ -318,6 +324,9 @@ importers:
       '@movar/lang-detect':
         specifier: workspace:*
         version: link:../../packages/lang-detect
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../../packages/logo
       '@movar/theme':
         specifier: workspace:*
         version: link:../../packages/theme
@@ -388,6 +397,9 @@ importers:
       react-dom:
         specifier: ^19.2.6
         version: 19.2.6(react@19.2.6)
+      sharp:
+        specifier: ^0.34.4
+        version: 0.34.5
       storybook:
         specifier: ^10.4.1
         version: 10.4.1(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(@testing-library/dom@10.4.1)(@types/react@19.2.15)(prettier@3.8.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -872,6 +884,9 @@ importers:
       '@movar/fonts':
         specifier: workspace:*
         version: link:../fonts
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../logo
       lucide-react:
         specifier: ^1.17.0
         version: 1.17.0(react@19.2.6)
@@ -897,6 +912,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.0
         version: 4.3.0(vite@7.3.3(@types/node@25.9.1)(jiti@2.6.1)(lightningcss@1.32.0)(tsx@4.22.3)(yaml@2.9.0))
+      '@testing-library/react':
+        specifier: ^16.3.2
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/react':
         specifier: ^19.2.15
         version: 19.2.15
@@ -979,6 +997,9 @@ importers:
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config-movar
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../../packages/logo
       '@movar/settings':
         specifier: workspace:*
         version: link:../../packages/settings

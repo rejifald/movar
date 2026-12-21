@@ -14,9 +14,10 @@ import type { BrowserUiLocale, BrowserUiMockup } from '@movar/browser-ui';
  * asking the next person to keep them in step.
  */
 
-const ICON_PATH = '/icon/48.png';
+const ICON_PATH = '/icon.svg';
 
-/** The icon the browser itself shows for Movar. Resolved through `runtime` so
+/** The free head, which is what a toolbar shows for Movar and what the install
+ *  guide on movar.fyi passes for the same step. Resolved through `runtime` so
  *  it's the packaged asset, falling back to the plain path under test, where
  *  there's no extension origin to resolve against.
  *

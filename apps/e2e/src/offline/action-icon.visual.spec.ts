@@ -1,64 +1,67 @@
 /**
- * Toolbar / action-icon state visual baselines.
+ * Toolbar / action-icon state visual baseline.
  *
  * The browser toolbar button (the one that opens the popover) is a
- * self-contained raster asset handed to `browser.action.setIcon` — one PNG that
- * must read on both light and dark browser chrome, with NO CSS context. Its
- * geometry lives as a single SVG-string source of truth in
- * `@movar/ui/action-icon-svg` (`actionIconSvg`), shared with the React
- * `ActionIcon` Storybook wrapper and the future Sharp raster pipeline.
+ * self-contained raster asset handed to `browser.action.setIcon`: one PNG that
+ * must read on both light and dark toolbars, with NO CSS context. Its geometry
+ * lives as a single SVG-string source of truth in `@movar/ui/action-icon-svg`,
+ * which draws the kestrel head files from `@movar/logo` that this spec reads
+ * from disk and passes in.
  *
- * This spec pins that source: it lays every state out on both chromes, from a
- * big preview down to true 16px, and compares one baseline over the sheet. A
- * regression in any state's indicator (a dot colour drifting off the forest /
- * stone / danger palette, a slash/pause/check glyph moving, the dimming
- * changing) lands as a pixel diff. Importing the same `actionIconSvg` the app
- * ships means the baseline can't drift from the component.
+ * This spec lays the default and every state out on both toolbars at three
+ * sizes, each as a data-URL image (the way the browser draws the PNG, and the
+ * way `ActionIcon` shows it), and compares one baseline over the sheet.
  *
  * Offline + deterministic like the sibling `*.visual.spec.ts` files: no network,
- * no extension — the page is built with `setContent`. Manrope (the brand "r")
- * is inlined as a base64 `@font-face` so the glyph is the shipped one and
- * renders identically in the pinned Playwright container rather than falling
- * back to the container's default sans-serif.
+ * no extension, no font — the page is built with `setContent`.
  *
- * Baselines are Linux PNGs generated in that container via
+ * Baselines are Linux PNGs generated in the pinned container via
  * `pnpm e2e:baselines -- --grep action-icon` (see scripts/e2e-baselines.sh) —
  * the same image CI's `e2e-offline` job compares against. Don't run
  * `test:update` on your host: it writes a `*-darwin.png` CI never uses.
  */
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
-import { ACTION_ICON_STATES, actionIconSvg } from '@movar/ui/action-icon-svg';
+import { ACTION_ICON_STATES, actionIconSvg, defaultActionIconSvg } from '@movar/ui/action-icon-svg';
+import type { ActionIconState } from '@movar/ui/action-icon-svg';
 
-// Representative browser-chrome fills — Chrome's light and dark toolbar greys.
-// Fixed, not theme tokens: the icon has to survive both, whatever the OS theme.
-const LIGHT_CHROME = '#e8eaed';
+// The browser's own toolbar fills, not theme tokens: the icon has to survive both,
+// whatever the OS theme.
+const LIGHT_CHROME = '#f1f3f4';
 const DARK_CHROME = '#202124';
 
 // The three sizes worth pinning: a legibility preview, a 2×-toolbar size (where
 // the sub-glyphs resolve), and true 1× toolbar size (the honest legibility floor).
 const SIZES = [96, 32, 16] as const;
 
-/** Manrope 800 (the brand "r") inlined as a data URI so the sheet renders the
- *  shipped glyph deterministically, with no font-install dependency. Resolved
- *  from this package's own `@fontsource/manrope` devDep. */
-function manropeFontFace(): string {
-  const require = createRequire(import.meta.url);
-  const file = require.resolve('@fontsource/manrope/files/manrope-latin-800-normal.woff2');
-  const base64 = readFileSync(file).toString('base64');
-  return `@font-face{font-family:'Manrope';font-weight:800;font-style:normal;font-display:block;src:url(data:font/woff2;base64,${base64}) format('woff2');}`;
+const readHead = (file: string): string =>
+  readFileSync(fileURLToPath(import.meta.resolve(`@movar/logo/svg/${file}`)), 'utf8');
+
+const ART = { head: readHead('head-free.svg'), headIdle: readHead('head-free-idle.svg') };
+
+/** An icon as the browser draws it: a data-URL image, never inlined markup. */
+function iconImage(state: ActionIconState | 'default', size: number): string {
+  const svg = state === 'default' ? defaultActionIconSvg(ART) : actionIconSvg(state, ART);
+  return `<img width="${size}" height="${size}" alt="" src="data:image/svg+xml,${encodeURIComponent(svg)}">`;
 }
 
+const PICTURES = [
+  {
+    key: 'default',
+    label: 'Default',
+    summary: 'Before a state is resolved.',
+  },
+  ...ACTION_ICON_STATES,
+] as const;
+
 function galleryHtml(): string {
-  const rows = ACTION_ICON_STATES.map(({ key, label, summary }) => {
+  const rows = PICTURES.map(({ key, label, summary }) => {
     const cells = SIZES.flatMap((size) =>
       [LIGHT_CHROME, DARK_CHROME].map(
         (chrome) =>
-          `<div class="cell" style="background:${chrome}"><span class="ico">${actionIconSvg(key, {
-            size,
-          })}</span><span class="cap" style="color:${
+          `<div class="cell" style="background:${chrome}"><span class="ico">${iconImage(key, size)}</span><span class="cap" style="color:${
             chrome === DARK_CHROME ? '#9aa0a6' : '#5f6368'
           }">${size}</span></div>`,
       ),
@@ -67,7 +70,6 @@ function galleryHtml(): string {
   }).join('');
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    ${manropeFontFace()}
     *{box-sizing:border-box;margin:0}
     body{font-family:-apple-system,system-ui,sans-serif;background:#fff;padding:24px}
     #sheet{display:flex;flex-direction:column;gap:20px;width:860px}
@@ -86,14 +88,6 @@ function galleryHtml(): string {
 test('action icon — every state on light and dark chrome', async ({ page }) => {
   await page.setViewportSize({ width: 908, height: 1200 });
   await page.setContent(galleryHtml(), { waitUntil: 'load' });
-
-  // Settle fonts before snapshotting: the brand "r" is Manrope, and a snapshot
-  // taken mid-load captures the fallback glyph. Force the exact face, then wait
-  // for all pending loads to finish.
-  await page.evaluate(async () => {
-    await document.fonts.load("800 96px 'Manrope'");
-    await document.fonts.ready;
-  });
 
   await expect(page.locator('#sheet')).toHaveScreenshot('action-icon-gallery.png');
 });

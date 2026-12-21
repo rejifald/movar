@@ -22,6 +22,10 @@ import { refreshActiveTabs, refreshTabById, refreshTabIcon } from './toolbar-ico
 
 const setIcon = vi.fn();
 const setBadgeText = vi.fn();
+const setBadgeBackgroundColor = vi.fn();
+
+const COUNT_FILL = '#15803d';
+const ATTENTION_FILL = '#b91c1c';
 
 const TAB = 7;
 const PAGE = 'https://example.com/x';
@@ -58,9 +62,14 @@ beforeEach(() => {
   vi.mocked(isHostSnoozed).mockResolvedValue(null);
   vi.mocked(isHostDisabledUntilUpdate).mockResolvedValue(false);
   // fakeBrowser ships no `action` namespace — inject spies for setIcon/setBadgeText.
-  (browser as unknown as { action: unknown }).action = { setIcon, setBadgeText };
+  (browser as unknown as { action: unknown }).action = {
+    setIcon,
+    setBadgeText,
+    setBadgeBackgroundColor,
+  };
   setIcon.mockClear();
   setBadgeText.mockClear();
+  setBadgeBackgroundColor.mockReset();
 });
 
 afterEach(() => {
@@ -87,13 +96,14 @@ describe('refreshTabIcon', () => {
     expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '3' });
   });
 
-  it('sets the attention icon (no badge) when no content script answers', async () => {
+  it('sets the attention icon and the `!` badge when no content script answers', async () => {
     vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
 
     await refreshTabIcon(TAB, PAGE);
 
     expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
-    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '' });
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '!' });
+    expect(setBadgeBackgroundColor).toHaveBeenCalledWith({ tabId: TAB, color: ATTENTION_FILL });
   });
 
   it('holds the icon (no attention flash) while a loading tab has no content script yet', async () => {
@@ -248,6 +258,74 @@ describe('refreshTabIcon', () => {
     await refreshTabIcon(TAB, PAGE);
 
     expect(contains).not.toHaveBeenCalled();
+  });
+});
+
+async function paint(): Promise<void> {
+  await refreshTabIcon(TAB, PAGE);
+}
+
+describe('badge per state', () => {
+  it('shows the count on the green fill in blocking', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden({ feedHidden: 4 }) as never);
+    await paint();
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '4' });
+    expect(setBadgeBackgroundColor).toHaveBeenCalledWith({ tabId: TAB, color: COUNT_FILL });
+  });
+
+  it('shows no text in blocking with a zero count', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden() as never);
+    await paint();
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('active') });
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '' });
+  });
+
+  it('shows `!` on the red fill in attention', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    await paint();
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '!' });
+    expect(setBadgeBackgroundColor).toHaveBeenCalledWith({ tabId: TAB, color: ATTENTION_FILL });
+  });
+
+  it('shows no text in active', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden() as never);
+    await paint();
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '' });
+  });
+
+  it('shows no text in paused, off and exempt', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(
+      makeHidden({ languages: ['ru'] }) as never,
+    );
+    vi.mocked(getPauseState).mockResolvedValue({ paused: true, until: null, indefinite: true });
+    await paint();
+    seedSettings({ enabled: false });
+    vi.mocked(getPauseState).mockResolvedValue({ paused: false, until: null, indefinite: false });
+    await paint();
+    seedSettings({ enabled: true, allowlist: ['example.com'] });
+    await paint();
+    expect(setBadgeText.mock.calls).toEqual([
+      [{ tabId: TAB, text: '' }],
+      [{ tabId: TAB, text: '' }],
+      [{ tabId: TAB, text: '' }],
+    ]);
+  });
+
+  it('restores the count fill when a tab goes from attention to blocking', async () => {
+    const send = vi.spyOn(browser.tabs, 'sendMessage');
+    send.mockRejectedValue(new Error('no receiver'));
+    await paint();
+    send.mockResolvedValue(makeHidden({ feedHidden: 2 }) as never);
+    await paint();
+    expect(setBadgeBackgroundColor).toHaveBeenLastCalledWith({ tabId: TAB, color: COUNT_FILL });
+    expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: TAB, text: '2' });
+  });
+
+  it('still sets the text when the colour call is refused', async () => {
+    setBadgeBackgroundColor.mockRejectedValue(new Error('unsupported'));
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden({ feedHidden: 3 }) as never);
+    await paint();
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '3' });
   });
 });
 

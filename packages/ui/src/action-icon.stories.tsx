@@ -9,12 +9,11 @@ import type { ActionIconState } from './action-icon-svg';
  *
  * Unlike the rest of the primitives, this icon is theme-INVARIANT: one raster
  * ships to `browser.action.setIcon`, so it must read on both light and dark
- * browser chrome. The stories therefore pin their own light / dark chrome
- * backdrops instead of riding `prefers-color-scheme` — flip your OS theme to
- * check the surrounding Storybook canvas, but the icon itself won't change.
+ * browser toolbars. The stories therefore pin their own light / dark toolbar
+ * backdrops instead of riding `prefers-color-scheme`.
  *
- * `Gallery` is the one to eyeball: every state, on both chromes, from a big
- * preview down to true 16px toolbar size.
+ * `Gallery` is the one to eyeball: the default and every state, on both
+ * toolbars, at the three sizes the toolbar draws.
  */
 const meta = {
   title: 'Primitives/ActionIcon',
@@ -23,7 +22,7 @@ const meta = {
   argTypes: {
     state: {
       control: 'select',
-      options: ACTION_ICON_STATES.map((s) => s.key),
+      options: ['default', ...ACTION_ICON_STATES.map((s) => s.key)],
     },
     size: { control: { type: 'number', min: 12, max: 128, step: 1 } },
   },
@@ -33,42 +32,56 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// Representative browser-chrome greys — Chrome's light and dark toolbar fills.
-// Fixed (not tokens) because the point of this component is to survive both,
-// independent of the app's own theme.
-const LIGHT_CHROME = '#e8eaed';
-const DARK_CHROME = '#202124';
+// The browser's own toolbar fills, not theme tokens: the icon has to survive both,
+// whatever the app's theme.
+const LIGHT_TOOLBAR = '#f1f3f4';
+const DARK_TOOLBAR = '#202124';
 
-/** One icon on a fixed chrome swatch, with a size caption. */
+const SIZE_1X = 16;
+const SIZE_2X = 32;
+const SIZE_3X = 48;
+const SIZES = [SIZE_1X, SIZE_2X, SIZE_3X] as const;
+
+type Picture = ActionIconState | 'default';
+
+/** The default picture first, then every state, so the list cannot drift from the catalogue. */
+const PICTURES: readonly { key: Picture; label: string; summary: string }[] = [
+  {
+    key: 'default',
+    label: 'Default',
+    summary:
+      'The picture before a state is resolved: a loading tab, or after the worker restarted.',
+  },
+  ...ACTION_ICON_STATES,
+];
+
+/** One icon on a fixed toolbar swatch, with a size caption. */
 function Swatch({
   state,
   size,
-  chrome,
-  label,
-}: Readonly<{ state: ActionIconState; size: number; chrome: string; label: string }>) {
-  const onDark = chrome === DARK_CHROME;
+  toolbar,
+}: Readonly<{ state: Picture; size: number; toolbar: string }>) {
+  const onDark = toolbar === DARK_TOOLBAR;
   return (
     <div className="flex flex-col items-center gap-2">
       <div
         className="flex items-center justify-center rounded-xl"
-        style={{ background: chrome, padding: 14 }}
+        style={{ background: toolbar, padding: 14 }}
       >
         <ActionIcon state={state} size={size} title={`Movar — ${state}`} />
       </div>
       <span className="text-ui-xs" style={{ color: onDark ? '#9aa0a6' : '#5f6368' }}>
-        {label}
+        {size}
       </span>
     </div>
   );
 }
 
-/** Every state as its own story, so each shows up in the sidebar and can be
- *  deep-linked. Built from the catalogue so the list can't drift from the
- *  source of truth. */
-function makeStateStory(state: ActionIconState): Story {
+function makeStateStory(state: Picture): Story {
   return { args: { state, size: 96, title: `Movar — ${state}` } };
 }
 
+export const Default = makeStateStory('default');
 export const Active = makeStateStory('active');
 export const Blocking = makeStateStory('blocking');
 export const Paused = makeStateStory('paused');
@@ -77,18 +90,17 @@ export const Exempt = makeStateStory('exempt');
 export const Attention = makeStateStory('attention');
 
 /**
- * The contact sheet — every state, big preview + true toolbar sizes, on both
- * light and dark chrome. This is the "so I can eyeball it" view: scan the
- * column at 16px to judge whether each state actually reads at toolbar size.
+ * The contact sheet — the default and every state, at 16, 32 and 48 px, on a
+ * light and a dark toolbar.
  */
 export const Gallery: Story = {
-  // `state` is unused (the render iterates the whole catalogue) but required by
-  // the typed meta, so give it a placeholder.
+  // `state` is unused (the render iterates every picture) but required by the
+  // typed meta, so give it a placeholder.
   args: { state: 'active' },
   parameters: { layout: 'padded' },
   render: () => (
     <div className="flex flex-col gap-5">
-      {ACTION_ICON_STATES.map(({ key, label, summary }) => (
+      {PICTURES.map(({ key, label, summary }) => (
         <div
           key={key}
           className="border-border flex flex-col gap-3 border-b pb-5 last:border-b-0 md:flex-row md:items-center"
@@ -99,38 +111,12 @@ export const Gallery: Story = {
             <p className="text-ink-soft text-ui-sm mt-1">{summary}</p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
-            <Swatch state={key} size={96} chrome={LIGHT_CHROME} label="96" />
-            <Swatch state={key} size={96} chrome={DARK_CHROME} label="96" />
-            <Swatch state={key} size={32} chrome={LIGHT_CHROME} label="32" />
-            <Swatch state={key} size={32} chrome={DARK_CHROME} label="32" />
-            <Swatch state={key} size={16} chrome={LIGHT_CHROME} label="16 · real" />
-            <Swatch state={key} size={16} chrome={DARK_CHROME} label="16 · real" />
+            {SIZES.flatMap((size) =>
+              [LIGHT_TOOLBAR, DARK_TOOLBAR].map((toolbar) => (
+                <Swatch key={`${size}-${toolbar}`} state={key} size={size} toolbar={toolbar} />
+              )),
+            )}
           </div>
-        </div>
-      ))}
-    </div>
-  ),
-};
-
-/**
- * The states side-by-side in a mock toolbar strip, at a realistic ~18px, so the
- * whole set can be compared at a glance the way a user would meet them one at a
- * time in their browser.
- */
-export const ToolbarStrip: Story = {
-  args: { state: 'active' },
-  parameters: { layout: 'centered' },
-  render: () => (
-    <div className="flex flex-col gap-4">
-      {[LIGHT_CHROME, DARK_CHROME].map((chrome) => (
-        <div
-          key={chrome}
-          className="flex items-center gap-2 rounded-xl px-3 py-2"
-          style={{ background: chrome }}
-        >
-          {ACTION_ICON_STATES.map(({ key }) => (
-            <ActionIcon key={key} state={key} size={18} title={`Movar — ${key}`} />
-          ))}
         </div>
       ))}
     </div>

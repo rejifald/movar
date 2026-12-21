@@ -11,10 +11,10 @@
  * `resolveActionIconState`, the same logic the popup uses, so the button and the
  * popup can never disagree.
  *
- * The manifest `default_icon` is Movar's neutral resting icon (a stone ring, no
- * state badge): a tab we haven't resolved yet (or a non-web tab) shows Movar's
- * identity *and a border* — without asserting a specific state, and without ever
- * reading as the border-less brand mark.
+ * The manifest `default_icon` is the colour kestrel head with no badge: a tab we
+ * haven't resolved yet (or a non-web tab) shows Movar's identity without asserting
+ * a specific state. The browser's own badge carries the count (`blocking`) and the
+ * `!` of `attention`.
  */
 import { browser } from 'wxt/browser';
 import type { ActionIconState } from '@movar/ui/action-icon-svg';
@@ -27,10 +27,15 @@ import { getSettings } from './settings';
 import { readSiteAccess } from './site-access';
 import { resolveActionIconState } from './status-resolver';
 
-/** Forest 700 for the count badge: the theme's DARK accent, not its light one
- *  (`#166534`). The badge has one colour for light and dark toolbars, and the
- *  darker green sinks into a dark toolbar. */
-const BADGE_BG = '#15803d';
+/** Fill of the count badge. Copies the theme's DARK accent (forest 700), not its light
+ *  one (`#166534`); a literal because one badge has to read on light and dark toolbars,
+ *  and the darker green sinks into a dark toolbar. */
+const BADGE_COUNT_BG = '#15803d';
+/** Fill of the `!` badge on `attention`. Copies the theme's `danger`; a literal for the
+ *  same reason as {@link BADGE_COUNT_BG}. */
+const BADGE_ATTENTION_BG = '#b91c1c';
+/** The badge text of the `attention` state: the sign that the tab needs a click. */
+const ATTENTION_BADGE_TEXT = '!';
 
 /** Packaged per-state PNG paths (written by scripts/generate-icons.mts into
  *  `src/public/icon/state/`, served at the extension root). Sizes mirror that
@@ -41,6 +46,25 @@ function iconPaths(state: ActionIconState): Record<string, string> {
     '32': `icon/state/${state}-32.png`,
     '48': `icon/state/${state}-48.png`,
   };
+}
+
+/** Badge text and fill for one state. The fill is only read when the text is not empty. */
+function badgeFor(
+  state: ActionIconState,
+  summary: HiddenSummary | null,
+): { text: string; background: string } {
+  if (state === 'attention') return { text: ATTENTION_BADGE_TEXT, background: BADGE_ATTENTION_BG };
+  const count = state === 'blocking' && summary ? concealedCount(summary) : 0;
+  return { text: count > 0 ? String(count) : '', background: BADGE_COUNT_BG };
+}
+
+/** Set one tab's badge fill. Non-fatal: a browser that refuses it still shows the text. */
+async function setBadgeFill(tabId: number, color: string): Promise<void> {
+  try {
+    await browser.action.setBadgeBackgroundColor({ tabId, color });
+  } catch {
+    // The badge still shows with the browser's default fill.
+  }
 }
 
 /** Ask a tab's content script what it's currently hiding. Null when nothing
@@ -59,11 +83,12 @@ async function queryHidden(tabId: number): Promise<HiddenSummary | null> {
   }
 }
 
-/** One-time badge colour. The badge TEXT is set per-tab in {@link refreshTabIcon};
- *  the engine auto-picks a contrasting text colour over this fill. */
+/** One-time default badge colour (the count's). The badge TEXT and its fill are set
+ *  per tab in {@link refreshTabIcon}; the engine auto-picks a contrasting text colour
+ *  over the fill. */
 export async function initBadgeStyle(): Promise<void> {
   try {
-    await browser.action.setBadgeBackgroundColor({ color: BADGE_BG });
+    await browser.action.setBadgeBackgroundColor({ color: BADGE_COUNT_BG });
   } catch {
     // Non-fatal — the badge still shows with engine defaults.
   }
@@ -129,9 +154,14 @@ export async function refreshTabIcon(
 
   try {
     await browser.action.setIcon({ tabId, path: iconPaths(state) });
-    // Native count badge only in the blocking state; cleared in every other.
-    const count = state === 'blocking' && summary ? concealedCount(summary) : 0;
-    await browser.action.setBadgeText({ tabId, text: count > 0 ? String(count) : '' });
+    // The browser's own badge carries what the bird cannot: the count in `blocking`,
+    // `!` in `attention`, nothing in any other state.
+    const { text, background } = badgeFor(state, summary);
+    // The fill is set together with the text, so a tab going from `attention` to
+    // `blocking` gets the count's green back. A refused colour call must not stop
+    // the text from being set.
+    if (text !== '') await setBadgeFill(tabId, background);
+    await browser.action.setBadgeText({ tabId, text });
   } catch {
     // Tab closed / navigated between resolve and apply — the id is now stale.
   }

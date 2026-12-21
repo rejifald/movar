@@ -36,11 +36,13 @@
  *   none.
  *
  * Determinism: `animations: 'disabled'` (config) cancels the infinite hero-aurora
- * keyframes to their initial frame; `reducedMotion: 'reduce'` trips the site's
- * own prefers-reduced-motion gates; each spec waits for network-idle, then forces
- * every image to load and awaits it (see `loadEveryImage`) and `document.fonts.
- * ready` before the capture, so glyph metrics + images are settled; and the
- * sticky header is pinned for the shot (see `pinStickyForCapture`).
+ * keyframes to their initial frame; `contextOptions.reducedMotion: 'reduce'`
+ * (config) trips the site's own prefers-reduced-motion gates, and every capture
+ * checks that it did, before and after the shot (see `captureAtRest`); each spec
+ * waits for network-idle, then forces every image to load and awaits it (see
+ * `loadEveryImage`) and `document.fonts.ready` before the capture, so glyph
+ * metrics + images are settled; and the sticky header is pinned for the shot (see
+ * `pinStickyForCapture`).
  *
  * Footer: `Footer.astro` renders on every page above, so a plain full-page shot
  * makes one footer-only change (say, a one-line copy edit that shifts its
@@ -251,41 +253,60 @@ async function settlePage(page: Page, isUk: boolean): Promise<void> {
 
   const height = await page.evaluate(() => document.body.scrollHeight);
   expect(height, 'page looks blank — did it error?').toBeGreaterThan(300);
-
-  await assertDrumPinned(page);
 }
 
 /**
- * The hero drum must be showing its FIRST scenario when the shutter opens.
+ * Nothing on the page may be moving: `prefers-reduced-motion` holds, and the hero
+ * drum is on its FIRST scenario.
  *
- * `ExampleDrum.astro` auto-advances every 4500ms and is stopped here by the
- * config's `reducedMotion: 'reduce'`, which the component honours. That gate
- * working is an assumption this suite silently depends on, and the failure
- * mode when it does not hold is the worst kind: the capture still succeeds,
- * `toHaveScreenshot` still passes its two-identical-shots handshake as long as
- * both land inside the same 4.5s window, and a *different scenario* is written
- * into the baseline. Nothing is red; the committed PNG is simply wrong, and
- * the next regeneration on a differently-loaded machine flips it back — read
- * as an unexplained ~1.2% diff in the hero's right column, which is exactly
- * how this was found (2026-09-01, both `marketing-home-uk` baselines).
+ * `ExampleDrum.astro` auto-advances every 4500ms unless that preference is set, and
+ * the failure when it isn't is the worst kind: the capture succeeds, a *different
+ * scenario* is written into the baseline, and nothing is red.
  *
- * So assert it rather than assume it. This is a settled-ONLY signal: the drum
- * is on tab 0 from its first paint, so the check cannot pass on a page whose
- * island never ran — such a page has no `aria-selected` attribute at all and
- * fails on the `null` instead.
+ * Both reads are single samples on purpose. The drum comes back round to its first
+ * scenario every 18s, so a retrying assertion (`toHaveAttribute`) on a drum that is
+ * running waits for the next pass and then succeeds — always, on the 60s budget a
+ * regeneration run gets.
  *
- * Pages with no drum (every page but the home ones) opt out by having no tabs.
+ * Every page asserts the preference; only the home pages have a drum. A drum whose
+ * script never ran still passes, because the first tab is selected in the markup.
  */
-async function assertDrumPinned(page: Page): Promise<void> {
-  const tabs = page.locator('[data-drum-tab]');
-  const count = await tabs.count();
-  if (count === 0) return;
+async function assertAtRest(page: Page, when: string): Promise<void> {
+  const { isMotionReduced, drumTab } = await page.evaluate(() => {
+    const tabs = [...document.querySelectorAll('[data-drum-tab]')];
+    return {
+      isMotionReduced: globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      drumTab:
+        tabs.length === 0
+          ? undefined
+          : tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true'),
+    };
+  });
 
-  await expect(
-    tabs.first(),
-    'hero drum advanced past its first scenario — prefers-reduced-motion did not hold, ' +
-      'and the capture would bake whichever scenario was showing into the baseline',
-  ).toHaveAttribute('aria-selected', 'true');
+  expect(
+    isMotionReduced,
+    `prefers-reduced-motion is not set ${when} — check contextOptions in playwright.marketing.config.ts`,
+  ).toBe(true);
+  if (drumTab === undefined) return;
+  expect(
+    drumTab,
+    `hero drum is past its first scenario ${when} — if this run updates baselines, ` +
+      'the one just written shows the wrong scenario: discard it',
+  ).toBe(0);
+}
+
+/**
+ * Take a capture with the page at rest on both sides of it.
+ *
+ * Checking only beforehand is not enough. A comparison usually needs one shot, but
+ * `--update-snapshots=all` keeps shooting until two in a row match and writes the
+ * last, so under emulation the image that lands on disk can be taken many seconds
+ * after the check — on whichever scenario the drum has reached by then.
+ */
+async function captureAtRest(page: Page, capture: () => Promise<void>): Promise<void> {
+  await assertAtRest(page, 'before the capture');
+  await capture();
+  await assertAtRest(page, 'after the capture');
 }
 
 /**
@@ -364,20 +385,22 @@ async function settleAndShoot(
   const clipCandidates = [clipHeight, footerTop].filter((h): h is number => h !== undefined);
   const bottom = clipCandidates.length > 0 ? Math.min(...clipCandidates) : undefined;
 
-  await expect(page).toHaveScreenshot(name, {
-    fullPage: true,
-    ...(bottom === undefined && top === 0
-      ? {}
-      : {
-          clip: {
-            x: 0,
-            y: top,
-            width: viewport?.width ?? 1280,
-            // No bound below: everything from the header down to the end of the
-            // document.
-            height: (bottom ?? (await page.evaluate(() => document.body.scrollHeight))) - top,
-          },
-        }),
+  await captureAtRest(page, async () => {
+    await expect(page).toHaveScreenshot(name, {
+      fullPage: true,
+      ...(bottom === undefined && top === 0
+        ? {}
+        : {
+            clip: {
+              x: 0,
+              y: top,
+              width: viewport?.width ?? 1280,
+              // No bound below: everything from the header down to the end of the
+              // document.
+              height: (bottom ?? (await page.evaluate(() => document.body.scrollHeight))) - top,
+            },
+          }),
+    });
   });
 }
 
@@ -422,9 +445,11 @@ for (const locale of LOCALES) {
         await page.goto(locale.isUk ? '/uk/' : '/', { waitUntil: 'domcontentloaded' });
         await settlePage(page, locale.isUk);
 
-        await expect(page.locator('footer')).toHaveScreenshot(
-          `marketing-footer-${locale.key}${scheme.suffix}.png`,
-        );
+        await captureAtRest(page, async () => {
+          await expect(page.locator('footer')).toHaveScreenshot(
+            `marketing-footer-${locale.key}${scheme.suffix}.png`,
+          );
+        });
       });
 
       /**
@@ -445,9 +470,11 @@ for (const locale of LOCALES) {
           await page.goto(locale.isUk ? '/uk/' : '/', { waitUntil: 'domcontentloaded' });
           await settlePage(page, locale.isUk);
 
-          await expect(page.locator('#studio-band')).toHaveScreenshot(
-            `marketing-studio-band-${bandViewport.key}-${locale.key}${scheme.suffix}.png`,
-          );
+          await captureAtRest(page, async () => {
+            await expect(page.locator('#studio-band')).toHaveScreenshot(
+              `marketing-studio-band-${bandViewport.key}-${locale.key}${scheme.suffix}.png`,
+            );
+          });
         });
       }
 
@@ -457,9 +484,11 @@ for (const locale of LOCALES) {
         await page.goto(locale.isUk ? '/uk/' : '/', { waitUntil: 'domcontentloaded' });
         await settlePage(page, locale.isUk);
 
-        await expect(page.locator('header')).toHaveScreenshot(
-          `marketing-header-${locale.key}${scheme.suffix}.png`,
-        );
+        await captureAtRest(page, async () => {
+          await expect(page.locator('header')).toHaveScreenshot(
+            `marketing-header-${locale.key}${scheme.suffix}.png`,
+          );
+        });
       });
 
       /**
@@ -481,9 +510,11 @@ for (const locale of LOCALES) {
           await page.goto('/uk/blog/tykha-kapitulyatsiya', { waitUntil: 'domcontentloaded' });
           await settlePage(page, locale.isUk);
 
-          await expect(page.locator('[data-reader-cta]')).toHaveScreenshot(
-            `marketing-post-cta-${locale.key}${scheme.suffix}.png`,
-          );
+          await captureAtRest(page, async () => {
+            await expect(page.locator('[data-reader-cta]')).toHaveScreenshot(
+              `marketing-post-cta-${locale.key}${scheme.suffix}.png`,
+            );
+          });
         });
       }
     });

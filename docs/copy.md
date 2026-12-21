@@ -306,7 +306,7 @@ _"How it works"_, _"Why Movar was created"_, _"Why this keeps happening"_. Not T
 
 ### 5.2 Straight ASCII quotes
 
-`"..."` and `'...'`. No curly `"…"` or `'…'` inside source — Manrope renders cleanly either way; smart-quote substitution would just be churn.
+`"..."` and `'...'`. No curly `"…"` or `'…'` inside source — Fixel renders cleanly either way; smart-quote substitution would just be churn.
 
 ### 5.3 Oxford comma
 
@@ -593,7 +593,7 @@ Apple's Ukrainian calls its Settings app «Параметри» on both iOS and 
 
 ## 8. Nevers
 
-The styleguide's "Avoid" list is preserved verbatim and applies in copy: **no tridents, no embroidery patterns, no military cues, no loud nationalism, no flag-colour pairings.**
+The styleguide's "Avoid" list is preserved verbatim and applies in copy: **no tridents, no embroidery as decoration around the product, no military cues, no loud nationalism, no flag-colour pairings.**
 
 §7.4 covers word-level nevers. This section covers the tones, patterns, and structures.
 

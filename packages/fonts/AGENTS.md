@@ -19,7 +19,7 @@ Font License — subset to Latin + Cyrillic, one CSS entry per cut:
 
 The shape deliberately mirrors `@fontsource/*`: per-cut CSS with a sibling
 `files/` directory, so a surface imports exactly the weights it renders and the
-existing import blocks did not have to change shape when Fixel replaced Manrope.
+existing import blocks did not have to change shape when Fixel replaced the earlier face.
 
 **This package carries Fixel only.** IBM Plex Mono, the technical face
 (`fontFamily.mono` in `@movar/theme`), comes from `@fontsource/ibm-plex-mono`,

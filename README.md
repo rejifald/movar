@@ -60,6 +60,7 @@ packages/brand          # brand & contact constants (support, feedback, source U
 packages/browser-ui     # mockups of real Chrome/Firefox/Safari/iOS UI for the install guidance
 packages/events         # correction-log types (the local dashboard record)
 packages/fonts          # brand typeface: Fixel (Ukrainian, OFL) subset to Latin + Cyrillic, as per-cut @font-face CSS
+packages/logo           # the logo family as SVG files (used as images, never inlined)
 packages/settings       # settings schema, defaults + locked-language invariant
 packages/lang-detect    # UA-vs-RU language detection + BCP-47 code normalization
 packages/lang-pickers   # on-site language-picker discovery + model (redirect layer)

@@ -1,0 +1,55 @@
+# Logo — `@movar/logo`
+
+Ships Movar's logo family as SVG files. No JavaScript, no TypeScript entry.
+
+## What it does
+
+The files in `svg/` are the logo, one file per use. Nothing else in the repo
+carries the artwork: a surface that needs it imports a file from here.
+
+## Boundaries & invariants
+
+- **Never edit an SVG by hand.** The files are exported artwork; replace a file
+  with a fresh export.
+- **Always use a file as an image** (`<img src>`, CSS `url()`, a bundler asset
+  import), **never inline it into a page.** Every file uses the same class names
+  (`.cls-1` …) and ids with different values per file, so two inlined files
+  overwrite each other's styles and gradients.
+- **Files are self-contained:** no `<text>`, no `font-family`, no `http`
+  reference (namespace declarations aside). `test/svg-self-contained.test.ts`
+  asserts it over every `.svg` in `svg/`.
+- **No path crosses a package boundary.** Consumers name a file through the
+  package specifier, never through `../../packages/logo/…`.
+
+## Public API
+
+One export pattern, `./svg/*`, the same shape `@movar/fonts` uses for
+`./files/*`. Because the pattern covers the directory, adding a file to `svg/`
+needs no change here.
+
+```ts
+// bundler (Vite/Astro/WXT): the import is the file's URL
+import markUrl from '@movar/logo/svg/<file>.svg';
+
+// Node script: resolve the file path through the specifier
+import { fileURLToPath } from 'node:url';
+const markPath = fileURLToPath(import.meta.resolve('@movar/logo/svg/<file>.svg'));
+```
+
+A consumer must list `@movar/logo` as a `workspace:*` dependency for either to
+resolve.
+
+## Layout
+
+```
+svg/    # the logo files, committed artwork
+test/   # self-containment guard over every file in svg/
+```
+
+## Dependencies
+
+None at runtime.
+
+## Consumers
+
+None yet; consumers are wired separately.

@@ -12,6 +12,7 @@ import {
   resolveDevice,
   unknownDevice,
 } from '../src/render/index.js';
+import { placeLogo } from '../src/render/layout-shared.js';
 import { LogoRow } from '../src/render/pieces.js';
 import { loadHeadUri } from '../src/render/render.js';
 import { colorDarkOverrides, colorLight } from '../../../packages/theme/src/tokens.js';
@@ -110,6 +111,8 @@ describe('palette', () => {
     expect(PALETTE.dark.ground).toBe(colorDarkOverrides.surface);
     expect(PALETTE.light.ink).toBe(colorLight['ink-strong']);
     expect(PALETTE.dark.ink).toBe(colorDarkOverrides['ink-strong']);
+    expect(PALETTE.light.brandInk).toBe(colorLight['brand-ink']);
+    expect(PALETTE.dark.brandInk).toBe(colorDarkOverrides['brand-ink']);
     expect(PALETTE.light.captionDot).toBe(colorLight['ink-soft']);
     expect(PALETTE.dark.captionDot).toBe(colorDarkOverrides['ink-soft']);
     expect(ACCENT).toBe(colorLight.accent);
@@ -123,7 +126,7 @@ describe('palette', () => {
 });
 
 describe('LogoRow', () => {
-  const layout = { logo: { x: 10, y: 20, markSize: 84, fontSize: 59 } };
+  const layout = { logo: { x: 10, y: 20, markSize: 84, fontSize: 52 } };
   const headUri = 'data:image/svg+xml;base64,PHN2Zy8+';
   interface Piece {
     type: string;
@@ -141,6 +144,14 @@ describe('LogoRow', () => {
   ) as unknown as Piece[];
   const [head, name] = pieces;
 
+  function colourOf(tone: 'light' | 'dark'): unknown {
+    const toned = LogoRow({ layout, tone, headUri });
+    const [, toneName] = Children.toArray(
+      (toned.props as { children: ReactElement[] }).children,
+    ) as unknown as Piece[];
+    return toneName?.props.style['color'];
+  }
+
   it('holds one image: the head file, markSize square', () => {
     expect(pieces.filter((piece) => piece.type === 'img')).toHaveLength(1);
     expect(head?.props.src).toBe(headUri);
@@ -152,6 +163,19 @@ describe('LogoRow', () => {
     expect(name?.props.style['marginLeft']).toBe(84 * 0.25);
     expect(name?.props.style['letterSpacing']).toBe('-0.02em');
     expect(name?.props.children).toBe('Мовар');
+  });
+
+  it('sets the name at 0.62 of the head, as placeLogo lays it out', () => {
+    const placed = placeLogo((value) => value, 0, 0, 84);
+    expect(placed.fontSize).toBe(Math.round(84 * 0.62));
+    expect(name?.props.style['fontSize']).toBe(layout.logo.fontSize);
+  });
+
+  it('colours the name with the brand ink of its tone, not the headline ink', () => {
+    expect(colourOf('light')).toBe('#26170f');
+    expect(colourOf('dark')).toBe('#f4d9c3');
+    expect(colourOf('light')).not.toBe(PALETTE.light.ink);
+    expect(colourOf('dark')).not.toBe(PALETTE.dark.ink);
   });
 
   it('reads the head from @movar/logo', async () => {

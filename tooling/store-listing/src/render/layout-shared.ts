@@ -73,6 +73,9 @@ export function assertHeadlineRoom(layout: {
   }
 }
 
+/** The lockup rule's name size: 0.62 of the head's height. */
+const LOGO_NAME_FRACTION = 0.62;
+
 /** The logo mark in the top-left corner. */
 export function placeLogo(
   px: Px,
@@ -81,7 +84,12 @@ export function placeLogo(
   logoMark: number,
 ): { x: number; y: number; markSize: number; fontSize: number } {
   const markSize = px(logoMark);
-  return { x: gapSide, y: px(topPad), markSize, fontSize: Math.round(markSize * 0.7) };
+  return {
+    x: gapSide,
+    y: px(topPad),
+    markSize,
+    fontSize: Math.round(markSize * LOGO_NAME_FRACTION),
+  };
 }
 
 export interface SeamStyle {

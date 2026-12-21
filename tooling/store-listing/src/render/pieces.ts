@@ -16,8 +16,8 @@ import type { CtaSpec } from './layout.js';
  * the phone/canvas so they scale with it. */
 
 /** Head-to-name gap as a fraction of the head's height. */
-export const LOGO_GAP_FRACTION = 0.25;
-export const LOGO_TRACKING = '-0.02em';
+const LOGO_GAP_FRACTION = 0.25;
+const LOGO_TRACKING = '-0.02em';
 
 const abs = (rect: Rect, extra: CSSProperties = {}): CSSProperties => ({
   position: 'absolute',
@@ -250,7 +250,7 @@ export function LogoRow(props: {
           fontWeight: 800,
           fontSize: logo.fontSize,
           letterSpacing: LOGO_TRACKING,
-          color: palette.ink,
+          color: palette.brandInk,
         },
       },
       'Мовар',

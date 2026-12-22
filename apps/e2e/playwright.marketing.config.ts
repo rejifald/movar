@@ -20,8 +20,8 @@ import { SLOW_HOST, budget } from './playwright.budgets';
  * `BaseLayout`'s inline `navigator.languages` redirect (/ ↔ /uk/) never fires,
  * `colorScheme` drives the `prefers-color-scheme` token flip, and
  * `animations: 'disabled'` cancels the infinite hero-aurora keyframes to their
- * initial frame (plus `reducedMotion: 'reduce'` for the site's own
- * prefers-reduced-motion gates).
+ * initial frame (plus `contextOptions.reducedMotion: 'reduce'` for the site's own
+ * prefers-reduced-motion gates — the hero demo's 4.5s auto-advance above all).
  *
  * Baselines are the same single Linux PNG set CI compares against, generated in
  * the pinned Playwright container via `pnpm e2e:baselines:marketing`.
@@ -62,7 +62,11 @@ export default defineConfig({
     // Constant CSS px across 1x/2x hosts — the same pixel-stability guarantee
     // the extension/host-app fixtures give their baselines.
     deviceScaleFactor: 1,
-    reducedMotion: 'reduce',
+    // Inside `contextOptions`, not beside `deviceScaleFactor`: the runner has no
+    // top-level `reducedMotion` option, and it drops a `use` key it doesn't know
+    // without a word. It sat at the top level until 2026-12, so the preference was
+    // never set and the hero demo kept advancing through every capture.
+    contextOptions: { reducedMotion: 'reduce' },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     navigationTimeout: budget(15_000, 90_000),
@@ -74,7 +78,7 @@ export default defineConfig({
     // supervisor's :4321.
     command: `pnpm --filter @movar/marketing exec astro preview --port ${PORT} --host 127.0.0.1`,
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env['CI'],
     timeout: 120_000,
     stdout: 'ignore',
     stderr: 'pipe',

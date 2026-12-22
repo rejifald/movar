@@ -174,9 +174,8 @@ const TEXT_ON: readonly { text: ColorToken; on: readonly ColorToken[] }[] = [
   { text: 'danger-deep', on: ['danger-surface', 'danger-soft'] },
   { text: 'accent-on', on: ['accent'] },
   { text: 'danger-on', on: ['danger'] },
-  { text: 'brand-umber', on: ['brand-linen'] },
-  { text: 'brand-charcoal', on: ['brand-linen'] },
   { text: 'brand-black', on: ['brand-linen'] },
+  { text: 'brand-linen', on: ['brand-umber'] },
   { text: 'brand-white', on: ['brand-umber'] },
   { text: 'brand-ink', on: ['bg', 'surface'] },
 ];
@@ -190,6 +189,15 @@ const PROSE_TEXT: readonly ColorToken[] = [
   'ink-strong',
   'accent-text',
 ];
+
+describe('the social card', () => {
+  it.each(['brand-black', 'brand-umber', 'brand-charcoal'] as const)(
+    '%s reads on the light page ground the card always draws',
+    (text) => {
+      expect(contrast(colorLight[text], colorLight.bg)).toBeGreaterThanOrEqual(PROSE);
+    },
+  );
+});
 
 describe('the name beside the logo', () => {
   it('is the near-black or near-white ink of its ground', () => {

@@ -2,7 +2,6 @@ import type { CSSProperties, JSX } from 'react';
 
 import { BRAND_NAME } from '@movar/brand';
 import { colorLight, fontFamily } from '@movar/theme';
-import { BrandLockup } from '@movar/ui';
 import birdUrl from '@movar/logo/svg/bird-plain.svg?url';
 
 import { strings } from '../i18n';
@@ -28,15 +27,15 @@ export interface OgCardProps {
  * palette (`color.light.*`): social network crawlers don't honour
  * `prefers-color-scheme`, so a dark-mode visitor would otherwise see the link
  * preview captured against a dark surface nobody else sees. The card draws no
- * accent colour: a near-black name, umber type and the kestrel on a linen ground.
+ * accent colour: a near-black name, umber type and the kestrel on the site's own
+ * near-white ground. The name stands without the head, because the whole bird is
+ * already the logo here and a card shows it once.
  */
 export function OgCard({ lang = 'en' }: Readonly<OgCardProps>): JSX.Element {
   const t = strings[lang].og;
   return (
     <div style={frameStyle}>
-      <div style={lockupStyle}>
-        <BrandLockup size={LOCKUP_SIZE} name={BRAND_NAME[lang]} tone="on-light" />
-      </div>
+      <p style={nameStyle}>{BRAND_NAME[lang]}</p>
 
       <div style={taglineStackStyle}>
         <p style={taglineLineStyle}>{t.taglineLine1}</p>
@@ -53,9 +52,10 @@ export function OgCard({ lang = 'en' }: Readonly<OgCardProps>): JSX.Element {
 const CARD_WIDTH = 1200;
 const CARD_HEIGHT = 630;
 const MARGIN_LEFT = 72;
-const MARGIN_TOP = 64;
 const MARGIN_BOTTOM = 64;
-const LOCKUP_SIZE = 64;
+const NAME_TOP = 76;
+const NAME_FONT_SIZE = 40;
+const NAME_TRACKING = '-0.02em';
 const TAGLINE_TOP = '36%';
 const TAGLINE_MAX_WIDTH = 624;
 const TAGLINE_FONT_SIZE = 76;
@@ -66,7 +66,8 @@ const CAPTION_FONT_SIZE = 23;
 const BIRD_WIDTH = 480;
 const BIRD_MARGIN_RIGHT = 54;
 
-const BG = colorLight['brand-linen'];
+const BG = colorLight.bg;
+const NAME_COLOR = colorLight['brand-black'];
 const TAGLINE_COLOR = colorLight['brand-umber'];
 const CAPTION_COLOR = colorLight['brand-charcoal'];
 
@@ -81,10 +82,17 @@ const frameStyle: CSSProperties = {
   overflow: 'hidden',
 };
 
-const lockupStyle: CSSProperties = {
+const nameStyle: CSSProperties = {
   position: 'absolute',
-  top: MARGIN_TOP,
+  top: NAME_TOP,
   left: MARGIN_LEFT,
+  margin: 0,
+  fontFamily: fontFamily.display,
+  fontWeight: 800,
+  fontSize: NAME_FONT_SIZE,
+  lineHeight: 1,
+  letterSpacing: NAME_TRACKING,
+  color: NAME_COLOR,
 };
 
 const taglineStackStyle: CSSProperties = {

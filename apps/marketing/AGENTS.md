@@ -313,7 +313,7 @@ public/
 | `lucide-react`                                           | Icons in Storybook (React) stories                                                                                                                          |
 | `@movar/brand` (workspace)                               | `FEEDBACK_URL`, `SOURCE_URL`, `DISCORD_URL`/`INSTAGRAM_URL`/`FACEBOOK_URL` used in Header, Footer, Close, Limitations                                       |
 | `@movar/lang-detect` (workspace)                         | `distinctiveLetters`/`getProfiles` derive the hidden-words guide's letter + Threads lists at build time; build-time/test-only, never shipped to the client  |
-| `@movar/ui` (workspace)                                  | `tokens.css` design tokens (imported in `global.css`); `BrandLockup` component used in `OgCard.tsx`                                                         |
+| `@movar/ui` (workspace)                                  | `tokens.css` design tokens (imported in `global.css`)                                                                                                       |
 | `@movar/logo` (workspace)                                | The logo files: the header's `public/icon.svg`, the favicons (`pnpm gen:favicons`) and the bird on the OG card are copies or rasters of them, never redrawn |
 | `sharp` (dev)                                            | Rasterises the favicons in `scripts/gen-favicons.mts`. A script dependency only: the site build still uses no image service (see "No Sharp in the build")   |
 | `@movar/fonts` (workspace) + `@fontsource/ibm-plex-mono` | Self-hosted fonts (Fixel, IBM Plex Mono); no external font requests                                                                                         |

@@ -25,9 +25,6 @@
  * CSS.
  */
 @source '../src/**/*.tsx';
-/* The social card draws the shared `BrandLockup`: without this its classes are
- * never generated and the name silently inherits the card's own type colour. */
-@source '../../../packages/ui/src/**/*.tsx';
 
 /*
  * Semantic utilities (`bg-surface`, `text-ink-strong`, …) and the type faces

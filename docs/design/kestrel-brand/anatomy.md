@@ -14,7 +14,7 @@ How to read the reference:
 - `12`–`14` are the real landing and popup with the Deep green applied. They are the reference for
   the green alone: the mark in them is still the old one, and their dark twins are not kept
   because dark screens do not change (§2, decision 1).
-- The eleven logo files the build needs are already in the working tree at `packages/logo/svg/`.
+- The nine logo files the build needs are already in the working tree at `packages/logo/svg/`.
   The package around them does not exist yet (§5.1).
 
 ## 1. The surfaces
@@ -75,7 +75,7 @@ Taken in this handover. Each can be reversed here before dispatch:
 6. **The logo files get their own leaf package, `@movar/logo`**, modelled on `@movar/fonts`.
    Rejected: `@movar/brand`, whose guide says it holds constants and URL builders and "nothing
    else" (`packages/brand/AGENTS.md`).
-7. **Only the eleven files a surface in this repository uses are committed.** The rest of the
+7. **Only the nine files a surface in this repository uses are committed.** The rest of the
    family (social avatars, print, the dark-outlined bird) stays in the brand kit.
 8. **The kestrel is always an image, never markup inlined into a page.** Every file carries the
    same class names (`.cls-1` …) and ids (`clippath`, the gradients) with different values per
@@ -107,18 +107,17 @@ Taken in this handover. Each can be reversed here before dispatch:
     no colour. Switch: the three tile files of §5.5.
 19. **`blocking` draws no dot of its own; the browser's count badge marks it.** Settled by the
     owner's pick of 2026-12-21: no state draws a mark.
-20. **The one-colour glyph is the eye-stripe cut, until the owner has looked.** Three cuts made
-    from the designer's shapes alone were shown on 2026-12-21 with their blind reads. The owner
-    answered "Let me eyeball", so the recommended cut is in `glyph.svg` and `glyph-small.svg`.
-    Switch: replace those two files and their hashes in §5.1. Nothing else names the cut.
+20. **Withdrawn: the one-colour glyph.** Three cuts made from the designer's shapes alone were shown
+    on 2026-12-21. On 2026-12-22 the owner dropped it from this change: the eye stripe "looks like a
+    mexican fighter", the hood "on small looks like a skull", the whole head "looks like a pigeon";
+    "We could refine this in future". Its one use, the Safari About chip, takes the colour head.
 21. **`paused`, `off` and `exempt` look the same on the toolbar**: the grey head. The popup says
     which. The owner picked the option knowing it. No tooltip per state is added; the extension
     sets none today.
-22. **The About chip's one-colour bird is 16 px**, the smallest size board 02 gives the
-    one-colour mark, although the lucide icons in the neighbouring chips are 12 px. The owner
-    picked it on 2026-12-21, after acceptance found that a bird sized like its neighbours reads as
-    a blob. No board draws the chip, so no reference image changes. Switch: `MONO_MARK_MIN_SIZE`
-    in `apps/safari-host-app/src/tabs/AboutTab.tsx`.
+22. **The About chip's bird is 16 px**, the smallest size the head is drawn at, although the lucide
+    icons in the neighbouring chips are 12 px. The owner picked the size on 2026-12-21, after
+    acceptance found that a bird sized like its neighbours reads as a blob. No board draws the chip.
+    Switch: `CHIP_MARK_SIZE` in `apps/safari-host-app/src/tabs/AboutTab.tsx`.
 23. **The name is written in both languages, near black or near white.** The owner, 2026-12-22:
     "Brand name can be written in ukrainian (native) and english. And name color should be near
     black or near white I believe." So a Ukrainian surface shows «Мовар» and an English one
@@ -133,6 +132,19 @@ Taken in this handover. Each can be reversed here before dispatch:
     is not needed. Colour now means Movar is working on the tab, grey that it is not, and `!`
     that the tab needs a click. The popup says how much is hidden. This replaces decision 5 and
     decision 19, and the count's half of decision 2.
+25. **The grey toolbar head is darker.** The owner asked for a change on 2026-12-22, on the icon
+    review page. Every grey of the first cut is multiplied by 0.66. Measured at 48 px, its contrast
+    goes from 1.9 to 3.8 on a light toolbar and from 9.8 to 4.3 on a dark one, where the first cut
+    was louder than the colour head (6.1). The diagnostics build's `head-idle.svg` keeps the first
+    greys.
+26. **The social card shows one bird, on near white.** The owner, 2026-12-22: "two logos on same
+    image", and "a bit too many warm color". So the ground is `bg` (`#fafaf9`), not linen, and the
+    name stands alone at the top, without the head.
+27. **The promo tile is one row with the tagline.** The owner, 2026-12-22: "I also like slogan to be
+    on the promo", and "I liked horizontal layout like before". The bird is at the left, the name
+    and "Keep the internet in your language." at the right. A near-white ground was drawn too and
+    turned down: the store's page is white or light grey, so the tile lost its edges. The bird is
+    196 px wide here, under the 240 px rule, as it was in the stacked tile.
 
 Rejected by the owner: Pine `#10553a` (shown beside Deep, not chosen). Its 2.0:1 on dark surfaces
 was the argument against it.
@@ -144,9 +156,8 @@ Changed in the reference on 2026-12-21, so the build follows it as drawn:
   a ring out of the head around it. Those were shapes added to the bird, and the owner withdrew
   them. The extension already sets the browser's count badge on every `blocking` tab
   (`apps/extension/src/lib/toolbar-icon.ts:130-132`); `attention` now uses the same badge.
-- **The one-colour glyph and the silhouette are cut from the designer's shapes**
-  (`01-family.png`, `06-appearances.png`). The earlier glyph had an eye and cut lines that the
-  designer did not draw.
+- **The one-colour silhouette is cut from the designer's shapes** (`01-family.png`,
+  `06-appearances.png`). The boards also draw the one-colour glyph; decision 20 withdrew it.
 - **Misuse gains "draw on the bird"** (`10-misuse.png`).
 
 Diverges from the reference:
@@ -157,9 +168,9 @@ Diverges from the reference:
   boards draw "Movar" alone, in umber and cream. Decision 23 is later and wins.
 - **The toolbar's count and the head under `!`** (`07-toolbar.png`, `11-toolbar-states.png`): the
   boards draw a count, and `!` on the colour head. Decision 24 is later and wins.
-
-Open: the owner is still choosing the one-colour cut (decision 20). It holds nothing up: the
-build uses the two glyph files as they are.
+- **The one-colour glyph, the grey head's greys, the social card and the promo tile**
+  (`01-family.png`, `02-placement.png`, `06-appearances.png`, `07-toolbar.png`, `09-in-use.png`,
+  `11-toolbar-states.png`): decisions 20 and 25 to 27 are later and win.
 
 ## 3. Code archaeology
 
@@ -244,10 +255,9 @@ The kestrel family as files. A zero-dependency asset leaf beside `@movar/fonts`;
 package first and mirror its shape.
 
 - **Files** (already at `packages/logo/svg/`, byte copies of the kit; first 12 hex of sha256):
-  `head-free.svg` `3f3100ee4611` · `head-free-idle.svg` `f9885036dcc9` · `head-round-linen.svg`
+  `head-free.svg` `3f3100ee4611` · `head-free-idle.svg` `0c4f63ad775b` · `head-round-linen.svg`
   `67177e8f085c` · `head-tile-linen.svg` `a4cda299738c` · `head-tile-umber.svg` `22374984f759` ·
-  `head-tinted.svg` `ac0d0d0cb6b4` · `head-idle.svg` `8d745bb6c72c` · `glyph.svg` `328040b042a9` ·
-  `glyph-small.svg` `18d9462e7366` · `bird-plain.svg` `3c299b9bcff7` · `bird-contour-light.svg`
+  `head-tinted.svg` `ac0d0d0cb6b4` · `head-idle.svg` `8d745bb6c72c` · `bird-plain.svg` `3c299b9bcff7` · `bird-contour-light.svg`
   `391036c7f854`. Never edit one by hand.
 - **The two glyph files are cut from the head's own shapes** (decision 20 and the owner's rule in §2): some are
   filled with `currentColor`, some left open, none is added or changed. Each shape is written
@@ -262,7 +272,7 @@ package first and mirror its shape.
   `AGENTS.md`; the monorepo layout in `README.md`, which `pnpm check:readme` guards. An alias in
   `tsconfig.base.json` only if the package gets a TypeScript entry: `@movar/fonts` ships files
   alone and has none.
-- **Tests** (vitest, in the package): every listed file exists; the head and glyph files have a
+- **Tests** (vitest, in the package): every listed file exists; the head files have a
   square `viewBox`; no file contains `<text`, `font-family` or an `http` reference.
 - **Check once, by hand, and report:** each file cut by sharp at 16, 48 and 128 px looks like
   `01-family.png`. The ids inside the files are Cyrillic; sharp handled them in `11`.
@@ -271,22 +281,18 @@ package first and mirror its shape.
 
 The mark as it sits on a product surface.
 
-- **API.** `size?: number` (default 20; omit where a stylesheet sizes it), `variant?: 'head' |
-'glyph'` (default `'head'`), `className?`, `title?`. `outline` and `letterColor` are removed.
-- **`head`.** An `<img>` of `head-free.svg`, `size` square. It never takes `currentColor` and is
+- **API.** `size?: number` (default 20), `className?`, `title?`. `outline` and `letterColor` are removed.
+- **What it draws.** An `<img>` of `head-free.svg`, `size` square. It never takes `currentColor` and is
   never recoloured, tinted or given a tile.
-- **`glyph`.** One flat colour, `currentColor`, through a CSS mask of `glyph-small.svg` when
-  `size` is under 24 or omitted, `glyph.svg` from 24 up. It replaces `outline`.
 - **States.** None. **Responsive.** Fixed size. **Motion.** None.
 - **A11y.** Without `title` it is decorative: empty `alt`, `aria-hidden`. With `title` it is an
   image named by the title.
 - **Call sites.** `onboarding/App.tsx:125` (48) · `safari-host-app/src/tabs/AboutTab.tsx:210`
-  (`outline` → `variant="glyph"`, 16 px by decision 22; `.ico` gives it the accent colour). The
+  (`outline` → the head at 16 px, decision 22). The
   lockup call sites move to §5.3.
-- **Token map.** `head`: none, the file owns its colours. `glyph`: the caller's text colour.
+- **Token map.** None: the file owns its colours.
 - **Tests.** Unit (new `brand-mark.test.tsx`): the default renders a 20 px image; `title` gives
-  the accessible name; `glyph` takes the small cut under 24. Stories: head at 20, 48 and 128 on
-  `bg` and on a dark surface; glyph at 16 and 32 in two text colours. Visual: the onboarding (4)
+  the accessible name. Stories: head at 20, 48 and 128 on `bg` and on a dark surface. Visual: the onboarding (4)
   and safari-host-app (28) baselines.
 
 ### 5.3 `BrandLockup` — new
@@ -306,7 +312,7 @@ The head and the name on one line (`08-wordmark.png`, "Horizontal").
 - **Smallest size.** A 20 px head. Below that, use `BrandMark` alone.
 - **A11y.** The head is decorative; the name is the text.
 - **Call sites.** `popup/StatusHeader.tsx:242-245` and `popup/SafeCrashCard.tsx:44-45` (20,
-  `auto`) · `OgCard` (64, `on-light`) · `HostLayout.tsx` `BrandBar` (the size `.brand-mark` has
+  `auto`) · `HostLayout.tsx` `BrandBar` (the size `.brand-mark` has
   today, `auto`).
 - **Tests.** Unit: font size and gap follow `size`; `tone` maps to the three colour classes.
   Story: 20, 28 and 64, on `bg`, on linen and on umber. Visual: the popup-crash (8) baselines.
@@ -454,13 +460,13 @@ Name the class in the PR: "hand-written copy of a theme colour". After the sweep
 
 ### 5.9 Social card — extend `OgCard.tsx`
 
-As `09-in-use.png`, at 1200×630. Then `pnpm --filter @movar/marketing capture:og`, which rewrites
+As `09-in-use.png` with decision 26, at 1200×630. Then `pnpm --filter @movar/marketing capture:og`, which rewrites
 the two committed PNGs.
 
 | Part    | Spec                                                                                                                                 |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Ground  | `brand-linen`                                                                                                                        |
-| Lockup  | `BrandLockup` 64, `on-light`, at left 72, top 64                                                                                     |
+| Ground  | `bg` (`#fafaf9`)                                                                                                                     |
+| Name    | `BRAND_NAME`, display 800, 40 px, tracking −0.02em, `brand-black`, at left 72, top 76; no head beside it                             |
 | Tagline | the two existing lines, both `brand-umber`, display 800, 76 px, line height 1.04, tracking −0.025em, left 72, top 36%, max width 624 |
 | Caption | the existing string, sans 400, 23 px, `brand-charcoal`, left 72, bottom 64                                                           |
 | Bird    | `bird-plain.svg`, 480 px wide, right 54, centred vertically, whole and uncropped                                                     |
@@ -469,10 +475,10 @@ No line of the card is accent green.
 
 ### 5.10 Store promo tile — extend `chrome-tile.tsx`
 
-As `09-in-use.png`, "Store tile": 440×280, ground `brand-umber`, the stacked lockup centred:
-`bird-contour-light.svg` 202 px wide, then `Movar` in the display family 800 at 40 px, tracking
-−2%, `brand-white`, 14 px below the bird. No tagline, no accent dot. The stacked lockup stays
-local to this file until a second surface needs it. Then
+440×280, ground `brand-umber`, one row centred (decision 27): `bird-contour-light.svg` 196 px wide;
+an 18 px gap; then `Movar` in the display family 800 at 48 px, tracking −2%, `brand-white`, and 12 px
+below it "Keep the internet in your language." on two lines, sans 400, 20 px, `brand-linen`. No accent
+dot. The row stays local to this file until a second surface needs it. Then
 `pnpm --filter @movar/extension screenshots` rewrites `store-assets/chrome/promo-tile-440x280.png`.
 
 ### 5.11 Safari web app bar — extend

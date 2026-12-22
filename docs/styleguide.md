@@ -214,7 +214,7 @@ Its colour is near black on a light ground (`brand-black` #1C1917) and near whit
 - the gap between head and name is 0.25 H;
 - the clear space is H / 2 on every side.
 
-**Stacked lockup** (the store promo tile): the name is 20 % of the bird's width, 7 % of that width below the bird.
+**With the whole bird** the head is not repeated: the social card and the store promo tile set the name alone and let the bird be the logo.
 
 The three horizontal ratios are the brand rule and live only in `BrandLockup`. A surface whose type scale has no such step takes the nearest one, as the site header does.
 
@@ -223,7 +223,7 @@ The three horizontal ratios are the brand rule and live only in `BrandLockup`. A
 - **Under 48 px**: the head with no tile (`head-free`).
 - **From 48 px**, in a slot that shows the file as it is: the head on a round linen tile (`head-round-linen`).
 - **In a slot the system masks** (an app icon, a touch icon): a full-bleed tile (`head-tile-*`), which the system clips.
-- **The whole bird** only where it has 240 px of width or more.
+- **The whole bird** only where it has 240 px of width or more. The store promo tile (196 px) is the one exception.
 
 Nothing scales fluidly: every mark is a fixed size per surface.
 
@@ -233,14 +233,13 @@ Nothing scales fluidly: every mark is a fixed size per surface.
 | ----------------- | --------------------------------------- |
 | Head, no tile     | 16 px                                   |
 | Head on a tile    | 48 px (below it, drop the tile)         |
-| One-colour glyph  | 16 px, the small cut under 24 px        |
 | Horizontal lockup | a 20 px head (below it, the head alone) |
 
 Clear space: a quarter of the tile around the head tile, an eighth of the bird's width around the bird, half the head's height around the lockup. Nothing enters it: no text, no page edge, no other logo.
 
-### 4.4 The one-colour glyph
+### 4.4 Derived files
 
-`BrandMark`'s `glyph` variant draws the head in the caller's text colour, as a CSS mask of `glyph.svg` (`glyph-small.svg` under 24 px). It takes no colour of its own.
+There is no one-colour version of the head. Where a mark is needed, use the colour head.
 
 A derived file may recolour one of the designer's shapes, leave it open or remove it. It never adds a shape and never changes one.
 

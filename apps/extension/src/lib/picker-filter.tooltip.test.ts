@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { findLanguagePickers } from '@movar/lang-pickers/extract';
 import {
   setBody,
@@ -8,6 +8,7 @@ import {
   getTooltipHosts,
 } from '@movar/lang-pickers/picker.test-utils';
 import { filterWithTestPresenter as filterPickers } from './picker-filter.test-utils';
+import { detachAllTooltips } from './tooltip';
 
 /** Assert that the '#picker' container was left fully visible and uncurtained
  *  after a blocked-mode filterPickers call. */
@@ -158,6 +159,34 @@ describe('filterPickers — survivor hover tooltip', () => {
     // Original text is restored and the snapshot attribute is cleared.
     expect(activeSpan.textContent).toBe(originalText);
     expect(activeSpan.hasAttribute('data-movar-original-text')).toBe(false);
+  });
+
+  it('leaves no listeners behind after repeated passes and a page-wide detach', () => {
+    setBody(`
+      <div id="picker">
+        <a id="ua" href="/ua/x">UA</a>
+        <a id="ru" href="/ru/x">RU</a>
+        <a id="de" href="/de/x">DE</a>
+      </div>
+    `);
+    const targets: EventTarget[] = [document.querySelector('#ua')!, document, globalThis];
+    const added = targets.map((target) => vi.spyOn(target, 'addEventListener'));
+    const removed = targets.map((target) => vi.spyOn(target, 'removeEventListener'));
+    const countOf = (spies: typeof added | typeof removed): number[] =>
+      spies.map((spy) => spy.mock.calls.length);
+
+    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    const afterFirstPass = countOf(added);
+    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    // Nothing new to explain, so nothing is wired again.
+    expect(countOf(added)).toEqual(afterFirstPass);
+
+    // One more language to name rebuilds the tooltip.
+    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru', 'de'] });
+    detachAllTooltips();
+    expect(countOf(added)[0]).toBeGreaterThan(afterFirstPass[0]!);
+    expect(countOf(removed)).toEqual(countOf(added));
+    vi.restoreAllMocks();
   });
 
   it('does not attach a tooltip when nothing was hidden', () => {

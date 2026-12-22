@@ -40,6 +40,9 @@ The extension runs a **two-layer pipeline** on every page:
      - `'inline'` (the header strip, and everything else): the survivor
        tooltip (`annotateSurvivingLinks`). The cleanup passes close the gap
        completely, so there is no row left to mark.
+       Its action is never in the page's own tab order: Tab goes to it from the
+       last of neighbouring survivors, and on into the page from there
+       (`routeTab` in `tooltip.ts`).
      - `'native'` (a native `<select>`): a **badge beside the control**
        (`markNativeControl` → `attachCurtain` mode `'badge'`). The browser
        draws the popup outside the document — an `<option>` may not contain an

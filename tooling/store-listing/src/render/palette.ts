@@ -22,11 +22,16 @@ export interface TonePalette {
   ctaLabel: string;
   /** Soft shadow under the phone. */
   shadow: string;
-  /** The "without Movar" caption's dot (the "with" dot is the accent). */
+  /** The "without Movar" caption's dot (the "with" dot is `captionAccent`). */
   captionDot: string;
+  /** The "with Movar" caption's dot; sits on `ground`. */
+  captionAccent: string;
+  /** The CTA arrow chip; sits on the `ctaFill` pill. */
+  ctaChip: string;
 }
 
-export const ACCENT = '#15803d'; // tokens: colorLight.accent
+export const ACCENT = '#166534'; // tokens: colorLight.accent
+export const ACCENT_ON_DARK = '#15803d'; // tokens: colorDark.accent
 const INK_STRONG = '#1c1917'; //    tokens: colorLight['ink-strong']
 const PAPER = '#fafaf9'; //         tokens: colorDarkOverrides['ink-strong']
 
@@ -36,11 +41,13 @@ export const PALETTE: Record<GroundTone, TonePalette> = {
     ink: INK_STRONG,
     markTile: INK_STRONG,
     markLetter: '#ffffff',
-    markDot: ACCENT,
+    markDot: ACCENT_ON_DARK, // on the INK_STRONG tile
     ctaFill: INK_STRONG,
     ctaLabel: PAPER,
     shadow: 'rgba(28, 25, 23, 0.34)',
     captionDot: '#57534e', // tokens: colorLight['ink-soft']
+    captionAccent: ACCENT,
+    ctaChip: ACCENT_ON_DARK,
   },
   dark: {
     ground: '#1c1917', // tokens: colorDarkOverrides.surface
@@ -53,6 +60,8 @@ export const PALETTE: Record<GroundTone, TonePalette> = {
     ctaLabel: INK_STRONG,
     shadow: 'rgba(0, 0, 0, 0.55)',
     captionDot: '#a8a29e', // tokens: colorDarkOverrides['ink-soft']
+    captionAccent: ACCENT_ON_DARK,
+    ctaChip: ACCENT,
   },
 };
 

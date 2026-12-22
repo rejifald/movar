@@ -132,7 +132,7 @@ const STYLES = `
   --movar-surface: var(--surface, #ffffff);
   --movar-accent-surface: var(--accent-surface, #f0fdf4);
   --movar-border: var(--border, #e7e5e4);
-  --movar-accent: var(--accent, #15803d);
+  --movar-accent: var(--accent, #166534);
   --movar-ink: var(--ink, #44403c);
   --movar-ink-strong: var(--ink-strong, #1c1917);
   --movar-shadow: var(--shadow-md, 0 6px 24px -10px rgba(20, 15, 5, 0.12), 0 2px 6px rgba(20, 15, 5, 0.04));

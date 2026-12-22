@@ -16,17 +16,17 @@ The brand has **one accent** (forest) on **one neutral** (stone-warm). The accen
 
 The single confident hue. Use only on elements that represent Movar acting on the user's behalf.
 
-| Step | Hex     | Role / use                                         |
-| ---- | ------- | -------------------------------------------------- |
-| 50   | #F0FDF4 | `--accent-surface` — section wash, applied zone    |
-| 100  | #DCFCE7 | `--accent-soft` — subtle badge, row highlight      |
-| 200  | #BBF7D0 |                                                    |
-| 300  | #86EFAC | `--accent-text` / `--accent-deep` (dark)           |
-| 500  | #22C55E |                                                    |
-| 600  | #16A34A |                                                    |
-| 700  | #15803D | **★ `--accent`** — correction applied, primary CTA |
-| 800  | #166534 | `--accent-text` (light) — accent text, not fills   |
-| 900  | #14532D | `--accent-deep` — hover, text on accent-surface    |
+| Step | Hex     | Role / use                                                |
+| ---- | ------- | --------------------------------------------------------- |
+| 50   | #F0FDF4 | `--accent-surface` — section wash, applied zone           |
+| 100  | #DCFCE7 | `--accent-soft` — subtle badge, row highlight             |
+| 200  | #BBF7D0 |                                                           |
+| 300  | #86EFAC | `--accent-text` / `--accent-deep` (dark)                  |
+| 500  | #22C55E |                                                           |
+| 600  | #16A34A |                                                           |
+| 700  | #15803D | **★ `--accent`** (dark) — correction applied, primary CTA |
+| 800  | #166534 | **★ `--accent`** (light), `--accent-text` (light)         |
+| 900  | #14532D | `--accent-deep` — hover, text on accent-surface           |
 
 Forest sidesteps the obvious flag pairing — yellow + blue reads political; forest reads _principled_. Pair with stone for warmth.
 
@@ -64,19 +64,25 @@ The product references semantic names, not raw stone steps. Light values from `:
 | `--ink-medium`     | #524D48 | #B3ADA7 | Dim body/label — the rung between soft and body |
 | `--ink`            | #44403C | #D6D3D1 | Body copy                                       |
 | `--ink-strong`     | #1C1917 | #FAFAF9 | Display type, wordmark, headings                |
-| `--accent`         | #15803D | #15803D | Correction applied, primary CTA — **a fill**    |
+| `--accent`         | #166534 | #15803D | Correction applied, primary CTA — **a fill**    |
 | `--accent-text`    | #166534 | #86EFAC | Accent-coloured **text** on ordinary chrome     |
 | `--accent-deep`    | #14532D | #86EFAC | Hover, text on accent-tinted surfaces           |
 | `--accent-soft`    | #DCFCE7 | #14532D | Subtle badge, row highlight                     |
 | `--accent-surface` | #F0FDF4 | #122A1D | "Applied" zone wash                             |
 | `--accent-on`      | #FFFFFF | #FFFFFF | Foreground over solid accent                    |
 
-**Only `--accent` and `--accent-on` hold still between themes.** They are the _fill_ pair —
-a solid forest button with white on it reads correctly on light and dark chrome alike.
-Everything else in the family flips: the two surfaces invert from pale pastels to dark
-tints, and `--accent-deep` becomes the _brighter_ emphasis green.
+**`--accent-on` holds still between themes; `--accent` does not.** They are the _fill_ pair —
+a solid forest button with white on it. The fill differs per theme: #166534 (forest 800,
+"Deep") on light, #15803D (forest 700) on dark. White clears 4.5:1 on both (7.1:1 on light's
+fill, 5.0:1 on dark's). Deep scores 2.45:1 against the dark surface #1C1917 and a control
+needs 3, which is why dark keeps #15803D. On light screens the fill and `--accent-text` are
+now the same green. Everything else in the family flips too: the two surfaces invert from
+pale pastels to dark tints, and `--accent-deep` becomes the _brighter_ emphasis green.
 
-The forest at #15803D is a fill, **not a text colour on dark**: as text it scores 3.0–3.9:1
+The count badge on the browser toolbar keeps #15803D, because one badge has to read on
+light and dark toolbars.
+
+The forest fill is **not a text colour on dark**: as text #15803D scores 3.0–3.9:1
 on every dark surface, below the 4.5:1 floor. That is what `--accent-text` is for — use it
 for accent-coloured text, `--accent-deep` for text sitting on an accent-tinted surface, and
 reserve `--accent` for fills. `apps/e2e/src/marketing/marketing.contrast.spec.ts` enforces
@@ -106,8 +112,9 @@ Enforced in two places, because neither alone is enough:
 - `apps/e2e/src/marketing/marketing.contrast.spec.ts` measures what actually paints, which
   is what catches a component that opts out of the token system altogether.
 
-An **"on" colour is only theme-stable when the fill beneath it is.** `--accent-on` may hold
-still because `--accent` does; `--danger-on` may not, and no longer does.
+An **"on" colour is only theme-stable when it clears the floor on the fill of each theme.**
+`--accent-on` may hold still because white clears 4.5:1 on both accent fills; `--danger-on`
+may not, and no longer does.
 
 ### 1.5 Applied moment
 
@@ -195,7 +202,7 @@ rule.search.engine:    strip-cyrillic-ru
 
 ## 4. Brand mark
 
-The mark is `r.` — the wordmark's tail extracted as a logogram. The period inherits the brand-accent role directly.
+The mark is `r.` — the wordmark's tail extracted as a logogram. The period is the brand's forest green.
 
 ### 4.1 Geometry
 
@@ -204,19 +211,20 @@ ViewBox: 0 0 128 128
 Tile:    rect x=6 y=6 w=116 h=116 rx=28  fill="currentColor"
 Letter:  text "r" at x=56 y=100  Manrope 800  96 px  letter-spacing: -0.02em
          fill = var(--brand-letter, white)
-Accent:  circle cx=89.60 cy=90.40 r=9.60  fill="var(--accent)"
+Accent:  circle cx=89.60 cy=90.40 r=9.60  fill="#15803D"
 ```
 
 - **`currentColor`** drives the tile. The parent's `text-*` utility chooses light / dark / accent tile.
 - **`--brand-letter`** drives the `r` color. Set per context so the letter reads against the tile (white on dark tile, dark on light tile, accent-green on white tile in "accent variant").
+- **The dot is #15803D in both themes**, not `--accent`: the light accent (#166534) is too dark to see on the near-black tile.
 - **Center alignment** (y = 100). Locked decision after exploring optical variants.
 
 ### 4.2 Variants
 
 | Context             | Tile        | Letter (`--brand-letter`)                                                         | Accent dot    |
 | ------------------- | ----------- | --------------------------------------------------------------------------------- | ------------- |
-| Light · primary     | `--surface` | `--surface` (white)                                                               | `--accent`    |
-| Dark · inverse      | `#0C0A09`   | `#0C0A09` (dark — reads inverse on light tile in dark chrome)                     | `--accent`    |
+| Light · primary     | `--surface` | `--surface` (white)                                                               | #15803D       |
+| Dark · inverse      | `#0C0A09`   | `#0C0A09` (dark — reads inverse on light tile in dark chrome)                     | #15803D       |
 | Accent · in-product | `--accent`  | `--accent` (so the dot floats against the tile, the r stays the green tile color) | `--accent-on` |
 
 For the **`m-brand-mono`** outline variant: tile is `rect x=9 y=9 w=110 h=110 rx=22 stroke="currentColor" stroke-width=6 fill="none"`, letter + dot both `currentColor`. Used for the idle state.

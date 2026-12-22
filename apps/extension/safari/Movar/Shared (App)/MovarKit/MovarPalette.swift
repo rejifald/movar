@@ -69,10 +69,27 @@ enum MovarPalette {
 
     // MARK: Brand
 
-    /// Forest 700 — a FILL (buttons, dots, glyph tiles), never body text.
-    /// The value is `MovarBrand.accent`'s, referenced rather than copied so the
-    /// two cannot fork.
-    static let brandFill: Color = MovarBrand.accent
+    /// `@movar/theme`'s `--accent` — a FILL (buttons, dots, glyph tiles), never
+    /// body text. Forest 800 (`#166534`) light, Forest 700 (`#15803d`) dark: the
+    /// deeper green scores 2.45:1 against a near-black surface and a control needs
+    /// 3, so dark keeps the lighter one. `onBrand` (white) clears 4.5:1 on both.
+    static let brandFill: Color = {
+#if os(iOS)
+        Color(
+            UIColor { trait in
+                trait.userInterfaceStyle == .dark
+                    ? UIColor(red: 21.0 / 255.0, green: 128.0 / 255.0, blue: 61.0 / 255.0, alpha: 1)
+                    : UIColor(red: 22.0 / 255.0, green: 101.0 / 255.0, blue: 52.0 / 255.0, alpha: 1)
+            })
+#else
+        Color(
+            NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    ? NSColor(srgbRed: 21.0 / 255.0, green: 128.0 / 255.0, blue: 61.0 / 255.0, alpha: 1)
+                    : NSColor(srgbRed: 22.0 / 255.0, green: 101.0 / 255.0, blue: 52.0 / 255.0, alpha: 1)
+            })
+#endif
+    }()
 
     /// Brand-coloured TEXT and glyphs: `@movar/theme`'s `accent-text`,
     /// `#166534` light / `#86efac` dark. Forest 700 itself is too thin on a

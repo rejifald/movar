@@ -59,17 +59,17 @@ export const colorLight = {
 
   /* Forest accent — the single confident hue; reserved for moments Movar acted
    * on the user's behalf. */
-  accent: '#15803d',
+  accent: '#166534' /* forest-800 ("Deep") — the fill on light screens; white on it
+    is 7.1:1. Dark screens use forest-700 instead (see `colorDarkOverrides`). */,
   /* Accent as TEXT. Split from `accent` because that one is a *fill* (paired
-   * with `--accent-on`) and must stay theme-stable for `bg-accent` CTAs — which
+   * with `--accent-on`) and was once pinned to one value in both themes, which
    * left accent-coloured text at 3.0-3.9:1 on every dark surface. This token
-   * flips instead, the way the danger family already does. Use `text-accent-text`
-   * for any accent-coloured text on ordinary chrome; `accent-deep` remains the
+   * flips, the way the danger family does. Use `text-accent-text` for any
+   * accent-coloured text on ordinary chrome; `accent-deep` remains the
    * emphasis colour for text sitting on accent-tinted surfaces. */
   'accent-text': '#166534' /* forest-800 — 6.8:1 on --bg, 6.5:1 on --accent-soft.
-    Was forest-700, the same hex as the `accent` fill, which scored 4.8:1: an AA
-    pass against a dark-mode twin at 14:1. Deepening it to 800 keeps the hue and
-    leaves `accent` itself untouched, so `bg-accent` CTAs are unaffected. */,
+    Was forest-700, the former `accent` fill, which scored 4.8:1: an AA pass
+    against a dark-mode twin at 14:1. */,
   'accent-deep': '#14532d',
   'accent-soft': '#dcfce7',
   'accent-surface': '#f0fdf4',
@@ -93,19 +93,20 @@ export type ColorToken = keyof typeof colorLight;
 
 /**
  * Dark-theme overrides. Only the tokens that actually change between themes are
- * listed — `accent` and `accent-on` are intentionally theme-stable: `accent` is
- * a *fill*, and the forest reads correctly as a fill on both light and dark
- * chrome, so the white it is paired with holds in both too. Accent-coloured
- * *text* is a different job with a different contrast floor, so it has its own
- * token — `accent-text` — which does flip.
+ * listed. `accent` is a *fill* and differs per theme: Deep (#166534) on light,
+ * but it scores only 2.45:1 against the dark surface and a control needs 3, so
+ * dark keeps the lighter #15803d. White clears 4.5:1 on both fills (7.1:1 and
+ * 5.0:1), which is why `accent-on` is the one companion that stays put.
+ * Accent-coloured *text* is a different job with a different contrast floor, so
+ * it has its own token — `accent-text` — which also flips.
  *
- * `danger-on` was on that stable list too, and should never have been: `danger`
- * DOES flip (#b91c1c → #f87171), so a companion pinned to white followed a deep
- * red into a light one and landed at 2.77:1. `bg-danger text-danger-on` is live
- * in the guide checklist's "bad" badge and the diagnostics count badge; the
- * first is applied by script on a runtime event, so the rendered-page contrast
- * suite never reached the state that fails. **An "on" colour is only
- * theme-stable when the fill beneath it is.**
+ * `danger-on` is not theme-stable: `danger` flips (#b91c1c → #f87171), so a
+ * companion pinned to white followed a deep red into a light one and landed at
+ * 2.77:1. `bg-danger text-danger-on` is live in the guide checklist's "bad"
+ * badge and the diagnostics count badge; the first is applied by script on a
+ * runtime event, so the rendered-page contrast suite never reached the state
+ * that fails. **An "on" colour is only theme-stable when it clears the floor
+ * on the fill of each theme.**
  *
  * The generator emits exactly these keys into the
  * `prefers-color-scheme: dark` block, so the CSS stays as small as the design
@@ -129,6 +130,8 @@ export const colorDarkOverrides = {
     light-only) */,
   ink: '#d6d3d1',
   'ink-strong': '#fafaf9',
+  accent: '#15803d' /* forest-700: Deep (#166534) scores 2.45:1 on --surface and a
+    control needs 3; white on this is 5.0:1 */,
   'accent-text': '#86efac' /* 14.1:1 on --bg, 10.9:1 on --accent-surface; the
     light-mode forest scores 2.8:1 and 2.1:1 there, hence the flip */,
   'accent-deep': '#86efac' /* light green for text on dark accent surfaces */,

@@ -60,15 +60,17 @@ describe('color tokens', () => {
     expect(dead).toEqual([]);
   });
 
-  it('the theme-stable tokens are absent from the dark override set', () => {
-    // `danger-on` used to be on this list. It is not theme-stable and never
-    // was: `danger` flips, so white-on-danger went from 6.47:1 in light to
-    // 2.77:1 in dark. An "on" colour inherits its fill's theme behaviour —
-    // `accent-on` may stay put only because `accent` does.
-    for (const stable of ['accent', 'accent-on'] as const) {
-      expect(colorDarkOverrides).not.toHaveProperty(stable);
-    }
+  it('`accent` differs per theme while `accent-on` stays white on both fills', () => {
+    // Deep (#166534) is 2.45:1 on the dark surface and a control needs 3, so
+    // dark keeps #15803d. `danger-on` flips with its fill (white-on-danger fell
+    // to 2.77:1 in dark), but white clears AA on each accent fill, so
+    // `accent-on` has no override.
+    expect(colorDarkOverrides).toHaveProperty('accent', '#15803d');
+    expect(colorDarkOverrides).not.toHaveProperty('accent-on');
     expect(colorDarkOverrides).toHaveProperty('danger-on');
+    for (const palette of [colorLight, colorDark]) {
+      expect(contrast(palette['accent-on'], palette.accent)).toBeGreaterThanOrEqual(AA);
+    }
   });
 
   it('the literal colorDark stays in sync with light + overrides (tree-shaking drift guard)', () => {

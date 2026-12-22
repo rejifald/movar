@@ -80,8 +80,6 @@ now the same green. Everything else in the family flips too: the two surfaces in
 pale pastels to dark tints, and `--accent-deep` becomes the _brighter_ emphasis green.
 
 The brand green is not a success colour: it never marks a passed check or a saved form.
-The count badge on the browser toolbar keeps #15803D, because one badge has to read on
-light and dark toolbars.
 
 The forest fill is **not a text colour on dark**: as text #15803D scores 3.0–3.9:1
 on every dark surface, below the 4.5:1 floor. That is what `--accent-text` is for — use it
@@ -256,18 +254,18 @@ Never crop, box, mirror, tilt, stretch, shadow or recolour the bird, and never d
 
 ### 5.1 Toolbar action icon — two birds and the browser's badge
 
-Two heads and the browser's own badge. A colour head means Movar is on; a grey head means it is not acting here. Nothing is ever drawn on the bird.
+Two heads and the browser's own badge. A colour head means Movar is working here; a grey head means it is not. Nothing is ever drawn on the bird.
 
-| State                     | Head   | Browser's badge        | Meaning                                                 |
-| ------------------------- | ------ | ---------------------- | ------------------------------------------------------- |
-| `default`, `active`       | colour | none                   | Movar is on and the page is already in your language.   |
-| `blocking`                | colour | the count on `#15803D` | Movar is hiding blocked-language content on this tab.   |
-| `attention`               | colour | `!` on `#B91C1C`       | The tab needs a click: reload or recover.               |
-| `paused`, `off`, `exempt` | grey   | none                   | Paused, switched off, or told to leave this site alone. |
+| State                     | Head   | Browser's badge  | Meaning                                                 |
+| ------------------------- | ------ | ---------------- | ------------------------------------------------------- |
+| `default`, `active`       | colour | none             | Movar is on and the page is already in your language.   |
+| `blocking`                | colour | none             | Movar is hiding blocked-language content on this tab.   |
+| `attention`               | grey   | `!` on `#B91C1C` | The tab needs a click: reload or recover.               |
+| `paused`, `off`, `exempt` | grey   | none             | Paused, switched off, or told to leave this site alone. |
 
 `paused`, `off` and `exempt` look the same on the toolbar; the popup says which. `default` is the look before a tab has reported, and it is the colour head with no badge so that a tab does not flash grey, then colour.
 
-The badge colours are fixed, not tokens: one badge has to read on light and dark toolbars, so the count keeps `#15803D`, the dark-theme accent, and `!` takes the dark-safe red. The head needs no tile: its hood is darker than a light toolbar and its cheek lighter than a dark one, so one file reads on both. See [`reference/07-toolbar.png`](design/kestrel-brand/reference/07-toolbar.png) and [`reference/11-toolbar-states.png`](design/kestrel-brand/reference/11-toolbar-states.png).
+The badge covers the bird's beak, so it is kept for the one state that asks for a click: never a count, never good news. Its colour is fixed, not a token: one badge has to read on light and dark toolbars, so `!` takes the dark-safe red. The head needs no tile: its hood is darker than a light toolbar and its cheek lighter than a dark one, so one file reads on both. See [`reference/07-toolbar.png`](design/kestrel-brand/reference/07-toolbar.png) and [`reference/11-toolbar-states.png`](design/kestrel-brand/reference/11-toolbar-states.png); both still draw the count and the `!` on the colour head, which [decision 24](design/kestrel-brand/anatomy.md) replaced.
 
 ### 5.2 Glyph sizes — the icon ladder
 

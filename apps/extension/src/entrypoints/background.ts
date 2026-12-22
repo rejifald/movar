@@ -198,7 +198,7 @@ function registerWorkerMessageHandler(): void {
 }
 
 /** The tab's content script pushed a concealment change (`movar:hiddenChanged`):
- *  repaint that tab's toolbar icon + count badge straight from the pushed summary
+ *  repaint that tab's toolbar icon straight from the pushed summary
  *  — no round-trip back. A separate listener from the worker-request dispatch
  *  above because this one needs `sender.tab`, and it never responds. */
 function registerHiddenPushHandler(): void {

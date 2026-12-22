@@ -3,7 +3,7 @@
  * extension. The visual gallery (`action-icon.visual.spec.ts`) pins the PNGs;
  * this proves the wiring actually fires them: as a real page is concealed, or
  * settings flip, does the live service worker call `browser.action.setIcon`
- * with the right per-state PNG (and set/clear the native count badge)?
+ * with the right per-state PNG (and set/clear the native `!` badge)?
  *
  * The toolbar button is browser chrome — it can't be screenshotted — so instead
  * we instrument `chrome.action.setIcon` inside the running SW and read the calls
@@ -97,7 +97,7 @@ async function tabBadge(sw: Worker, tabId: number): Promise<string> {
 }
 
 test.describe('toolbar icon — end-to-end', () => {
-  test('blocking + count badge on a Russian feed', async ({
+  test('blocking (no badge) on a Russian feed', async ({
     movarContext,
     movarPage,
     serviceWorker,
@@ -116,14 +116,12 @@ test.describe('toolbar icon — end-to-end', () => {
 
     // The live SW flipped THIS tab's toolbar icon to `blocking` — the content
     // script's `movar:hiddenChanged` push guarantees the paint once the guard
-    // above holds…
+    // above holds.
     await expect
       .poll(async () => lastIconState(serviceWorker, tabId), { timeout: 8000 })
       .toBe('blocking');
-    // …and set the native count badge to the number of hidden things.
-    await expect
-      .poll(async () => tabBadge(serviceWorker, tabId), { timeout: 8000 })
-      .toMatch(/^[1-9]\d*$/);
+    // …and shows no count: the badge would cover the bird's beak.
+    expect(await tabBadge(serviceWorker, tabId)).toBe('');
   });
 
   test('active (no badge) on a clean page', async ({ movarContext, movarPage, serviceWorker }) => {
@@ -188,9 +186,6 @@ test.describe('toolbar icon — end-to-end', () => {
     await expect
       .poll(async () => lastIconState(serviceWorker, tabId), { timeout: 8000 })
       .toBe('exempt');
-    // The blur pass set a count badge before the allowlist landed; the exempt
-    // repaint clears it. `refreshTabIcon` writes icon-then-badge, so poll: the
-    // icon flipping to `exempt` doesn't yet prove the badge write landed.
-    await expect.poll(async () => tabBadge(serviceWorker, tabId), { timeout: 8000 }).toBe('');
+    expect(await tabBadge(serviceWorker, tabId)).toBe('');
   });
 });

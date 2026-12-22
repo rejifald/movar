@@ -13,26 +13,21 @@
  *
  * The manifest `default_icon` is the colour kestrel head with no badge: a tab we
  * haven't resolved yet (or a non-web tab) shows Movar's identity without asserting
- * a specific state. The browser's own badge carries the count (`blocking`) and the
- * `!` of `attention`.
+ * a specific state. The browser's own badge appears in one state only, `attention`,
+ * as a `!`: it covers the bird's beak, so it is kept for the tab that needs a click.
  */
 import { browser } from 'wxt/browser';
 import type { ActionIconState } from '@movar/ui/action-icon-svg';
 
 import { webPageUrl } from './active-tab';
-import { concealedCount } from './messaging';
 import type { HiddenSummary, MovarMessage } from './messaging';
 import { getPauseState, isHostDisabledUntilUpdate, isHostSnoozed } from './pause';
 import { getSettings } from './settings';
 import { readSiteAccess } from './site-access';
 import { resolveActionIconState } from './status-resolver';
 
-/** Fill of the count badge. Copies the theme's DARK accent (forest 700), not its light
- *  one (`#166534`); a literal because one badge has to read on light and dark toolbars,
- *  and the darker green sinks into a dark toolbar. */
-const BADGE_COUNT_BG = '#15803d';
-/** Fill of the `!` badge on `attention`. Copies the theme's `danger`; a literal for the
- *  same reason as {@link BADGE_COUNT_BG}. */
+/** Fill of the `!` badge. Copies the theme's `danger`; a literal because one badge has to
+ *  read on light and dark toolbars. */
 const BADGE_ATTENTION_BG = '#b91c1c';
 /** The badge text of the `attention` state: the sign that the tab needs a click. */
 const ATTENTION_BADGE_TEXT = '!';
@@ -46,25 +41,6 @@ function iconPaths(state: ActionIconState): Record<string, string> {
     '32': `icon/state/${state}-32.png`,
     '48': `icon/state/${state}-48.png`,
   };
-}
-
-/** Badge text and fill for one state. The fill is only read when the text is not empty. */
-function badgeFor(
-  state: ActionIconState,
-  summary: HiddenSummary | null,
-): { text: string; background: string } {
-  if (state === 'attention') return { text: ATTENTION_BADGE_TEXT, background: BADGE_ATTENTION_BG };
-  const count = state === 'blocking' && summary ? concealedCount(summary) : 0;
-  return { text: count > 0 ? String(count) : '', background: BADGE_COUNT_BG };
-}
-
-/** Set one tab's badge fill. Non-fatal: a browser that refuses it still shows the text. */
-async function setBadgeFill(tabId: number, color: string): Promise<void> {
-  try {
-    await browser.action.setBadgeBackgroundColor({ tabId, color });
-  } catch {
-    // The badge still shows with the browser's default fill.
-  }
 }
 
 /** Ask a tab's content script what it's currently hiding. Null when nothing
@@ -83,12 +59,11 @@ async function queryHidden(tabId: number): Promise<HiddenSummary | null> {
   }
 }
 
-/** One-time default badge colour (the count's). The badge TEXT and its fill are set
- *  per tab in {@link refreshTabIcon}; the engine auto-picks a contrasting text colour
- *  over the fill. */
+/** Set the badge fill once, for every tab: `!` is the only text the badge ever shows.
+ *  The engine picks a contrasting text colour over the fill. */
 export async function initBadgeStyle(): Promise<void> {
   try {
-    await browser.action.setBadgeBackgroundColor({ color: BADGE_COUNT_BG });
+    await browser.action.setBadgeBackgroundColor({ color: BADGE_ATTENTION_BG });
   } catch {
     // Non-fatal — the badge still shows with engine defaults.
   }
@@ -137,7 +112,7 @@ function scheduleRecheck(tabId: number): void {
 }
 
 /**
- * Resolve and apply the toolbar icon + native count badge for one tab, from the
+ * Resolve and apply the toolbar icon + `!` badge for one tab, from the
  * same inputs the popup composes. `hidden` may be supplied by the content-script
  * push (`movar:hiddenChanged`); when omitted it's pulled for an http tab.
  * Swallows the setIcon race a tab closing mid-resolve throws — a stale tab id
@@ -205,21 +180,13 @@ async function resolveState(
   return { state, summary, isPull };
 }
 
-async function paintState(
-  tabId: number,
-  state: ActionIconState,
-  summary: HiddenSummary | null,
-): Promise<void> {
+async function paintState(tabId: number, state: ActionIconState): Promise<void> {
   try {
     await browser.action.setIcon({ tabId, path: iconPaths(state) });
-    // The browser's own badge carries what the bird cannot: the count in `blocking`,
-    // `!` in `attention`, nothing in any other state.
-    const { text, background } = badgeFor(state, summary);
-    // The fill is set together with the text, so a tab going from `attention` to
-    // `blocking` gets the count's green back. A refused colour call must not stop
-    // the text from being set.
-    if (text !== '') await setBadgeFill(tabId, background);
-    await browser.action.setBadgeText({ tabId, text });
+    await browser.action.setBadgeText({
+      tabId,
+      text: state === 'attention' ? ATTENTION_BADGE_TEXT : '',
+    });
   } catch {
     // Tab closed / navigated between resolve and apply — the id is now stale.
   }
@@ -234,7 +201,7 @@ async function resolveAndPaint(
 ): Promise<void> {
   const { state, summary, isPull } = await resolveState(tabId, url, hidden);
 
-  // Don't flash the red `attention` icon at a tab that's merely mid-load (its
+  // Don't flash the red `attention` badge at a tab that's merely mid-load (its
   // content script simply hasn't reported yet). Hold the current icon; the
   // settled-state refresh follows. Everything else — including off/paused/exempt,
   // resolved without the content script — paints normally while loading.
@@ -251,7 +218,7 @@ async function resolveAndPaint(
   if (isCurrentRecheck != null && !isCurrentRecheck()) return;
 
   cancelRecheck(tabId);
-  await paintState(tabId, state, summary);
+  await paintState(tabId, state);
 }
 
 /** Refresh one tab by id (looks up its URL) — for `tabs.onActivated`, which

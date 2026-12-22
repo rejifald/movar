@@ -127,6 +127,13 @@ Taken in this handover. Each can be reversed here before dispatch:
     name only; umber stays a ground and the social card's tagline colour. The Chrome promo tile
     is one image for every locale, so it keeps "Movar".
 
+24. **The toolbar shows no count, and `!` sits on the grey head.** The owner, 2026-12-22, on the
+    built icons: the badge "kind of covers the mouth". The browser fixes the badge's place, the
+    bird may not be mirrored, and it stays full size (decision 3), so the badge goes wherever it
+    is not needed. Colour now means Movar is working on the tab, grey that it is not, and `!`
+    that the tab needs a click. The popup says how much is hidden. This replaces decision 5 and
+    decision 19, and the count's half of decision 2.
+
 Rejected by the owner: Pine `#10553a` (shown beside Deep, not chosen). Its 2.0:1 on dark surfaces
 was the argument against it.
 
@@ -148,6 +155,8 @@ Diverges from the reference:
   rule's exact values (decision 11).
 - **The name's spelling and colour** (`08-wordmark.png`, `09-in-use.png`, `10-misuse.png`): the
   boards draw "Movar" alone, in umber and cream. Decision 23 is later and wins.
+- **The toolbar's count and the head under `!`** (`07-toolbar.png`, `11-toolbar-states.png`): the
+  boards draw a count, and `!` on the colour head. Decision 24 is later and wins.
 
 Open: the owner is still choosing the one-colour cut (decision 20). It holds nothing up: the
 build uses the two glyph files as they are.
@@ -313,34 +322,32 @@ drawn on the bird.
   file, so it stays loadable by Node and by a bundler. `ActionIconState` and `ACTION_ICON_STATES`
   do not change, and neither do the PNG names of §5.5.
 
-  | State       | Head                 | Browser's badge                |
-  | ----------- | -------------------- | ------------------------------ |
-  | `default`   | `head-free.svg`      | none                           |
-  | `active`    | `head-free.svg`      | none                           |
-  | `blocking`  | `head-free.svg`      | the count on `#15803d`, as now |
-  | `attention` | `head-free.svg`      | `!` on `#b91c1c`               |
-  | `paused`    | `head-free-idle.svg` | none                           |
-  | `off`       | `head-free-idle.svg` | none                           |
-  | `exempt`    | `head-free-idle.svg` | none                           |
+  | State       | Head                 | Browser's badge  |
+  | ----------- | -------------------- | ---------------- |
+  | `default`   | `head-free.svg`      | none             |
+  | `active`    | `head-free.svg`      | none             |
+  | `blocking`  | `head-free.svg`      | none             |
+  | `attention` | `head-free-idle.svg` | `!` on `#b91c1c` |
+  | `paused`    | `head-free-idle.svg` | none             |
+  | `off`       | `head-free-idle.svg` | none             |
+  | `exempt`    | `head-free-idle.svg` | none             |
 
-- **The badge** (`apps/extension/src/lib/toolbar-icon.ts`, beside `setIcon` at `:129`). Text: the
-  count in `blocking` when it is above zero, as today; `!` in `attention`; empty in every other
-  state. Fill: `#15803d` for the count and `#b91c1c` for `!`, set for the tab together with the
-  text. `initBadgeStyle` (`:64`) keeps setting the count's fill once, as the default. A browser
-  that refuses a colour call still shows the text: keep the non-fatal catch.
+- **The badge** (`apps/extension/src/lib/toolbar-icon.ts`). Text: `!` in `attention`, empty in
+  every other state (decision 24). Fill: `#b91c1c`, set once for every tab by `initBadgeStyle`.
+  A browser that refuses the colour call still shows the text: keep the non-fatal catch.
 - **Not verified here: Safari.** Whether Safari honours a badge colour, and how it draws `!`, was
   not checked. Look at it in the Safari build and report what it shows.
 - **Never.** No mark, disc, sign or cut-out on the bird, and no shape added to it. The head is the
   same size in every state.
-- **Consequences to know.** `blocking` with no count to show (`toolbar-icon.ts:131`) looks the
-  same as `active`: both mean Movar is on. `paused`, `off` and `exempt` look the same
+- **Consequences to know.** `blocking` looks the same as `active`: both mean Movar is working
+  here. `paused`, `off` and `exempt` look the same
   (decision 21). `attention` is still not painted while a tab loads (`:126`), so its badge waits
   too.
 - **`ActionIcon`** (`action-icon.tsx`, used only by its stories) shows the string as an `<img>`
   with a data URL, never as inlined markup (decision 8).
 - **Tests.** Unit (new, for the strings): each state returns the colour head or the idle head per
   the table, unchanged, so no state can carry a shape its head file lacks. Unit
-  (`toolbar-icon.test.ts`, extended): badge text and fill per state. E2E:
+  (`toolbar-icon.test.ts`, extended): badge text per state, and the one fill. E2E:
   `action-icon.visual.spec.ts` drops the Manrope font and shows each state as a data-URL image;
   its one baseline is regenerated. `toolbar-icon.behavior.spec.ts` follows wherever it asserts the
   badge.
@@ -566,7 +573,7 @@ the end; an early regeneration conflicts with every marketing PR that lands mean
 state, onboarding, the Safari host app's About tab, the seven toolbar PNGs at 16 and 32 px on
 `#f1f3f4` and `#202124`, the social card and the promo tile, and compare each with its reference
 image line by line. Load the built extension in a browser and look at a `blocking` tab and an
-`attention` tab: the count on forest, `!` on red, and no badge in any other state. Then one sweep
+`attention` tab: `!` on red over the grey head, and no badge in any other state. Then one sweep
 for the old mark: no `r` letter mark, no `brand-letter`, no
 `Manrope`, no `#15803d` that §5.7 does not account for.
 

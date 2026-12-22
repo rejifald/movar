@@ -8,8 +8,8 @@ const COLOUR_HEAD =
 const IDLE_HEAD = '<?xml version="1.0"?>\n<svg viewBox="0 0 10 10"><path id="idle-head"/></svg>\n';
 const ART = { head: COLOUR_HEAD, headIdle: IDLE_HEAD };
 
-const COLOUR_STATES: ActionIconState[] = ['active', 'blocking', 'attention'];
-const IDLE_STATES: ActionIconState[] = ['paused', 'off', 'exempt'];
+const COLOUR_STATES: ActionIconState[] = ['active', 'blocking'];
+const IDLE_STATES: ActionIconState[] = ['paused', 'off', 'exempt', 'attention'];
 
 describe('actionIconSvg', () => {
   it.each(COLOUR_STATES)('%s returns the colour head unchanged', (state) => {

@@ -3,9 +3,9 @@
  *
  * The icon is the kestrel's head, and nothing is ever drawn on it: no mark, disc,
  * sign or cut-out, and the head is the same size in every state. A state is told
- * apart only by WHICH head file is shown: the colour head when Movar is acting or
- * has something to say, the grey idle head when it is not acting here (paused, off,
- * exempt). The count of hidden items and the "needs a click" sign are the browser's
+ * apart only by WHICH head file is shown: the colour head when Movar is working on
+ * the tab, the grey idle head when it is not (paused, off, exempt, or waiting for a
+ * click). The "needs a click" sign, the one mark any state adds, is the browser's
  * own badge, set by `apps/extension/src/lib/toolbar-icon.ts`.
  *
  * Each function returns the text of one head file exactly as the caller passed it
@@ -42,8 +42,7 @@ export const ACTION_ICON_STATES: readonly ActionIconStateMeta[] = [
   {
     key: 'blocking',
     label: 'Blocking',
-    summary:
-      'Actively hiding blocked-language content on this tab (the count rides the native badge).',
+    summary: 'Actively hiding blocked-language content on this tab.',
   },
   {
     key: 'paused',
@@ -78,10 +77,10 @@ export interface ActionIconArt {
 const STATE_HEAD: Record<ActionIconState, keyof ActionIconArt> = {
   active: 'head',
   blocking: 'head',
-  attention: 'head',
   paused: 'headIdle',
   off: 'headIdle',
   exempt: 'headIdle',
+  attention: 'headIdle',
 };
 
 /** The head file text for one toolbar posture, unchanged. */

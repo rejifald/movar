@@ -186,13 +186,13 @@ function isSwitchSuppressed(): boolean {
 }
 
 /** The concealment signature last pushed to the background — the four hidden
- *  counts, the only inputs the toolbar icon + count badge derive from (page
+ *  counts, the only inputs the toolbar icon derives from (page
  *  language doesn't change the icon: served/clean/blocked all read as "on").
  *  Lets {@link notifyHiddenChanged} skip a push when nothing icon-relevant moved. */
 let lastHiddenPushSig = '';
 
 /** Push this tab's concealment to the background so it flips the toolbar icon to
- *  `blocking` and sets the "N hidden" count badge the moment concealment settles
+ *  `blocking` the moment concealment settles
  *  — the background's `getHidden` pull on tab events can fire before the content
  *  script has finished concealing. Fire-and-forget + deduped, so a feed's
  *  repeated apply ticks don't spam the worker. */
@@ -227,7 +227,7 @@ function restoreAll(): void {
   }
   revokePresenter();
   // Reveal dropped the concealment to zero — tell the background so the toolbar
-  // leaves `blocking` and clears the count badge.
+  // leaves `blocking`.
   notifyHiddenChanged();
 }
 
@@ -619,7 +619,7 @@ async function applyOnce(settings: MovarSettings): Promise<boolean> {
     applyingInFlight = false;
     currentDetectionEngine = null;
     // Concealment for this tick has settled — push the current summary so the
-    // toolbar icon + count badge track it (deduped; a no-op when unchanged).
+    // toolbar icon tracks it (deduped; a no-op when unchanged).
     notifyHiddenChanged();
     // A call landed while this tick was in flight and got dropped above —
     // re-drive it now that the guard is clear, so it runs for real instead of

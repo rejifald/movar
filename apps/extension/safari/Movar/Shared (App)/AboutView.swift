@@ -116,7 +116,7 @@ struct AboutView: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: lockupSize, height: lockupSize)
                     .accessibilityHidden(true)
-                Text(verbatim: "Movar")
+                Text(HostStrings.chipMovar)
                     .font(.title2)
                     .fontWeight(.bold)
                     .accessibilityAddTraits(.isHeader)

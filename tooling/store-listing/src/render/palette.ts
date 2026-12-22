@@ -35,7 +35,7 @@ export const PALETTE: Record<GroundTone, TonePalette> = {
   light: {
     ground: '#edeae6', // tokens: colorLight['surface-3'] (warm stone)
     ink: INK_STRONG,
-    brandInk: '#26170f', // tokens: colorLight['brand-ink']
+    brandInk: INK_STRONG, // tokens: colorLight['brand-ink']
     ctaFill: INK_STRONG,
     ctaLabel: PAPER,
     shadow: 'rgba(28, 25, 23, 0.34)',
@@ -46,7 +46,7 @@ export const PALETTE: Record<GroundTone, TonePalette> = {
   dark: {
     ground: '#1c1917', // tokens: colorDarkOverrides.surface
     ink: PAPER,
-    brandInk: '#f4d9c3', // tokens: colorDarkOverrides['brand-ink']
+    brandInk: PAPER, // tokens: colorDarkOverrides['brand-ink']
     ctaFill: PAPER,
     ctaLabel: INK_STRONG,
     shadow: 'rgba(0, 0, 0, 0.55)',

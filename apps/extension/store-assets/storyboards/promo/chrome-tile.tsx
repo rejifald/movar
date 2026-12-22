@@ -8,7 +8,7 @@ import birdUrl from '@movar/logo/svg/bird-contour-light.svg';
  *
  * Layout: the stacked lockup centred on the brand umber ground — the
  * kestrel (`bird-contour-light.svg`, always an image, never recoloured or
- * cropped) with the `Movar` name in cream beneath it. No tagline, no
+ * cropped) with the `Movar` name in near white beneath it. No tagline, no
  * accent dot. The stacked lockup stays local to this file until a second
  * surface needs it.
  *
@@ -62,5 +62,5 @@ const nameStyle: CSSProperties = {
   fontSize: NAME_SIZE,
   lineHeight: 1,
   letterSpacing: 'var(--tracking-display)',
-  color: 'var(--brand-cream)',
+  color: 'var(--brand-white)',
 };

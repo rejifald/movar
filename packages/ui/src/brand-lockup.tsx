@@ -14,14 +14,15 @@ export type BrandLockupTone = 'auto' | 'on-light' | 'on-dark';
 
 const NAME_COLOR_CLASS: Record<BrandLockupTone, string> = {
   auto: 'text-brand-ink',
-  'on-light': 'text-brand-umber',
-  'on-dark': 'text-brand-cream',
+  'on-light': 'text-brand-black',
+  'on-dark': 'text-brand-white',
 };
 
 export interface BrandLockupProps {
   /** The head's height in px. The smallest size is 20; below that use `BrandMark` alone. */
   size: number;
-  name?: string;
+  /** The name in the surface's language: `BRAND_NAME[locale]` from `@movar/brand`. */
+  name: string;
   /** `auto` follows the theme; the other two pin the name to the ground it sits on. */
   tone?: BrandLockupTone;
   className?: string;
@@ -30,7 +31,7 @@ export interface BrandLockupProps {
 /** The kestrel head and the name on one line, the name centred on the head. */
 export function BrandLockup({
   size,
-  name = 'Movar',
+  name,
   tone = 'auto',
   className,
 }: Readonly<BrandLockupProps>): JSX.Element {

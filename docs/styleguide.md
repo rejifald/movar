@@ -206,7 +206,9 @@ The mark is a kestrel (боривітер). Its head is the mark on every small 
 
 The files are `@movar/logo` ([`packages/logo`](../packages/logo/AGENTS.md)); its guide lists every file and what it is for, and is the one place that list lives. Inside the product the mark is drawn by `BrandMark` ([`packages/ui/src/brand-mark.tsx`](../packages/ui/src/brand-mark.tsx)) and the head with the name by `BrandLockup` ([`packages/ui/src/brand-lockup.tsx`](../packages/ui/src/brand-lockup.tsx)). Use them; do not redraw the bird.
 
-The name is "Movar" in Fixel Display 800 at −2 % tracking: no full stop, no `.fyi`, no accent-coloured part.
+The name is written in the language of the surface: «Мовар» in Ukrainian, "Movar" in English (`BRAND_NAME` in `@movar/brand`). It is set in Fixel Display 800 at −2 % tracking: no full stop, no `.fyi`, no accent-coloured part. A picture shared by every locale, such as the Chrome promo tile, uses "Movar".
+
+Its colour is near black on a light ground (`brand-black` #1C1917) and near white on a dark one (`brand-white` #FAFAF9); on product chrome `brand-ink` flips between the two. Never brown, cream or the accent.
 
 **Horizontal lockup**, with H the head's height:
 

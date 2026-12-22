@@ -9,7 +9,8 @@ Exports the brand/contact constants shared between the extension, the Safari
 host app, and the marketing site: `SUPPORT_EMAIL`, `FEEDBACK_URL` (derived from
 `SUPPORT_EMAIL`), `SOURCE_URL` (the public MIT-licensed repo), `SITE_URL` (the
 marketing site's origin), and the three social destinations (`DISCORD_URL`,
-`INSTAGRAM_URL`, `FACEBOOK_URL`).
+`INSTAGRAM_URL`, `FACEBOOK_URL`), and `BRAND_NAME`, the product's name per
+language (`Movar` / `Мовар`) for the wordmark beside the logo.
 
 Plus `changelogPath(locale)` / `changelogUrl(locale, version)` — the changelog
 deep link behind the `v<version>` stamp in the extension popup, the extension
@@ -51,6 +52,7 @@ Single entry point `src/index.ts`:
 
 | Export          | Notes                                                                                                                                                                                                                                                                    |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BRAND_NAME`    | `{ en: 'Movar', uk: 'Мовар' }` — the name as the wordmark sets it, by locale                                                                                                                                                                                             |
 | `SUPPORT_EMAIL` | `support@movar.fyi`                                                                                                                                                                                                                                                      |
 | `FEEDBACK_URL`  | `mailto:` built from `SUPPORT_EMAIL`                                                                                                                                                                                                                                     |
 | `SOURCE_URL`    | `https://github.com/rejifald/movar`                                                                                                                                                                                                                                      |

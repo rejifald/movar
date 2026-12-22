@@ -80,10 +80,10 @@ Taken in this handover. Each can be reversed here before dispatch:
 8. **The kestrel is always an image, never markup inlined into a page.** Every file carries the
    same class names (`.cls-1` …) and ids (`clippath`, the gradients) with different values per
    file. Two of them inlined into one DOM repaint each other.
-9. **Five brand colours become tokens**, the ones a surface uses: `brand-umber`, `brand-charcoal`,
-   `brand-cream`, `brand-linen`, and `brand-ink`, which is umber on light screens and cream on
-   dark ones. Chestnut, sand and amber live only inside the drawing.
-10. **The wordmark is "Movar" in Fixel Display 800 at −2% tracking.** The `.fyi` suffix, the
+9. **Six brand colours become tokens**, the ones a surface uses: `brand-umber`, `brand-charcoal`,
+   `brand-linen`, `brand-black`, `brand-white`, and `brand-ink`, which is `brand-black` on light
+   screens and `brand-white` on dark ones (decision 23). Chestnut, sand and amber live only inside the drawing.
+10. **The wordmark is the name (decision 23) in Fixel Display 800 at −2% tracking.** The `.fyi` suffix, the
     accent dot and Manrope all go (brandbook §9, rule d).
 11. **In the site header the wordmark is `text-lg` (18 px) beside a 28 px head with `gap-2`.** The
     brandbook's rule gives 17.4 px and 7 px; the type scale and the 4 px grid have neither step.
@@ -119,6 +119,13 @@ Taken in this handover. Each can be reversed here before dispatch:
     picked it on 2026-12-21, after acceptance found that a bird sized like its neighbours reads as
     a blob. No board draws the chip, so no reference image changes. Switch: `MONO_MARK_MIN_SIZE`
     in `apps/safari-host-app/src/tabs/AboutTab.tsx`.
+23. **The name is written in both languages, near black or near white.** The owner, 2026-12-22:
+    "Brand name can be written in ukrainian (native) and english. And name color should be near
+    black or near white I believe." So a Ukrainian surface shows «Мовар» and an English one
+    "Movar" (`BRAND_NAME` in `@movar/brand`), and the name takes the two `ink-strong` values:
+    `#1c1917` on a light ground, `#fafaf9` on a dark one. This replaces umber and cream for the
+    name only; umber stays a ground and the social card's tagline colour. The Chrome promo tile
+    is one image for every locale, so it keeps "Movar".
 
 Rejected by the owner: Pine `#10553a` (shown beside Deep, not chosen). Its 2.0:1 on dark surfaces
 was the argument against it.
@@ -139,6 +146,8 @@ Diverges from the reference:
 
 - **The site header's type size and gap** are the nearest steps of the scale, not the lockup
   rule's exact values (decision 11).
+- **The name's spelling and colour** (`08-wordmark.png`, `09-in-use.png`, `10-misuse.png`): the
+  boards draw "Movar" alone, in umber and cream. Decision 23 is later and wins.
 
 Open: the owner is still choosing the one-colour cut (decision 20). It holds nothing up: the
 build uses the two glyph files as they are.
@@ -275,15 +284,15 @@ The mark as it sits on a product surface.
 
 The head and the name on one line (`08-wordmark.png`, "Horizontal").
 
-- **API.** `size: number` (the head's height in px), `name?: string` (default `'Movar'`), `tone?:
+- **API.** `size: number` (the head's height in px), `name: string` (the surface's language), `tone?:
 'auto' | 'on-light' | 'on-dark'` (default `'auto'`), `className?`.
 - **Geometry.** Head `size` square. Name in the display family at weight 800, font size
   `0.62 × size`, tracking `--tracking-display`, line height 1. Gap `0.25 × size`. Name centred on
   the head. These three ratios are the brand rule; they are the only measured values, and they
   live in this one component.
-- **Token map.** Name colour: `auto` → `brand-ink`; `on-light` → `brand-umber`; `on-dark` →
-  `brand-cream`. Family → `--font-display`.
-- **Content.** Each call site keeps the string it shows today. No full stop, no accent-coloured
+- **Token map.** Name colour: `auto` → `brand-ink`; `on-light` → `brand-black`; `on-dark` →
+  `brand-white`. Family → `--font-display`.
+- **Content.** Each call site passes `BRAND_NAME[locale]`. No full stop, no accent-coloured
   part, no domain suffix.
 - **Smallest size.** A 20 px head. Below that, use `BrandMark` alone.
 - **A11y.** The head is decorative; the name is the text.
@@ -380,9 +389,10 @@ Keep sharp at density 384.
 | `accent-text`, `accent-deep`, `-soft`, `-surface` | unchanged | unchanged |                                                 |
 | `brand-umber` (new)                               | `#26170f` | same      | type on linen, the dark brand ground            |
 | `brand-charcoal` (new)                            | `#4f443e` | same      | quieter type on linen                           |
-| `brand-cream` (new)                               | `#f4d9c3` | same      | type on umber                                   |
+| `brand-black` (new)                               | `#1c1917` | same      | the name on a light ground                      |
+| `brand-white` (new)                               | `#fafaf9` | same      | the name on a dark ground                       |
 | `brand-linen` (new)                               | `#f6ecd9` | same      | the light brand ground                          |
-| `brand-ink` (new)                                 | `#26170f` | `#f4d9c3` | the wordmark on product chrome                  |
+| `brand-ink` (new)                                 | `#1c1917` | `#fafaf9` | the wordmark on product chrome                  |
 | `brand-letter`                                    | removed   | removed   | existed for the `r.`                            |
 
 - `fontFamily.brand` (`:228`) is removed. The `wordmark` type role (`:375-379`, used through
@@ -395,7 +405,7 @@ Keep sharp at density 384.
 - **Tests** (`tokens.test.ts`). Rewrite `:63-72`: `accent` is an override with the value
   `#15803d`; `accent-on` is still absent, and white scores at least 4.5:1 on the accent of each
   theme. Add to the text-on-ground pairs: `brand-umber` on `brand-linen`, `brand-charcoal` on
-  `brand-linen`, `brand-cream` on `brand-umber`, `brand-ink` on `bg` and on `surface`.
+  `brand-linen`, `brand-black` on `brand-linen`, `brand-white` on `brand-umber`, `brand-ink` on `bg` and on `surface`.
 - Then `pnpm gen:theme` (the CSS is gitignored) and `pnpm check:token-fallbacks`.
 
 ### 5.7 Hand-written copies of the fill — sweep
@@ -454,7 +464,7 @@ No line of the card is accent green.
 
 As `09-in-use.png`, "Store tile": 440×280, ground `brand-umber`, the stacked lockup centred:
 `bird-contour-light.svg` 202 px wide, then `Movar` in the display family 800 at 40 px, tracking
-−2%, `brand-cream`, 14 px below the bird. No tagline, no accent dot. The stacked lockup stays
+−2%, `brand-white`, 14 px below the bird. No tagline, no accent dot. The stacked lockup stays
 local to this file until a second surface needs it. Then
 `pnpm --filter @movar/extension screenshots` rewrites `store-assets/chrome/promo-tile-440x280.png`.
 

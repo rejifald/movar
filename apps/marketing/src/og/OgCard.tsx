@@ -1,5 +1,6 @@
 import type { CSSProperties, JSX } from 'react';
 
+import { BRAND_NAME } from '@movar/brand';
 import { colorLight, fontFamily } from '@movar/theme';
 import { BrandLockup } from '@movar/ui';
 import birdUrl from '@movar/logo/svg/bird-plain.svg?url';
@@ -27,14 +28,14 @@ export interface OgCardProps {
  * palette (`color.light.*`): social network crawlers don't honour
  * `prefers-color-scheme`, so a dark-mode visitor would otherwise see the link
  * preview captured against a dark surface nobody else sees. The card draws no
- * accent colour: umber type and the kestrel on a linen ground.
+ * accent colour: a near-black name, umber type and the kestrel on a linen ground.
  */
 export function OgCard({ lang = 'en' }: Readonly<OgCardProps>): JSX.Element {
   const t = strings[lang].og;
   return (
     <div style={frameStyle}>
       <div style={lockupStyle}>
-        <BrandLockup size={LOCKUP_SIZE} tone="on-light" />
+        <BrandLockup size={LOCKUP_SIZE} name={BRAND_NAME[lang]} tone="on-light" />
       </div>
 
       <div style={taglineStackStyle}>

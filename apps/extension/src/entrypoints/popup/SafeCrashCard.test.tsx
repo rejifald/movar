@@ -27,6 +27,7 @@ describe('SafeCrashCard', () => {
     document.documentElement.lang = 'uk';
     render(<SafeCrashCard />);
 
+    expect(screen.getByText('Мовар')).toBeTruthy();
     expect(screen.getByText(messagesUk.errorBoundary.title)).toBeTruthy();
     expect(screen.getByRole('button', { name: messagesUk.errorBoundary.reload })).toBeTruthy();
   });

@@ -212,7 +212,7 @@ Standard Ukrainian orthography. «інтервʼю», «зв'язок» (with ʼ
 
 _Google_, _YouTube_, _Chrome_, _Firefox_, _Edge_, _Safari_, _CLD2_, _CLD3_, _fastText_, _Wikipedia_, _Wikidata_ stay in Latin inside UA strings. Tech tokens (_Accept-Language_, _hl=_, _cr=_, locale codes _ru_, _uk_, _be_, _pl_) in mono.
 
-**The brand is the exception, and it declines.** «Мовар», «Мовара» («Після Мовара»). UA copy uses the transliteration exclusively — 160 occurrences in `apps/marketing/src/i18n.ts` against zero Latin _Movar_ in Ukrainian prose. The Latin form survives only in identifiers (`withMovar:`), EN strings, and the wordmark, which is a glyph rather than text.
+**The brand is the exception, and it declines.** «Мовар», «Мовара» («Після Мовара»). UA copy uses the transliteration exclusively — 160 occurrences in `apps/marketing/src/i18n.ts` against zero Latin _Movar_ in Ukrainian prose. The Latin form survives only in identifiers (`withMovar:`) and EN strings. The wordmark beside the logo follows the same rule: «Мовар» on a Ukrainian surface, _Movar_ on an English one (`BRAND_NAME` in `@movar/brand`).
 
 ### 4.8 Lowercase nationality / language adjectives
 

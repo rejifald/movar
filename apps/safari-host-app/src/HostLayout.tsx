@@ -1,8 +1,9 @@
 import { useRef } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { BRAND_NAME } from '@movar/brand';
 import { BrandLockup } from '@movar/ui';
-import type { HostMessages } from './i18n';
+import type { HostLocale, HostMessages } from './i18n';
 
 /**
  * The host shell's structural chrome — the fixed brand app-bar, the bottom
@@ -32,6 +33,8 @@ export interface HostTabDef<TabId extends string> {
 export interface HostLayoutProps<TabId extends string> {
   /** Host-shell catalogue — the tab labels the bar renders. */
   messages: HostMessages;
+  /** The locale `messages` was resolved with; picks the name's spelling. */
+  locale: HostLocale;
   /** The tab bar's entries, in bar order. */
   tabs: readonly HostTabDef<TabId>[];
   /** The currently-selected tab id. */
@@ -65,6 +68,7 @@ export interface HostLayoutProps<TabId extends string> {
  */
 export function HostLayout<TabId extends string>({
   messages,
+  locale,
   tabs,
   active,
   onSelect,
@@ -74,7 +78,7 @@ export function HostLayout<TabId extends string>({
 }: Readonly<HostLayoutProps<TabId>>): JSX.Element {
   return (
     <>
-      {showBrand ? <BrandBar /> : null}
+      {showBrand ? <BrandBar locale={locale} /> : null}
       {showTabs ? (
         <TabBar tabs={tabs} messages={messages} active={active} onSelect={onSelect} />
       ) : null}
@@ -92,16 +96,16 @@ export function HostLayout<TabId extends string>({
 const BRAND_HEAD_SIZE_PX = 40;
 
 /**
- * The fixed top app-bar — the kestrel head and the "Movar" name, as the shared
+ * The fixed top app-bar — the kestrel head and the name in the app's language, as the shared
  * `BrandLockup` (tone `auto`, so the name follows the colour scheme). Rendered
  * only when the caller passes `showBrand` (the About tab on every platform
  * except macOS, which takes its "Movar" from the native window title bar); the
  * functional tabs go without it.
  */
-function BrandBar(): JSX.Element {
+function BrandBar({ locale }: Readonly<{ locale: HostLocale }>): JSX.Element {
   return (
     <header className="appbar">
-      <BrandLockup size={BRAND_HEAD_SIZE_PX} />
+      <BrandLockup size={BRAND_HEAD_SIZE_PX} name={BRAND_NAME[locale]} />
     </header>
   );
 }

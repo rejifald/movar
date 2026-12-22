@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { ChevronDown, Menu, X } from 'lucide-react';
 
+import { BRAND_NAME } from '@movar/brand';
 import { headerEntries, isHeaderGroup } from '../lib/header-links';
 import { strings, localeHomeHref } from '../i18n';
 import type { Locale } from '../i18n';
@@ -51,7 +52,7 @@ function HeaderMock({ lang = 'en', browser = 'chrome' }: Readonly<MockProps>): J
         <a href={home} className="flex items-center gap-2">
           <img src="/icon.svg" alt="" width={28} height={28} />
           <span className="font-display tracking-display text-brand-ink text-lg font-extrabold">
-            Movar
+            {BRAND_NAME[lang]}
           </span>
         </a>
         <nav className="text-ink-soft hidden items-center gap-x-5 text-sm sm:flex">

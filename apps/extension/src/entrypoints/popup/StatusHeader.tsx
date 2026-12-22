@@ -15,6 +15,7 @@ import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import type { LanguageCode } from '@movar/lang-detect';
 import type { MovarSettings } from '@movar/settings';
+import { BRAND_NAME } from '@movar/brand';
 import { iconSize } from '@movar/theme';
 import { BrandLockup, Button, Text } from '@movar/ui';
 import type { HiddenSummary } from '../../lib/messaging';
@@ -236,10 +237,10 @@ function crashView(t: Messages, onReload: () => void): HeroView {
  *  just clicked the Movar toolbar icon; see StatusHeader), but a crashed popup
  *  keeps a brand band so it still reads as Movar when its status hero can't
  *  render. */
-function BrandBar() {
+function BrandBar({ locale }: Readonly<{ locale: ResolvedLocale }>) {
   return (
     <header className="border-border flex items-center gap-3 border-b px-5 py-4">
-      <BrandLockup size={20} />
+      <BrandLockup size={20} name={BRAND_NAME[locale]} />
     </header>
   );
 }
@@ -303,7 +304,7 @@ export function StatusHeader({
   if (crashed) {
     return (
       <>
-        <BrandBar />
+        <BrandBar locale={locale} />
         <section className="border-border border-b px-5 py-5">
           <HeroBody
             view={crashView(t, actions.onReloadTab)}

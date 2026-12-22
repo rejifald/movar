@@ -171,11 +171,9 @@ describe('LogoRow', () => {
     expect(name?.props.style['fontSize']).toBe(layout.logo.fontSize);
   });
 
-  it('colours the name with the brand ink of its tone, not the headline ink', () => {
-    expect(colourOf('light')).toBe('#26170f');
-    expect(colourOf('dark')).toBe('#f4d9c3');
-    expect(colourOf('light')).not.toBe(PALETTE.light.ink);
-    expect(colourOf('dark')).not.toBe(PALETTE.dark.ink);
+  it('colours the name near black on light and near white on dark', () => {
+    expect(colourOf('light')).toBe('#1c1917');
+    expect(colourOf('dark')).toBe('#fafaf9');
   });
 
   it('reads the head from @movar/logo', async () => {

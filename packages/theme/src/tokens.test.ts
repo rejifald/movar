@@ -176,7 +176,8 @@ const TEXT_ON: readonly { text: ColorToken; on: readonly ColorToken[] }[] = [
   { text: 'danger-on', on: ['danger'] },
   { text: 'brand-umber', on: ['brand-linen'] },
   { text: 'brand-charcoal', on: ['brand-linen'] },
-  { text: 'brand-cream', on: ['brand-umber'] },
+  { text: 'brand-black', on: ['brand-linen'] },
+  { text: 'brand-white', on: ['brand-umber'] },
   { text: 'brand-ink', on: ['bg', 'surface'] },
 ];
 
@@ -189,6 +190,17 @@ const PROSE_TEXT: readonly ColorToken[] = [
   'ink-strong',
   'accent-text',
 ];
+
+describe('the name beside the logo', () => {
+  it('is the near-black or near-white ink of its ground', () => {
+    expect(colorLight['brand-ink']).toBe(colorLight['ink-strong']);
+    expect(colorDark['brand-ink']).toBe(colorDark['ink-strong']);
+    for (const palette of [colorLight, colorDark]) {
+      expect(palette['brand-black']).toBe(colorLight['ink-strong']);
+      expect(palette['brand-white']).toBe(colorDark['ink-strong']);
+    }
+  });
+});
 
 describe('text contrast', () => {
   for (const [theme, palette] of [

@@ -10,7 +10,7 @@ describe('BrandLockup', () => {
     [20, '12.4px', '5px'],
     [64, '39.68px', '16px'],
   ])('sizes the name and the gap from a %i px head', (size, fontSize, gap) => {
-    const { container } = render(<BrandLockup size={size} />);
+    const { container } = render(<BrandLockup size={size} name="Movar" />);
 
     expect(screen.getByText('Movar').style.fontSize).toBe(fontSize);
     expect((container.firstElementChild as HTMLElement).style.gap).toBe(gap);
@@ -18,24 +18,24 @@ describe('BrandLockup', () => {
 
   it.each([
     ['auto', 'text-brand-ink'],
-    ['on-light', 'text-brand-umber'],
-    ['on-dark', 'text-brand-cream'],
+    ['on-light', 'text-brand-black'],
+    ['on-dark', 'text-brand-white'],
   ] as const)('colours the name for tone %s', (tone, className) => {
-    render(<BrandLockup size={20} tone={tone} />);
+    render(<BrandLockup size={20} name="Movar" tone={tone} />);
 
     expect(screen.getByText('Movar').classList.contains(className)).toBe(true);
   });
 
-  it('shows Movar by default and lets name override it', () => {
-    const { rerender } = render(<BrandLockup size={20} />);
+  it('sets the name it is given', () => {
+    const { rerender } = render(<BrandLockup size={20} name="Movar" />);
     expect(screen.getByText('Movar')).toBeTruthy();
 
-    rerender(<BrandLockup size={20} name="Other" />);
-    expect(screen.getByText('Other')).toBeTruthy();
+    rerender(<BrandLockup size={20} name="Мовар" />);
+    expect(screen.getByText('Мовар')).toBeTruthy();
   });
 
   it('hides the head from assistive technology and leaves the name as the text', () => {
-    const { container } = render(<BrandLockup size={20} />);
+    const { container } = render(<BrandLockup size={20} name="Movar" />);
     const head = container.querySelector('img');
 
     expect(head?.getAttribute('alt')).toBe('');

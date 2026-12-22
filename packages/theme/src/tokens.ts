@@ -83,14 +83,18 @@ export const colorLight = {
   'danger-surface': '#fef2f2',
   'danger-on': '#ffffff',
 
-  /* Brand palette. The first four are fixed grounds and type colours that do not
-   * follow the theme: umber and charcoal are type on linen, cream is type on
-   * umber. `brand-ink` is the wordmark on product chrome, so it flips. */
+  /* Brand palette. The first five are fixed grounds and type colours that do not
+   * follow the theme: umber and charcoal are type on linen, umber and linen are
+   * grounds. The name beside the logo is near black or near white, never brown
+   * or cream: `brand-black` on a light ground, `brand-white` on a dark one (the
+   * two `ink-strong` values). `brand-ink` is the same name on product chrome, so
+   * it flips. */
   'brand-umber': '#26170f',
   'brand-charcoal': '#4f443e',
-  'brand-cream': '#f4d9c3',
+  'brand-black': '#1c1917',
+  'brand-white': '#fafaf9',
   'brand-linen': '#f6ecd9',
-  'brand-ink': '#26170f',
+  'brand-ink': '#1c1917',
 } as const;
 
 /** Every semantic color token name. */
@@ -148,7 +152,7 @@ export const colorDarkOverrides = {
   'danger-deep': '#fca5a5' /* emphasis text on --danger-surface */,
   'danger-soft': '#7f1d1d' /* deep red, solid backgrounds */,
   'danger-surface': '#2a1414' /* dark red-tinted panel bg */,
-  'brand-ink': '#f4d9c3' /* cream: the wordmark on dark chrome */,
+  'brand-ink': '#fafaf9' /* the name on dark chrome */,
 } as const satisfies Partial<Record<ColorToken, string>>;
 
 /**
@@ -201,9 +205,10 @@ export const colorDark = {
   'danger-on': '#0c0a09',
   'brand-umber': '#26170f',
   'brand-charcoal': '#4f443e',
-  'brand-cream': '#f4d9c3',
+  'brand-black': '#1c1917',
+  'brand-white': '#fafaf9',
   'brand-linen': '#f6ecd9',
-  'brand-ink': '#f4d9c3',
+  'brand-ink': '#fafaf9',
 } as const satisfies Record<ColorToken, string>;
 
 /** Both themes together, for consumers that genuinely need both. References

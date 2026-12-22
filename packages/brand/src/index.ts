@@ -64,6 +64,16 @@ export const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61591986419
 export type SiteLocale = 'en' | 'uk';
 
 /**
+ * The product's name, per language. It is a Ukrainian word, so Ukrainian
+ * surfaces write it in Cyrillic and English ones in Latin (docs/copy.md §7.2),
+ * the wordmark beside the logo included.
+ */
+export const BRAND_NAME = {
+  en: 'Movar',
+  uk: 'Мовар',
+} as const satisfies Record<SiteLocale, string>;
+
+/**
  * A released version — `1.6.2`, optionally with a pre-release suffix.
  *
  * Anything else has no entry on the page to anchor to: the extension renders

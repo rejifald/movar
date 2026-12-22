@@ -237,6 +237,20 @@ fixed build, so a retry would only hide a real race.
   pre-settle frame and look exactly like a regression. Wait for a signal that exists only once
   settled (e.g. the filter switch `toBeChecked()`). A visual failure with no UI change is a
   timing race first: fix the wait, don't regenerate.
+- **An update run can write a later frame than the one you checked.** A comparison usually
+  needs one shot; `--update-snapshots=all` keeps shooting until two in a row match and writes
+  the last, which under emulation can be many seconds later. Anything still moving then ends up
+  in the baseline with the run green. In 2026-09 and 2026-12 that put the marketing home page's
+  hero demo on the wrong tab: it steps every 4.5 s unless `prefers-reduced-motion` is set, and
+  it never was. Three rules follow:
+  - **Set reduced motion through `contextOptions: { reducedMotion: 'reduce' }`** or
+    `page.emulateMedia()`. Playwright has no top-level `use.reducedMotion` and ignores unknown
+    `use` keys silently. TypeScript does reject them, so every `playwright.*.ts` is in
+    `apps/e2e/tsconfig.json`.
+  - **Check that the page is at rest after the capture as well as before**
+    (`captureAtRest` in `marketing.visual.spec.ts`).
+  - **Read state that cycles once, never with a retrying assertion.** `toHaveAttribute` waited
+    for the demo to come back round to its first tab, then passed.
 
 ---
 

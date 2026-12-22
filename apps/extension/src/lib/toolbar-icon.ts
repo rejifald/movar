@@ -27,7 +27,9 @@ import { getSettings } from './settings';
 import { readSiteAccess } from './site-access';
 import { resolveActionIconState } from './status-resolver';
 
-/** Accent/forest for the count badge — matches the `blocking` badge disc. */
+/** Forest 700 for the count badge: the theme's DARK accent, not its light one
+ *  (`#166534`). The badge has one colour for light and dark toolbars, and the
+ *  darker green sinks into a dark toolbar. */
 const BADGE_BG = '#15803d';
 
 /** Packaged per-state PNG paths (written by scripts/generate-icons.mts into

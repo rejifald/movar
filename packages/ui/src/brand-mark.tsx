@@ -29,6 +29,11 @@ export interface BrandMarkProps {
   title?: string;
 }
 
+/** The solid mark's dot: forest 700, fixed rather than `var(--accent)`. The dot sits
+ *  on a near-black tile on light screens, where the light accent (`#166534`) is too
+ *  dark to see. Same value as the rasterised icons, so every "r." matches. */
+const BRAND_DOT = '#15803d';
+
 export function BrandMark({
   size = 20,
   outline = false,
@@ -59,7 +64,7 @@ export function BrandMark({
     <BrandMarkSvg size={size} title={title} className={className} letterColor={letterColor}>
       <rect x={6} y={6} width={116} height={116} rx={28} fill="currentColor" />
       <BrandLetter fill="var(--brand-letter, #fff)" />
-      <circle cx={89.6} cy={90.4} r={9.6} fill="var(--accent)" />
+      <circle cx={89.6} cy={90.4} r={9.6} fill={BRAND_DOT} />
     </BrandMarkSvg>
   );
 }

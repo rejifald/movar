@@ -338,7 +338,9 @@ html.platform-mac body.native-chrome {
 }
 
 .brand-dot {
-  fill: var(--accent);
+  /* Forest 700 in both themes, as in `BrandMark`: the light accent is too dark to
+   * see on the near-black tile. */
+  fill: #15803d;
 }
 
 .wordmark {

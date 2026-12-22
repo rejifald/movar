@@ -8,7 +8,7 @@ import type { CSSProperties, ReactElement } from 'react';
 import { DISPLAY_FAMILY } from './fonts.js';
 import { BRAND_DOT, BRAND_LETTER_PATH, BRAND_SQUARE_PATH, BRAND_VIEWBOX } from './logo.js';
 import type { Layout, PhonePlacement, Rect } from './layout.js';
-import { ACCENT, BEZEL_COLOR, PALETTE } from './palette.js';
+import { BEZEL_COLOR, PALETTE } from './palette.js';
 import type { GroundTone } from './palette.js';
 import type { CtaSpec } from './layout.js';
 
@@ -192,7 +192,7 @@ export function Seam(props: {
       rect: captions.after,
       fontSize: captions.fontSize,
       label: props.labels.after,
-      dot: ACCENT,
+      dot: palette.captionAccent,
       ink: palette.ink,
     }),
     h(Caption, {
@@ -321,7 +321,7 @@ export function Cta(props: { cta: CtaSpec; tone: GroundTone }): ReactElement {
           width: chip,
           height: chip,
           borderRadius: chip / 2,
-          backgroundColor: ACCENT,
+          backgroundColor: palette.ctaChip,
         },
       },
       // lucide `arrow-right` (inlined: `lucide` is not a dependency of this package).

@@ -11,7 +11,7 @@ import {
   unknownDevice,
 } from '../src/render/index.js';
 import { colorDarkOverrides, colorLight } from '../../../packages/theme/src/tokens.js';
-import { PALETTE, ACCENT } from '../src/render/palette.js';
+import { PALETTE, ACCENT, ACCENT_ON_DARK } from '../src/render/palette.js';
 import sharp from 'sharp';
 
 const profiles = [...DEVICE_PROFILES, unknownDevice(1000, 1700)];
@@ -109,5 +109,11 @@ describe('palette', () => {
     expect(PALETTE.light.captionDot).toBe(colorLight['ink-soft']);
     expect(PALETTE.dark.captionDot).toBe(colorDarkOverrides['ink-soft']);
     expect(ACCENT).toBe(colorLight.accent);
+    expect(ACCENT_ON_DARK).toBe(colorDarkOverrides.accent);
+    // The accent on a dark ground (ground, or the light tone's pill) takes the dark fill.
+    expect(PALETTE.light.captionAccent).toBe(ACCENT);
+    expect(PALETTE.dark.captionAccent).toBe(ACCENT_ON_DARK);
+    expect(PALETTE.light.ctaChip).toBe(ACCENT_ON_DARK);
+    expect(PALETTE.dark.ctaChip).toBe(ACCENT);
   });
 });

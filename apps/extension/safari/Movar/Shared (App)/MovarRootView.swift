@@ -25,19 +25,13 @@ typealias PlatformView = NSView
 /// how an app ends up looking like a web page wearing a native tab bar.
 enum MovarBrand {
 
-    /// Forest 700, `#15803d` — `@movar/theme`'s `--accent`.
+    /// `@movar/theme`'s `--accent`: `#166534` light, `#15803d` dark.
     ///
-    /// Hand-transcribed rather than generated: the ADR calls for a Swift emitter
-    /// beside `gen-theme-css.mts` so brand cannot fork, and that emitter does not
-    /// exist yet. One constant in one file is the smallest thing to replace when
-    /// it does.
-    ///
-    /// The same value in light and dark, matching the web palette, where `accent`
-    /// is one of the few colours `colorDarkOverrides` leaves alone. The ADR files
-    /// this as an open question — Forest 700 on a near-black background is thin
-    /// for anything text-sized — so this is a deliberate match with the web today
-    /// rather than a decision that dark mode needs nothing.
-    static let accent = Color(red: 21.0 / 255.0, green: 128.0 / 255.0, blue: 61.0 / 255.0)
+    /// The value lives in `MovarPalette.brandFill`, hand-transcribed rather than
+    /// generated: the ADR calls for a Swift emitter beside `gen-theme-css.mts` so
+    /// brand cannot fork, and that emitter does not exist yet. This name stays
+    /// because the tint seams below read it.
+    static let accent = MovarPalette.brandFill
 }
 
 /// The app's root: one list on iOS, a sidebar with a detail pane on macOS.

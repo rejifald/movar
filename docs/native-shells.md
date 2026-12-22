@@ -158,7 +158,7 @@ Type by asking for it.
 
 The **brand core** is what survives:
 
-- **The accent**, `--accent` (Forest 700, `#15803d`) plus `accent-on`. It becomes
+- **The accent**, `--accent` (light `#166534`, dark `#15803d`) plus `accent-on`. It becomes
   the SwiftUI tint, the Material seed, and the WinUI accent override. This is the
   whole of the "brand color change" and it is a first-class API on all three.
   **Caveat found in the first slice:** `.tint()` is macOS 12, and this app ships to
@@ -734,10 +734,10 @@ itself.
   and nothing about what the extension hides.
 - Whether Windows ships the probe in C#/.NET or reuses a Rust core shared with a
   future Linux shell.
-- Whether the native tint tracks `--accent` unchanged in dark mode (as the web
-  palette does — `accent` is one of the few colours `colorDarkOverrides` leaves
-  alone) or lightens the way platform accents normally do. Forest 700 on a
-  near-black background is thin for anything text-sized.
+- Whether the native tint keeps the web palette's dark `--accent` (Forest 700,
+  `#15803d`, as it does today) or lightens further, the way platform accents
+  normally do. Forest 700 on a near-black background is thin for anything
+  text-sized.
 
 ## References
 

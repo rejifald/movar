@@ -20,6 +20,10 @@
  * `detach()` removes every listener and the host. Site CSS can't reach
  * inside the shadow root, so our styling is unconditional.
  *
+ * Keyboard: Tab from an open anchor goes to the action, and from the action on
+ * into the page, see {@link routeTab}. The page's own tab order never holds the
+ * action, so a closed tooltip is not a tab stop.
+ *
  * Visual parity with the React component is enforced by token
  * references (`var(--surface)`, `var(--ink-strong)`, etc.) — both
  * implementations resolve to the same values via the host app's
@@ -254,10 +258,9 @@ interface AttachState {
   isOpen: boolean;
   openTimer: ReturnType<typeof setTimeout> | null;
   closeTimer: ReturnType<typeof setTimeout> | null;
-  /** Set true when we're about to programmatically re-focus the anchor
-   *  after ESC-closing the tooltip. Consumed by the next open() so the
-   *  programmatic focus doesn't reopen what the user just dismissed. */
-  suppressNextOpen: boolean;
+  /** The page's tab stops after the anchor, taken when Tab goes to the action:
+   *  the way on if the anchor is gone by the time the user leaves it. */
+  stopsAfterAnchor: HTMLElement[];
 }
 
 /**
@@ -273,22 +276,15 @@ let globalsInstalled = false;
 
 // ESC dispatches to the tooltip the user is actually on — focus inside the
 // tooltip surface, or on its anchor. A tooltip merely open by hover elsewhere
-// is left alone (it dismisses on mouseleave). When focus was inside the
-// tooltip, returning it to the anchor would re-fire onFocus and reopen what we
-// just closed, so `suppressNextOpen` silences exactly one upcoming open().
+// is left alone (it dismisses on mouseleave).
 const sharedOnKey = (e: KeyboardEvent): void => {
+  if (e.key === 'Tab') routeTab(e);
   if (e.key !== 'Escape') return;
   for (const state of tooltipRegistry) {
     if (!state.isOpen) continue;
-    const focusInTooltip = state.host.contains(document.activeElement);
     const focusOnAnchor =
       state.anchor === document.activeElement || state.anchor.contains(document.activeElement);
-    if (!focusInTooltip && !focusOnAnchor) continue;
-    closeState(state);
-    if (focusInTooltip) {
-      state.suppressNextOpen = true;
-      state.anchor.focus();
-    }
+    if (hasFocusInside(state) || focusOnAnchor) closeState(state);
   }
 };
 
@@ -299,10 +295,105 @@ const sharedOnRelayout = (): void => {
   }
 };
 
+/** Whether focus is on the action, the only thing in the surface that takes it. */
+function hasFocusInside(state: AttachState): boolean {
+  return state.shadow.activeElement !== null;
+}
+
+/** Move focus from the action, which is about to go away, back to the anchor.
+ *  The anchor opens the tooltip on focus, so call this before closing it. */
+function returnFocusToAnchor(state: AttachState): void {
+  if (!hasFocusInside(state)) return;
+  state.anchor.focus();
+  // The site may have hidden or removed the anchor meanwhile.
+  if (hasFocusInside(state)) state.actionBtn?.blur();
+}
+
+/**
+ * Take Tab from an open anchor to the tooltip's action, and from the action on
+ * into the page. The host sits at the end of `document.body`, where the page's
+ * own order would reach the action only after everything else, so the action is
+ * not in that order (`tabIndex = -1`) and this is the one way in.
+ *
+ * Runs at the document, after the site's own handlers, and leaves alone a Tab
+ * they claimed. Ctrl/Cmd+Tab is the browser's; Option+Tab is how Safari reaches
+ * links, so it counts as Tab.
+ */
+function routeTab(e: KeyboardEvent): void {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey) return;
+  for (const state of tooltipRegistry) {
+    if (!state.isOpen) continue;
+    if (hasFocusInside(state)) {
+      leaveAction(state, e);
+      return;
+    }
+    if (state.anchor === document.activeElement && !e.shiftKey) {
+      enterAction(state, e);
+      return;
+    }
+  }
+}
+
+/**
+ * Tab from the anchor. When the next stop is another tooltip's anchor, the key
+ * stays the browser's: neighbouring languages keep one Tab between them, and a
+ * menu that closes when focus leaves it doesn't close on its first link. Their
+ * tooltips offer the same action, so the last one leads to it.
+ */
+function enterAction(state: AttachState, e: KeyboardEvent): void {
+  if (state.actionBtn === null) return;
+  const stops = tabStopsAfter(state.anchor);
+  const next = stops.find((stop) => isRendered(stop));
+  for (const other of tooltipRegistry) {
+    if (other.anchor === next && other.actionBtn !== null) return;
+  }
+  state.stopsAfterAnchor = stops;
+  state.actionBtn.focus();
+  // A focus trap may have pulled focus straight back. Claiming the key then
+  // would pin the user to the anchor.
+  if (hasFocusInside(state)) e.preventDefault();
+}
+
+/**
+ * Tab from the action. Back stops on the anchor. Forward gives the anchor focus
+ * and leaves the key to the browser, which goes on from there in the page's
+ * exact order.
+ *
+ * An anchor in a menu that closed behind the focus can't take it. Then the first
+ * stop after it does: forward ends there, and back is the browser's from there.
+ */
+function leaveAction(state: AttachState, e: KeyboardEvent): void {
+  state.anchor.focus();
+  const isOnAnchor = !hasFocusInside(state);
+  for (const stop of state.stopsAfterAnchor) {
+    if (!hasFocusInside(state)) break;
+    stop.focus();
+  }
+  if (!hasFocusInside(state) && isOnAnchor === e.shiftKey) e.preventDefault();
+}
+
+const TAB_STOPS =
+  'a[href], area[href], button, input, select, textarea, summary, iframe, [contenteditable], [tabindex]';
+
+/** What Tab can stop on after `anchor`, in document order, rendered or not. */
+function tabStopsAfter(anchor: HTMLElement): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(TAB_STOPS)].filter(
+    (el) =>
+      (anchor.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      el.tabIndex >= 0 &&
+      !el.matches(':disabled'),
+  );
+}
+
+function isRendered(el: HTMLElement): boolean {
+  return el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+}
+
 /** Close `state`'s tooltip, leaving it attached and re-openable. Shared by the
  *  per-attach `close` closure and the registry's ESC handler so both go through
  *  one place. */
 function closeState(state: AttachState): void {
+  returnFocusToAnchor(state);
   cancelTimers(state);
   if (!state.isOpen) return;
   state.isOpen = false;
@@ -402,6 +493,8 @@ export function attachTooltip(anchor: HTMLElement, opts: TooltipOptions): Toolti
     actionBtn.type = 'button';
     actionBtn.className = 'action';
     actionBtn.textContent = opts.action.label;
+    // Reached through routeTab, never through the page's own tab order.
+    actionBtn.tabIndex = -1;
     actionsEl.append(actionBtn);
     surface.append(actionsEl);
   }
@@ -425,15 +518,11 @@ export function attachTooltip(anchor: HTMLElement, opts: TooltipOptions): Toolti
     isOpen: false,
     openTimer: null,
     closeTimer: null,
-    suppressNextOpen: false,
+    stopsAfterAnchor: [],
   };
 
   const open = (): void => {
     cancelTimers(state);
-    if (state.suppressNextOpen) {
-      state.suppressNextOpen = false;
-      return;
-    }
     if (state.isOpen) return;
     state.isOpen = true;
     reposition(state, anchor, placement);
@@ -450,15 +539,15 @@ export function attachTooltip(anchor: HTMLElement, opts: TooltipOptions): Toolti
   };
   const scheduleClose = (): void => {
     cancelTimers(state);
-    state.closeTimer = setTimeout(close, HOVER_CLOSE_DELAY_MS);
+    state.closeTimer = setTimeout(() => {
+      // Focus on the action holds the tooltip open, wherever the pointer went.
+      if (!hasFocusInside(state)) close();
+    }, HOVER_CLOSE_DELAY_MS);
   };
 
   // The shared registry handlers drive close/reposition through the standalone
   // `closeState` / `reposition` helpers (they read `state.anchor`/`placement`),
-  // so no per-attach closures need storing. The shared ESC handler closes the
-  // focused tooltip and returns focus to its anchor when focus was inside the
-  // surface — `host.contains(document.activeElement)` detects that because focus
-  // inside an open shadow root surfaces as the host in `document.activeElement`.
+  // so no per-attach closures need storing.
 
   // Anchor listeners. Hover + focus open; mouseleave/blur close (with delay
   // so the cursor can reach the tooltip itself without dismissing).
@@ -504,7 +593,9 @@ export function attachTooltip(anchor: HTMLElement, opts: TooltipOptions): Toolti
   // callers choose the right post-action behaviour.
   const handle: TooltipHandle = {
     detach() {
-      cancelTimers(state);
+      // A mouse press leaves focus on the action too; only the keyboard user
+      // needs their place in the page back.
+      if (actionBtn?.matches(':focus-visible') === true) returnFocusToAnchor(state);
       anchor.removeEventListener('mouseenter', onMouseEnter);
       anchor.removeEventListener('mouseleave', onMouseLeave);
       anchor.removeEventListener('focus', onFocus);
@@ -513,12 +604,15 @@ export function attachTooltip(anchor: HTMLElement, opts: TooltipOptions): Toolti
       // Leaving the registry tears the globals down once the last tooltip goes.
       unregisterTooltip(state);
       host.remove();
+      // Last, because the action's blur on the way out starts a close timer.
+      cancelTimers(state);
     },
     host,
   };
   host[HANDLE_KEY] = handle;
   if (actionBtn && opts.action) {
     const action = opts.action;
+    actionBtn.addEventListener('blur', scheduleClose);
     actionBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       e.preventDefault();

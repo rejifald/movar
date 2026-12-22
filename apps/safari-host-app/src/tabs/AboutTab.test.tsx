@@ -150,9 +150,9 @@ describe('AboutTab — enablement banner (host-state driven)', () => {
 
   it('iOS — draws the Movar chip mark 16 px square', () => {
     render(<AboutTab messages={messagesEn} locale="en" state={ios} />);
-    const mark = screen.getByText(messagesEn.chips.movar).querySelector<HTMLElement>('.ico');
-    expect(mark?.style.width).toBe('16px');
-    expect(mark?.style.height).toBe('16px');
+    const mark = screen.getByText(messagesEn.chips.movar).querySelector('img');
+    expect(mark?.getAttribute('width')).toBe('16');
+    expect(mark?.getAttribute('height')).toBe('16');
   });
 
   it('iOS ≤17 — drops the "Apps" hop but keeps the Movar chip + the action', () => {

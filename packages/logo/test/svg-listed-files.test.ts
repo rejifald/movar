@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { GLYPH_FILES, HEAD_FILES, LOGO_FILES, SQUARE_FILES } from './logo-files';
+import { HEAD_FILES, LOGO_FILES } from './logo-files';
 
 const SVG_DIRECTORY = nodePath.join(nodePath.dirname(fileURLToPath(import.meta.url)), '..', 'svg');
 
@@ -27,11 +27,7 @@ describe('listed logo files', () => {
     expect(HEAD_FILES).toHaveLength(7);
   });
 
-  it('lists two glyph files', () => {
-    expect(GLYPH_FILES).toHaveLength(2);
-  });
-
-  it.each(SQUARE_FILES)('%s has a square viewBox', (name) => {
+  it.each(HEAD_FILES)('%s has a square viewBox', (name) => {
     const box = rootViewBox(readFileSync(nodePath.join(SVG_DIRECTORY, name), 'utf8'));
 
     expect(box).toHaveLength(4);

@@ -78,9 +78,9 @@ const FEATURE_ICONS: readonly LucideIcon[] = [Globe, ArrowLeftRight, EyeOff];
  *  the iOS enablement path shows the "Apps" hop only from this major up. */
 const IOS_APPS_SECTION_MAJOR = 18;
 
-/** The Movar chip's mark, px: the brandbook's minimum for the one-colour mark, so
- *  it is larger than the lucide icons the stylesheet sizes in the other chips. */
-const MONO_MARK_MIN_SIZE = 16;
+/** The Movar chip's mark, px: the smallest size the head is drawn at, so it is larger
+ *  than the lucide icons the stylesheet sizes in the other chips. */
+const CHIP_MARK_SIZE = 16;
 
 export function AboutTab({ messages, locale, state }: Readonly<AboutTabProps>): JSX.Element {
   const { about } = messages;
@@ -212,7 +212,7 @@ function StatusBanner({
       { icon: <Puzzle className="ico" aria-hidden="true" />, label: chips.extensions },
       // The extension's own row — the Movar mark, as it appears in the list.
       {
-        icon: <BrandMark variant="glyph" size={MONO_MARK_MIN_SIZE} className="ico" />,
+        icon: <BrandMark size={CHIP_MARK_SIZE} />,
         label: chips.movar,
       },
     ];

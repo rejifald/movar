@@ -44,7 +44,7 @@ Source of truth is `packages/theme/src/tokens.ts` — never hand-edit generated 
 
 The kestrel is the `@movar/logo` package (`packages/logo/svg/*`): SVG files
 consumed as images, never inlined, recoloured or drawn on. React surfaces draw it
-through `BrandMark` (the head, or the one-colour glyph) and `BrandLockup` (the
+through `BrandMark` (the head) and `BrandLockup` (the
 head with the name, «Мовар» or "Movar" by locale) from `@movar/ui`. Which file goes where, the sizes and the
 lockup rule are in `docs/design/kestrel-brand/anatomy.md`; the brand colours are
 the `brand-*` tokens in `packages/theme/src/tokens.ts`.

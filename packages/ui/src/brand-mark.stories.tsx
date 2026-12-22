@@ -49,25 +49,3 @@ export const HeadOnDark: Story = {
 export const Decorative: Story = {
   args: { size: 64 },
 };
-
-const GLYPH_SIZES = { small: 16, large: 32 } as const;
-
-function GlyphRow({ textClassName }: Readonly<{ textClassName: string }>) {
-  return (
-    <div className={cn(textClassName, 'flex items-end gap-6 p-6')}>
-      {Object.values(GLYPH_SIZES).map((size) => (
-        <BrandMark key={size} variant="glyph" size={size} title="Movar" />
-      ))}
-    </div>
-  );
-}
-
-/** The one-colour glyph at 16 and 32, in the strong text colour. */
-export const GlyphInk: Story = {
-  render: () => <GlyphRow textClassName="text-ink-strong" />,
-};
-
-/** The same glyph in the accent colour: it takes whatever text colour it sits in. */
-export const GlyphAccent: Story = {
-  render: () => <GlyphRow textClassName="text-accent" />,
-};

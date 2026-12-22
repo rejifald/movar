@@ -37,47 +37,4 @@ describe('BrandMark', () => {
     expect(image?.getAttribute('width')).toBe('48');
     expect(image?.getAttribute('height')).toBe('48');
   });
-
-  describe('glyph variant', () => {
-    // jsdom drops `mask` declarations it does not know, so the cut is read from the
-    // `style` attribute text, which keeps whatever React serialised.
-    const renderGlyph = (props: { size?: number; title?: string }) =>
-      render(<BrandMark variant="glyph" {...props} />).container.firstElementChild as HTMLElement;
-
-    it.each([undefined, 16, 23])('with size %s takes the small cut', (size) => {
-      const glyph = renderGlyph(size === undefined ? {} : { size });
-      const maskText = `${glyph.getAttribute('style')} ${glyph.style.cssText}`;
-
-      expect(maskText).toContain('glyph-small');
-    });
-
-    it.each([24, 32])('with size %i takes the large cut', (size) => {
-      const maskText = `${renderGlyph({ size }).getAttribute('style')}`;
-
-      expect(maskText).toContain('glyph.svg');
-      expect(maskText).not.toContain('glyph-small');
-    });
-
-    it('sets no size of its own when size is omitted', () => {
-      const glyph = renderGlyph({});
-
-      expect(glyph.style.width).toBe('');
-      expect(glyph.style.height).toBe('');
-    });
-
-    it('is that many px square when size is given', () => {
-      const glyph = renderGlyph({ size: 32 });
-
-      expect(glyph.style.width).toBe('32px');
-      expect(glyph.style.height).toBe('32px');
-    });
-
-    it('is hidden without a title and named with one', () => {
-      expect(renderGlyph({}).getAttribute('aria-hidden')).toBe('true');
-      cleanup();
-
-      renderGlyph({ title: 'Movar' });
-      expect(screen.getByRole('img', { name: 'Movar' })).toBeTruthy();
-    });
-  });
 });

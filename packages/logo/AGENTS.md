@@ -16,19 +16,15 @@ a surface that needs it imports a file from here.
 | `head-tile-umber.svg`    | the head on a full-bleed umber tile       | the app icon's dark slot                                            |
 | `head-tinted.svg`        | the head for the tinted app icon          | the app icon's tinted slot                                          |
 | `head-idle.svg`          | the head, idle                            | the diagnostics extension's icons                                   |
-| `glyph.svg`              | the head in one flat colour               | `BrandMark`'s `glyph` variant at 24 px and up, as a CSS mask        |
-| `glyph-small.svg`        | the same, the eye's glint dropped         | `BrandMark`'s `glyph` variant under 24 px (16 to 24), as a CSS mask |
 | `bird-plain.svg`         | the whole bird                            | the social card, where it has 240 px of width or more               |
 | `bird-contour-light.svg` | the whole bird, contour, for dark grounds | the store promo tile                                                |
 
-The two `glyph` files carry no colour of their own (`fill="currentColor"`, an
-internal `<mask>`): the caller's text colour comes through a CSS mask, so unlike
-every other file they are used as a mask, not shown as an image. They are cut
-from the designer's own shapes: a derived file may recolour one of them, leave
-it open or remove it, and never adds or changes one.
+A derived file may recolour one of the designer's shapes, leave it open or remove
+it. It never adds a shape and never changes one.
 
 The bird is never cropped, boxed, mirrored, tilted or recoloured, and appears
-only where it has 240 px of width.
+only where it has 240 px of width. The store promo tile (196 px) is the one
+exception.
 
 ## Boundaries & invariants
 
@@ -43,7 +39,7 @@ only where it has 240 px of width.
   asserts it over every `.svg` in `svg/`.
 - **The table above is the list.** `test/logo-files.ts` holds the same names in
   one constant; `test/svg-listed-files.test.ts` asserts each exists and that the
-  seven `head-*` files and the two `glyph` files have a square `viewBox`. A file in `svg/` that is not
+  seven `head-*` files have a square `viewBox`. A file in `svg/` that is not
   listed does not fail it.
 - **No path crosses a package boundary.** Consumers name a file through the
   package specifier, never through `../../packages/logo/…`.

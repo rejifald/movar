@@ -447,6 +447,13 @@ enum HostStrings {
         optional("audit.rule.\(rule)")
     }
 
+    /// The neutral headline for a rule that reported only unscored findings, or
+    /// `nil` for a rule that keeps its title there too. Generated alongside
+    /// `auditRuleTitle`, in both locales.
+    static func auditUnscoredRuleTitle(_ rule: String) -> String? {
+        optional("audit.ruleUnscored.\(rule)")
+    }
+
     /// A catalogue family's section heading, or `nil` when this build has no
     /// wording for it.
     ///

@@ -286,14 +286,17 @@ jobs:
   # `.github/rulesets/main-metrics-gate.json`). Aggregating the PR-gating jobs
   # here means branch protection references ONE stable context: add, rename, or
   # split a job and only this `needs:` list changes — the ruleset never has to.
-  # Runs even when a dependency fails or is skipped (`if: !cancelled()`) and fails
-  # iff any listed job failed or was cancelled. `!cancelled()` rather than
+  # Runs even when a dependency fails or is skipped (`if: !cancelled()`) and
+  # passes only when every listed job ended `success` or `skipped`. It is an
+  # allow-list on purpose: GitHub has more results than `failure` and
+  # `cancelled` (a job no runner ever acquires reports `abandoned`), and a list
+  # of bad ones lets every other value through. `!cancelled()` rather than
   # `always()`: when the whole run is cancelled the gate is cancelled too (which
   # still blocks a merge) instead of spending a runner to fail. Skipped jobs are
-  # treated as
-  # non-blocking. The full pre-submission suite (`pnpm verify:release`) is NOT a
-  # dependency: it runs post-merge in its own `verify-release.yml` on pushes to
-  # main, so it never shows up as a PR check at all.
+  # treated as non-blocking. The full pre-submission suite
+  # (`pnpm verify:release`) is NOT a dependency: it runs post-merge in its own
+  # `verify-release.yml` on pushes to main, so it never shows up as a PR check
+  # at all. `scripts/ci-gate.test.sh` runs the step below against each result.
   #
   # "The ruleset never has to change" is load-bearing, not just tidy: the live
   # GitHub ruleset is applied BY HAND (`gh api -X PUT`, see docs/metrics-gate.md
@@ -312,13 +315,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require every gating job to have passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
         run: |
-          results='${{ join(needs.*.result, ',') }}'
-          echo "dependency results: $results"
-          case "$results" in
-            *failure* | *cancelled*)
-              echo "::error::a required CI job failed or was cancelled ($results)"
-              exit 1
-              ;;
-          esac
+          echo "dependency results: $RESULTS"
+          if [[ ! "$RESULTS" =~ ^(success|skipped)(,(success|skipped))*$ ]]; then
+            echo "::error::a required CI job ended neither success nor skipped ($RESULTS)"
+            exit 1
+          fi
           echo "all required CI jobs passed (skipped jobs are non-blocking)"

@@ -44,7 +44,7 @@ import {
   onSnoozeChange,
 } from './pause';
 import { clearPickerChoice, getPickerChoice, recordPickerChoice } from './session-choice';
-import { getSettings, onSettingsChange, setSettings } from './settings';
+import { createSettingsWriter, getSettings, onSettingsChange } from './settings';
 import { applyStrategy, isInSearchParamsScope } from './strategy';
 import type { StrategyContext } from './strategy';
 import { hostMatchesAllowlist } from './host-match';
@@ -391,17 +391,16 @@ async function buildContentModificationContext(
   };
 }
 
+const settingsWriter = createSettingsWriter();
+
 /** Persist 'hide' as the standing conceal-mode preference — invoked by a blur
- *  curtain's "Hide all" action via the content-modification context. Reads the
- *  latest settings before writing rather than the apply-tick snapshot (which may
- *  be stale by the time the user clicks), so it can't clobber an unrelated
- *  change. The storage-change listener mirrors the new mode back into this page
+ *  curtain's "Hide all" action via the content-modification context. Sends just
+ *  this one field to the worker's settings queue, so it can't clobber an
+ *  unrelated change. The storage-change listener mirrors the new mode back into this page
  *  (settings-reaction → re-apply); the curtain action already escalated the
  *  visible cards synchronously, so this just makes the choice durable. */
 async function persistConcealHide(): Promise<void> {
-  const current = await getSettings();
-  if (current.concealMode === 'hide') return;
-  await setSettings({ ...current, concealMode: 'hide' });
+  await settingsWriter.change({ concealMode: 'hide' });
 }
 
 async function isPaused(): Promise<boolean> {

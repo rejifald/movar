@@ -32,7 +32,8 @@
  *
  *   runtime.getManifest()         popup + options footer version string
  *   runtime.openOptionsPage()     popup "Settings" link (no-op + log)
- *   runtime.sendMessage()         forward-compat (no current popup/options use)
+ *   runtime.sendMessage()         settings + snooze writes; answers null (no
+ *                                   worker here), so the page writes directly
  *   i18n.getUILanguage()          I18nProvider + LanguageSelector 'auto' label
  *   storage.{sync,local}.get      settings, pause, events readers
  *   storage.{sync,local}.set      settings/pause toggles

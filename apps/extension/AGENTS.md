@@ -138,10 +138,13 @@ src/
     dom.test-utils.ts   — test-only DOM utilities
     strategy.ts           — applyStrategy: consumes @movar/host-match strategies
     dnr.ts                — declarativeNetRequest Accept-Language rule sync
-    settings.ts           — getSettings/setSettings (browser.storage.sync)
+    messaging.ts          — message types across the contexts + requestWorkerWrite (ask the worker to store, false if it doesn't confirm)
+    settings.ts           — getSettings/setSettings (browser.storage.sync); createSettingsWriter: how a page changes one setting (`movar:updateSettings`)
+    use-settings.ts       — useSettings: live settings + change() for the popup and options page
+    serial-queue.ts       — createSerialQueue: one read-then-write at a time within a context
     native-settings.ts    — Safari App Group bridge: reconcile (adopt by rev) / push
-    settings-bootstrap.ts — background queue: first-run init + App Group sync, one task at a time
-    pause.ts              — getPauseState/pause/resume + RESUME_ALARM
+    settings-bootstrap.ts — background queue: first-run init, App Group sync + page changes (`movar:updateSettings`), one task at a time
+    pause.ts              — getPauseState/pause/resume + RESUME_ALARM; per-site snooze, stored by the worker (`movar:setSnooze`)
     language-gate.ts      — trySatisfyLanguageGate: clear a blocking language interstitial
     gate-latch.ts         — per-host once-per-session gate latch (sessionStorage)
     session-map.ts        — shared sessionStorage host-map read/write plumbing
@@ -227,7 +230,7 @@ pnpm zip / pnpm zip:firefox   # produce store-ready zip (refuses if MOVAR_PREVIE
 ```
 
 The always-on `content.js` carries only the language-switching path and is held
-under its 48 KB budget by `assertContentBundleSlim` (a `build:done` guard in
+under its 56 KB budget by `assertContentBundleSlim` (a `build:done` guard in
 `wxt.config.ts`). Everything off-by-default ships as **dynamic capability
 chunks** built by `bundleCapabilityChunks()` in `wxt.config.ts` — one esbuild
 pass with `splitting: true` over `CAPABILITY_ENTRY_POINTS`:
@@ -323,6 +326,13 @@ missing.
 **Content script wiring** — `content.ts` is intentionally only the WXT wrapper.
 Runtime orchestration lives in `src/lib/content-runtime.ts`; host-specific page
 models live behind dynamic model chunks in `src/sites/<site>/model.ts`.
+
+**Pages never write a whole settings object** — the popup, the options page and
+the content script send only what changed (`movar:updateSettings`), and the worker
+reads, merges and writes it on its settings queue, after adopting any waiting
+host-app edit on Safari. A page that gets no success reply within 2 s does the
+same merge itself. Snooze and resume go the same way (`movar:setSnooze`). See
+[`docs/pitfalls.md`](../../docs/pitfalls.md), entry 10.
 
 **Per-site adapters (`src/sites/`)** — each site has its own folder (`google/`,
 `youtube/`, `bing/`, `duckduckgo/`, `electrica-shop/`). `index.ts` holds the

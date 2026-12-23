@@ -1,13 +1,16 @@
-import { ensureSettingsInitialised } from './settings';
+import { ensureSettingsInitialised, storeSettingsChanges } from './settings';
+import type { SettingsChange } from './messaging';
 import {
   isNativeBridgeAvailable,
   pushSettingsToNative,
   reconcileNativeSettings,
 } from './native-settings';
+import { createSerialQueue } from './serial-queue';
 
 /**
- * The background worker's settings lifecycle — first-run init and the Safari
- * App Group bridge — run one task at a time, in the order they were asked for.
+ * The background worker's settings lifecycle — first-run init, the Safari App
+ * Group bridge and the changes pages send — run one task at a time, in the order
+ * they were asked for.
  *
  * Why serialise: on Safari's first launch the worker's wake reconcile and
  * `runtime.onInstalled` start together. Run concurrently, first-run init could
@@ -24,18 +27,7 @@ import {
  * is a no-op and no defaults write ever exists to be pushed over the App Group.
  * With an empty App Group the reconcile seeds it from the (default) settings.
  */
-let tail: Promise<unknown> = Promise.resolve();
-
-async function serialised(task: () => Promise<void>): Promise<void> {
-  const run = tail.then(async () => {
-    await task();
-  });
-  // A failed task must not wedge every later one behind a rejected tail; the
-  // caller still sees the rejection through `run` (same shape as the
-  // correction-log writer in events.ts).
-  tail = run.catch(() => null);
-  await run;
-}
+const serialised = createSerialQueue();
 
 /** First-run init: fold in the host app's settings (Safari), then fill any gap
  *  with the defaults — never the defaults over a host-app choice. */
@@ -43,6 +35,21 @@ export async function initialiseSettings(): Promise<void> {
   await serialised(async () => {
     if (isNativeBridgeAvailable()) await reconcileNativeSettings();
     await ensureSettingsInitialised();
+  });
+}
+
+/**
+ * Store one change a page sent (`movar:updateSettings`).
+ *
+ * Reconciles first on Safari: storing the change pushes the result to the App
+ * Group at a higher rev, so a host-app edit still waiting there has to be folded
+ * in before, or it is lost. The worker's own wake reconcile is no help — a
+ * message that wakes the worker is queued ahead of it.
+ */
+export async function updateSettings(change: SettingsChange): Promise<void> {
+  await serialised(async () => {
+    if (isNativeBridgeAvailable()) await reconcileNativeSettings();
+    await storeSettingsChanges([change]);
   });
 }
 

@@ -169,6 +169,52 @@ describe('per-site snooze', () => {
     expect(await fakeBrowser.alarms.get(SNOOZE_ALARM)).toBeFalsy();
   });
 
+  it('keeps a site snoozed while the expiry sweep is between its read and its write (#629)', async () => {
+    await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': { 'old.example.com': NOW - 1 } });
+    // Hold the sweep's read: it has seen the map, but not acted on it yet.
+    const realGet = fakeBrowser.storage.local.get.bind(fakeBrowser.storage.local);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(fakeBrowser.storage.local, 'get').mockImplementationOnce(async (keys) => {
+      const seen = await realGet(keys);
+      await held;
+      return seen;
+    });
+
+    const sweep = sweepExpiredSnoozes();
+    const snooze = snoozeHost('new.example.com');
+    // Let the snooze get as far as it can while the sweep is held.
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+
+    expect(await sweep).toBe(true);
+    await snooze;
+    expect((await realGet('movar:snoozedHosts'))['movar:snoozedHosts']).toEqual({
+      'new.example.com': NOW + SNOOZE_DURATION_MS,
+    });
+    expect((await fakeBrowser.alarms.get(SNOOZE_ALARM))?.scheduledTime).toBe(
+      NOW + SNOOZE_DURATION_MS,
+    );
+  });
+
+  it('leaves the write to the worker when it confirms (#629)', async () => {
+    const send = vi.spyOn(fakeBrowser.runtime, 'sendMessage').mockResolvedValue({ ok: true });
+    const set = vi.spyOn(fakeBrowser.storage.local, 'set');
+
+    await snoozeHost('news.example.com');
+    await unsnoozeHost('news.example.com');
+
+    const type = 'movar:setSnooze';
+    const host = 'news.example.com';
+    expect(send.mock.calls).toEqual([
+      [{ type, host, until: NOW + SNOOZE_DURATION_MS }],
+      [{ type, host, until: null }],
+    ]);
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('onSnoozeChange fires for the snooze key only', async () => {
     const handler = vi.fn();
     onSnoozeChange(handler);

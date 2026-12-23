@@ -46,12 +46,12 @@
  *      reason as the floor. The remedy is `pnpm gen:readme --refresh-source`,
  *      which re-pins exactly these two values without re-running any tool.
  *
- * A regression (2 or 3) fails the gate UNLESS the PR carries the
- * `accept-metrics-regression` label (`HAS_ACCEPT_LABEL=true`) — the human
- * override. The floor (4) and both freshness checks (1, 5) are never
- * overridable. The label is meant to be applied only by a maintainer; a companion
- * workflow (`metrics-override-guard.yml`) strips it when a bot account applies
- * it, so automation cannot wave its own regression through. (That guard can
+ * A regression (2 or 3) fails the gate UNLESS a maintainer put the
+ * `accept-metrics-regression` label on the PR (`HAS_ACCEPT_LABEL=true`) — the
+ * human override. The floor (4) and both freshness checks (1, 5) are never
+ * overridable. The workflow's `override-guard` job sets that value from who
+ * applied the label, and strips a label anyone else applied, so automation
+ * cannot wave its own regression through. (That guard can
  * only act on *identity*; if agents run under a maintainer's own account it is
  * an audit trail rather than a hard wall — see docs/metrics-gate.md.)
  *

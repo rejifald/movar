@@ -71,6 +71,9 @@ you'll plug in as `CWS_EXTENSION_ID`.
 
 ## Edge Add-ons — `EDGE_*`
 
+**Not set up yet:** the repo has no `EDGE_*` secret, so `release-edge` skips on a
+green job and nothing has reached Edge from CI.
+
 Edge Add-ons API v1.1 uses a static API-key flow: every request carries
 `Authorization: ApiKey $EDGE_API_KEY` and `X-ClientID: $EDGE_CLIENT_ID`
 headers. (v1 used a Microsoft Entra OAuth2 client-credentials flow with
@@ -250,6 +253,12 @@ The Xcode Organizer walkthrough in
 is kept as a fallback for when CI is unavailable. Run the rehearsal before a
 release whenever you have touched the wrapper, signing, provisioning, or
 entitlements — it validates against App Store Connect without uploading.
+
+## What a run sent to each store
+
+A store job stays green when it skips for missing secrets. Read the store table in
+the run's summary instead: the `release-summary` job lists each store as
+submitted, or not and why, a macOS drop included.
 
 ## Required-approval gate: the `production` environment
 

@@ -54,6 +54,8 @@ const STORE_JOBS = ['release-firefox', 'release-chrome', 'release-edge', 'releas
 const UNGATED_JOB = 'prepare';
 /** Build/validate jobs that legitimately carry no environment — neither reaches a store. */
 const BUILD_JOBS = [UNGATED_JOB, 'e2e'] as const;
+/** Reads the store jobs' outcomes for the run summary; reaches no store. */
+const REPORT_JOB = 'release-summary';
 /**
  * The one job that reaches a store WITHOUT its own approval gate, and what has
  * to stay true for that to be safe. See invariant 3 in the header.
@@ -156,7 +158,7 @@ function jobNames(source: string): string[] {
   return names;
 }
 
-const classified = new Set<string>([...STORE_JOBS, ...BUILD_JOBS, DOWNSTREAM_JOB.name]);
+const classified = new Set<string>([...STORE_JOBS, ...BUILD_JOBS, REPORT_JOB, DOWNSTREAM_JOB.name]);
 for (const job of jobNames(workflow)) {
   if (classified.has(job)) continue;
   failures.push(

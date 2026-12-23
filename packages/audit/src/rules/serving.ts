@@ -41,7 +41,7 @@ import type { EvidenceRef, FindingDraft, GroundedFindingDraft, Via } from '../fi
 import { pageRef } from '../finding';
 import type { CoreRule, RuleFamily } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
-import { normalizeBCP47, normalizeLanguageCode } from '@movar/lang-detect';
+import { normalizeBCP47 } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
 
 const HTTP_ONLY: readonly Capability[] = ['http'];
@@ -152,16 +152,6 @@ function declaredInventory(pages: readonly PageEvidence[]): ReadonlySet<string> 
   return siteInventory(pages).languages;
 }
 
-/** The candidate set the classifier is allowed to choose between. */
-function candidatesOf(inventory: ReadonlySet<string>): readonly LanguageCode[] {
-  const codes = new Set<LanguageCode>();
-  for (const language of inventory) {
-    const code = normalizeLanguageCode(language);
-    if (code !== null) codes.add(code);
-  }
-  return [...codes];
-}
-
 /**
  * The language a probe asked for. `Accept-Language` is a q-list; only the
  * leading tag is a preference the site can be held to.
@@ -202,7 +192,6 @@ function readLeg(
   leg: readonly ProbeEvidence[],
   pages: readonly PageEvidence[],
   classify: Classifier,
-  candidates: readonly LanguageCode[],
 ): readonly ProbeReading[] {
   return leg.map((probe) => {
     const page = pageOfProbe(pages, probe);
@@ -210,7 +199,7 @@ function readLeg(
       probe,
       page,
       requested: requestedLanguage(probe),
-      served: servedLanguage(page, classify, candidates),
+      served: servedLanguage(page, classify),
     };
   });
 }
@@ -345,7 +334,7 @@ const servingHeaderIgnored: CoreRule<'site'> = {
 
 /**
  * The walk `core/serving-header-partial` and `core/serving-declared-never-served`
- * both do: derive the site's declared inventory and candidate set once, then
+ * both do: derive the site's declared inventory once, then
  * visit every matrix leg's raw readings. `adjudicate` returns `null` for a leg
  * that answers neither rule's question, or the (possibly empty) drafts a leg
  * that *is* adjudicable produced — the two counters both rules report against
@@ -363,11 +352,10 @@ function walkMatrixLegs(
   ) => readonly FindingDraft[] | null,
 ): { readonly adjudicated: number; readonly drafts: readonly FindingDraft[] } {
   const inventory = declaredInventory(pages);
-  const candidates = candidatesOf(inventory);
   const drafts: FindingDraft[] = [];
   let adjudicated = 0;
   for (const leg of matrixLegs(probes)) {
-    const readings = readLeg(leg, pages, classify, candidates);
+    const readings = readLeg(leg, pages, classify);
     const result = adjudicate(leg, readings, inventory);
     if (result === null) continue;
     adjudicated += 1;
@@ -448,16 +436,18 @@ function neverServedFinding(
   leg: readonly ProbeEvidence[],
   language: string,
   askers: readonly ProbeReading[],
-  servedLanguages: readonly string[],
 ): FindingDraft {
   const determinations = determinationsOf(askers);
+  // What the askers got, not what the whole leg served: a language only another
+  // request was answered in is not part of this accusation.
+  const answers = distinct(determinations.map((determination) => determination.language));
   return hybridDraft(
     {
       verdict: FAIL,
       scope: PAGE_SCOPE,
       subject: { url: legUrl(leg) },
       evidence: readingRefs(askers),
-      summary: `The site declares a ${language} version, but ${legUrl(leg)} never served ${language} under any header tested: the ${askers.length} request(s) that asked for it were answered in ${distinct(servedLanguages).join(', ')}${viaNote(weakestVia(determinations))}.`,
+      summary: `The site declares a ${language} version, but ${legUrl(leg)} never served ${language} under any header tested: the ${askers.length} request(s) that asked for it were answered in ${answers.join(', ')}${viaNote(weakestVia(determinations))}.`,
     },
     determinations,
   );
@@ -488,12 +478,11 @@ const servingDeclaredNeverServed: CoreRule<'site'> = {
       (leg, readings, inventory) => {
         const answered = readings.filter((reading) => reading.served !== null);
         if (answered.length === 0) return null;
-        const servedLanguages = answered.map((reading) => reading.served?.language ?? '');
         const legDrafts: FindingDraft[] = [];
         for (const language of neverServedLanguages(readings, inventory)) {
           const askers = answered.filter((reading) => reading.requested === language);
           if (askers.length === 0) continue;
-          legDrafts.push(neverServedFinding(leg, language, askers, servedLanguages));
+          legDrafts.push(neverServedFinding(leg, language, askers));
         }
         return legDrafts;
       },

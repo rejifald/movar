@@ -168,6 +168,27 @@ describe('ua/state-language-not-default', () => {
     expect(resultFor(RULE, evidenceFor(page)).verdict).toBe('pass');
   });
 
+  it('never passes a uk/en site on Russian text the narrow pair read as Ukrainian', () => {
+    const page = ukMarketPage({
+      document: makeDocument({
+        htmlLang: null,
+        alternates: [
+          UK_ALTERNATE,
+          { hreflang: 'en', href: 'https://example.com.ua/en/', source: 'link' },
+        ],
+        textNodes: [
+          {
+            nodePath: 'main > p',
+            text: 'Доставка по всей стране за три рабочих дня, оплата при получении',
+            inheritedLang: null,
+          },
+        ],
+      }),
+    });
+    // Against every profile the classifier abstains on this sentence.
+    expect(resultFor(RULE, evidenceFor(page)).verdict).toBe('not-applicable');
+  });
+
   it('is not-applicable when the page has no <html lang> and no text was sampled at all', () => {
     const page = ukMarketPage({
       document: makeDocument({ htmlLang: null, alternates: [UK_ALTERNATE], textNodes: [] }),
@@ -223,11 +244,10 @@ describe('ua/state-language-not-default', () => {
     /**
      * A brand and product line, title-cased: the shape a classifier has least
      * to work with, because a run with no lowercase function words in it is
-     * carrying almost no signal. The `ru` alternate is load-bearing — it is
-     * what narrows {@link candidateLanguages} to a `uk`/`ru` pair, and against
-     * a pair the classifier commits to `ru` on this string where against the
-     * full roster it abstains. Without it the case would assert the exclusion
-     * and actually be exercising the candidate set.
+     * carrying almost no signal. The string is load-bearing: the classifier
+     * reads it as `ru` against the full roster, so only the exclusion keeps it
+     * out of the vote. On a string the classifier abstains on, the case would
+     * assert the exclusion and exercise nothing.
      */
     it('never classifies a run of proper nouns', () => {
       const page = ukMarketPage({
@@ -240,7 +260,7 @@ describe('ua/state-language-not-default', () => {
           textNodes: [
             {
               nodePath: 'main > h1',
-              text: 'Московский Инструментальный Завод Ударные Дрели Российское Качество',
+              text: 'Дрель Ударная С Металлическим Патроном И Регулировкой Оборотов',
               inheritedLang: null,
             },
           ],
@@ -273,7 +293,7 @@ describe('ua/state-language-not-default', () => {
     expect(finding?.summary).toMatch(/2 of 4 text nodes/);
   });
 
-  it('builds the classifier candidate set from every declared alternate and picker language, skipping unprofiled ones', () => {
+  it('classifies the same whatever languages the alternates and picker declare', () => {
     const page = ukMarketPage({
       document: makeDocument({
         htmlLang: null,

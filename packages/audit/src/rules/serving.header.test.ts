@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Classifier } from '../classifier';
 import { evaluate } from '../evaluate';
 import type { AlternateLink } from '../evidence';
+import { CLASSIFIER_CANDIDATES } from '../text-samples';
 import { servingFamily } from './serving';
 import {
   filesystemEvidence,
@@ -18,6 +19,9 @@ import {
   resultFor,
   ALTERNATES,
   SAMPLES,
+  BE_SENTENCE,
+  RU_SENTENCE,
+  undeclaredEnglishResponse,
   response,
   probeFor,
   partiallyHonoured,
@@ -299,6 +303,25 @@ describe('core/serving-header-partial', () => {
     expect(result.findings[0]?.summary).toMatch(/honoured for uk and ignored for ru/);
   });
 
+  it('reports a classified language the site does not declare, as an observation', () => {
+    const result = resultFor(RULE, undeclaredEnglishResponse(BE_SENTENCE));
+    const report = result.findings;
+    // `uk` was declared by the response and `en` came back Belarusian, which
+    // this uk/en site never declared. The answer is reported as it is.
+    expect(result.verdict).toBe('pass');
+    expect(report).toHaveLength(1);
+    expect(report[0]?.verdict).toBe('observation');
+    expect(report[0]?.downgradedFrom).toBe('fail');
+    expect(report[0]?.summary).toMatch(/asking for en was answered in be/);
+  });
+
+  it('never reads Russian on an undeclared response of a uk/en site as Ukrainian', () => {
+    const result = resultFor(RULE, undeclaredEnglishResponse(RU_SENTENCE));
+    // The classifier abstains, so only the declared leg is left to read.
+    expect(result.verdict).toBe('not-applicable');
+    expect(result.findings).toEqual([]);
+  });
+
   it('never offers the classifier a declared language it has no profile for', () => {
     const capturedCandidates: string[] = [];
     const capturingClassifier: Classifier = (_text, candidates) => {
@@ -323,9 +346,11 @@ describe('core/serving-header-partial', () => {
     );
     resultFor(RULE, evidence, rulesetWith(capturingClassifier));
     expect(capturedCandidates).not.toContain('sv');
+    // Nor any narrower set: what the site declares never restricts the answer.
+    expect(new Set(capturedCandidates)).toEqual(new Set(CLASSIFIER_CANDIDATES));
   });
 
-  it('never asks the classifier to rubber-stamp a single-candidate guess', () => {
+  it('classifies against the widest set even when the site declares one language', () => {
     const singleLanguage: readonly AlternateLink[] = [
       { hreflang: 'uk', href: 'https://example.com.ua/uk/', source: 'link' },
     ];
@@ -340,9 +365,10 @@ describe('core/serving-header-partial', () => {
       [probeFor('probe-a', 'uk', 'page-a'), probeFor('probe-b', 'uk-UA', 'page-b')],
     );
     const result = resultFor(RULE, evidence);
-    // Only one language is declared, so there is nothing for the classifier to
-    // discriminate between — a single-candidate pool cannot be adjudicated.
-    expect(result.verdict).toBe('not-applicable');
+    // The declared inventory no longer limits the classifier, so both responses
+    // are read, as Ukrainian, and both requests were honoured.
+    expect(result.verdict).toBe('pass');
+    expect(result.findings).toEqual([]);
   });
 
   it('breaks a classifier tie by keeping the first language seen, not the last', () => {

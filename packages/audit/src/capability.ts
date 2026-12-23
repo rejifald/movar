@@ -32,7 +32,7 @@ export type Capability =
   | 'multi-vantage'
   /** Rendered tier — a live DOM. */
   | 'browser'
-  /** A page set (filesystem build, or capped sitemap expansion). */
+  /** A page set: two or more collected pages (a build, or followed declared targets). */
   | 'site';
 
 /*

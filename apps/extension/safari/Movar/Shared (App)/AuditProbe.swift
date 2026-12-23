@@ -374,6 +374,7 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
                 }
 
                 let location = http.value(forHTTPHeaderField: "Location")
+                    .map(Self.decodeHeaderValue)
                 let redirecting =
                     AuditProbeLimits.redirectStatuses.contains(http.statusCode) && location != nil
 
@@ -381,7 +382,7 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
                     // Landed. This response is the page.
                     observation.status = http.statusCode
                     observation.finalURL = current.absoluteString
-                    let body = data.flatMap { Self.decode($0, response: http) }
+                    let body = data.map { Self.decode($0, response: http) }
                     observation.outcome =
                         Self.isChallenge(headers: headers, body: body) ? "blocked" : "ok"
                     if let body {
@@ -475,7 +476,7 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
         var record: [String: String] = [:]
         for (key, value) in response.allHeaderFields {
             guard let name = key as? String else { continue }
-            record[name.lowercased()] = String(describing: value)
+            record[name.lowercased()] = decodeHeaderValue(String(describing: value))
         }
         return record
     }
@@ -490,18 +491,83 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
         return AuditProbeLimits.challengeBodyMarkers.contains { haystack.contains($0) }
     }
 
-    /// Decode a response body, honouring the charset the server declared and
-    /// falling back the way a browser would rather than dropping the page.
-    private static func decode(_ data: Data, response: HTTPURLResponse) -> String? {
-        if let name = response.textEncodingName {
-            let cfEncoding = CFStringConvertIANACharSetNameToEncoding(name as CFString)
-            if cfEncoding != kCFStringEncodingInvalidId {
-                let encoding = String.Encoding(
-                    rawValue: CFStringConvertEncodingToNSStringEncoding(cfEncoding))
-                if let text = String(data: data, encoding: encoding) { return text }
-            }
+    /// Decode a response body in the order `decodeDocument` in `charset.ts`
+    /// settles it, so both collectors read and hash the same text: a byte-order
+    /// mark, the `Content-Type` charset, a `<meta>` in the first 1024 bytes,
+    /// then UTF-8. An unknown label counts as no declaration, and bytes the
+    /// encoding cannot hold become replacement characters rather than costing
+    /// the page its encoding.
+    private static func decode(_ data: Data, response: HTTPURLResponse) -> String {
+        if data.starts(with: [0xEF, 0xBB, 0xBF]) {
+            return String(decoding: data.dropFirst(3), as: UTF8.self)
         }
-        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+        // `.utf16` reads the byte order off the mark and consumes it.
+        let utf16 = data.starts(with: [0xFE, 0xFF]) || data.starts(with: [0xFF, 0xFE])
+        let encoding = utf16
+            ? .utf16
+            : encoding(named: response.textEncodingName) ?? markupEncoding(data) ?? .utf8
+        if encoding == .utf8 { return String(decoding: data, as: UTF8.self) }
+        if let text = String(data: data, encoding: encoding) { return text }
+
+        var lossy: NSString?
+        _ = NSString.stringEncoding(
+            for: data,
+            encodingOptions: [
+                .suggestedEncodingsKey: [encoding.rawValue],
+                .useOnlySuggestedEncodingsKey: true,
+                .allowLossyKey: true,
+            ],
+            convertedString: &lossy, usedLossyConversion: nil)
+        return lossy as String? ?? String(decoding: data, as: UTF8.self)
+    }
+
+    private static func encoding(named name: String?) -> String.Encoding? {
+        guard let name else { return nil }
+        let cfEncoding = CFStringConvertIANACharSetNameToEncoding(name as CFString)
+        guard cfEncoding != kCFStringEncodingInvalidId else { return nil }
+        let encoding = String.Encoding(
+            rawValue: CFStringConvertEncodingToNSStringEncoding(cfEncoding))
+        // Every browser reads both labels as windows-1252.
+        return encoding == .isoLatin1 || encoding == .ascii ? .windowsCP1252 : encoding
+    }
+
+    /// The encoding the document's own `<meta charset>` or `http-equiv` names.
+    /// Comments are dropped and other tags stepped over whole, so a declaration
+    /// inside either is not read as one.
+    private static func markupEncoding(_ data: Data) -> String.Encoding? {
+        let markup = (String(data: data.prefix(1024), encoding: .isoLatin1) ?? "")
+            .replacingOccurrences(
+                of: "<!--[\\s\\S]*?(?:-->|$)", with: "", options: .regularExpression)
+        let attributes = #"(?:"[^"]*"|'[^']*'|[^"'>])*"#
+        let label = #"charset\s*=\s*["']?\s*([^\s"',;>]+)"#
+        for tag in captures(of: "(<[a-z]\(attributes)>)", in: markup)
+        where tag.range(of: #"^<meta[\s/]"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            let pragma = tag.range(
+                of: #"http-equiv\s*=\s*["']?\s*content-type"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
+            let name = captures(of: #"^<meta\#(attributes)?[\s/]\#(label)"#, in: tag).first
+                ?? (pragma ? captures(of: label, in: tag).first : nil)
+            guard let encoding = encoding(named: name) else { continue }
+            // Markup readable as ASCII is not UTF-16, whatever it says.
+            return [.utf16, .utf16LittleEndian, .utf16BigEndian].contains(encoding)
+                ? .utf8 : encoding
+        }
+        return nil
+    }
+
+    /// The first group of every match, ignoring case.
+    private static func captures(of pattern: String, in text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive)
+        else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range(at: 1), in: text).map { String(text[$0]) } }
+    }
+
+    /// A header sent as raw UTF-8 arrives one character per byte; read it back
+    /// as UTF-8, as `decodeHeaderValue` in `charset.ts` does, or a
+    /// `Location: /укр/` resolves to a URL the site never named.
+    private static func decodeHeaderValue(_ value: String) -> String {
+        value.data(using: .isoLatin1).flatMap { String(data: $0, encoding: .utf8) } ?? value
     }
 
     /// SHA-256 of the DECODED text, as lower-case hex.

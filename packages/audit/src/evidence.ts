@@ -303,7 +303,11 @@ export interface ProbeEvidence {
    * Added in `schemaVersion` 4. Absent means the walk ran to an end it saw.
    */
   readonly redirectChainTruncated?: boolean;
-  /** Hash of the response body — byte identity without storing the bytes. */
+  /**
+   * Hash of the response body's decoded text — its identity without storing it.
+   * Decoded rather than raw, so the same document has the same hash whichever
+   * collector read it.
+   */
   readonly bodyHash?: string;
   /** Attachment id for the stored body, when payload capture was on. */
   readonly bodyAttachmentId?: string;

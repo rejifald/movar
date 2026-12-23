@@ -144,27 +144,22 @@ export interface ClassifiedSample {
  * provenance-blind, so pooling text of different provenance lets a few tokens
  * outvote a short body. See `packages/lang-detect/AGENTS.md` § Pitfall.
  *
- * `candidates` defaults to {@link CLASSIFIER_CANDIDATES} and every family that
- * asks "what language is this passage?" should leave it there. The one
- * legitimate narrowing is the *different* question families C, D and F ask —
- * "of the languages this site declares, or this switch names, which did the
- * response serve?" — where the set in play is the site's own and a verdict of
- * `bg` about a uk/en site would answer a question nobody asked. Narrowing costs
- * exactly what the constant's doc says it costs: fewer abstentions, because
- * distinctiveness is candidate-relative. It never relaxes the **gates** above,
- * which is the whole reason there is one implementation of them.
+ * Every family classifies against {@link CLASSIFIER_CANDIDATES}, and there is no
+ * parameter to narrow it. What a site declares is used to interpret the answer,
+ * never to restrict it: a language the site does not declare is a valid answer.
+ * Distinctiveness is candidate-relative, so a set built from a uk/en site's own
+ * declarations read any Cyrillic text, Russian included, as `uk` (#444).
  */
 export function classifySamples(
   classify: Classifier,
   samples: readonly TextNodeSample[],
-  candidates: readonly LanguageCode[] = CLASSIFIER_CANDIDATES,
 ): readonly ClassifiedSample[] {
   const classified: ClassifiedSample[] = [];
   for (const sample of samples) {
     if (isInsideCodeElement(sample.nodePath)) continue;
     const text = classifiableSnippet(sample.text);
     if (text === null) continue;
-    const verdict = classify(text, candidates);
+    const verdict = classify(text, CLASSIFIER_CANDIDATES);
     if (verdict === null) continue;
     classified.push({ sample, text, verdict });
   }
@@ -189,9 +184,6 @@ export function textNodeDenominator(page: PageEvidence, matched: number): Denomi
   return { examined: textSampling?.examined ?? textNodes.length, matched };
 }
 
-/** ≥2 of anything is what every differential question needs. */
-const DIFFERENTIAL_MINIMUM = 2;
-
 /** The majority verdict over a page's body text, and the share that carried it. */
 export interface DominantLanguage {
   readonly language: LanguageCode;
@@ -211,10 +203,6 @@ export interface DominantLanguage {
  * `core/switch-no-effect` "the target serves a different language" is what
  * *suppresses* the draft, so the wrong answer silences a real finding.
  *
- * Refuses to answer with fewer than two candidates: distinctiveness is
- * candidate-relative, so a one-language candidate set is not a classification —
- * it is a rubber stamp that returns whatever it was handed.
- *
  * The vote is taken over the surviving sample, which is all the bundle carries,
  * but the denominator is the population {@link textNodeDenominator} states.
  * Every narrowing here — the cap, the sampling, the exclusions — runs in the
@@ -224,11 +212,9 @@ export interface DominantLanguage {
 export function dominantSampleLanguage(
   classify: Classifier,
   page: PageEvidence,
-  candidates: readonly LanguageCode[],
 ): DominantLanguage | null {
-  if (candidates.length < DIFFERENTIAL_MINIMUM) return null;
   const counts = new Map<LanguageCode, number>();
-  for (const { verdict } of classifySamples(classify, page.document.textNodes, candidates)) {
+  for (const { verdict } of classifySamples(classify, page.document.textNodes)) {
     counts.set(verdict.language, (counts.get(verdict.language) ?? 0) + 1);
   }
   let dominant: LanguageCode | null = null;

@@ -26,7 +26,9 @@
 > catalogue tables — `audit-rule-titles.ts` and `audit-family-titles.ts` — are
 > NOT hand-copied: `scripts/gen-audit-strings.mts` writes them into those files,
 > and it runs as part of `build`, beside `sync-safari-app.mts` and for the same
-> reason. A rule title added to the TS map therefore reaches the native report on
+> reason. The neutral headlines for a rule that reported only unscored findings
+> live beside the titles and are generated as `audit.ruleUnscored.*`, in both
+> locales. A rule title added to the TS map therefore reaches the native report on
 > the next build rather than whenever someone remembers; `pnpm --filter
 @movar/safari-host-app gen:audit-strings` runs it alone.
 

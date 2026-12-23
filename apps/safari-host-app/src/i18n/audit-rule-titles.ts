@@ -1,3 +1,5 @@
+import type { HostLocale } from '.';
+
 /**
  * Ukrainian display titles for the audit rules.
  *
@@ -74,4 +76,20 @@ export const auditRuleTitlesUk: Readonly<Record<string, string>> = {
   'ua/state-language-version-lesser':
     'Версія державною мовою менша за обсягом чи змістом, ніж інша',
   'ua/state-language-interface-elements': 'Сторінку видано українською, а елементи інтерфейсу — ні',
+};
+
+/**
+ * Neutral headlines, in both locales, for a rule whose title states the failure,
+ * used where all the rule reported is unscored (`info` / `observation`). Without
+ * one, a passing note about what was not checked is headed by an accusation.
+ */
+export const auditUnscoredTitles: Readonly<Record<HostLocale, Readonly<Record<string, string>>>> = {
+  en: {
+    'ua/state-language-absent': 'A Ukrainian version is declared, but was not checked',
+    'ua/state-language-version-lesser': 'The size of the Ukrainian version was not fully checked',
+  },
+  uk: {
+    'ua/state-language-absent': 'Версію державною мовою заявлено, але не перевірено',
+    'ua/state-language-version-lesser': 'Обсяг версії державною мовою перевірено не повністю',
+  },
 };

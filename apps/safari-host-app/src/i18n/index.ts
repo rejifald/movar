@@ -1,5 +1,5 @@
 import { auditFamilyTitles } from './audit-family-titles';
-import { auditRuleTitlesUk } from './audit-rule-titles';
+import { auditRuleTitlesUk, auditUnscoredTitles } from './audit-rule-titles';
 import { messagesEn } from './messages-en';
 import type { HostMessages } from './messages-en';
 import { messagesUk } from './messages-uk';
@@ -46,6 +46,14 @@ export function messagesFor(locale: HostLocale): HostMessages {
 export function ruleTitleFor(locale: HostLocale, ruleId: string, fallback: string): string {
   if (locale !== 'uk') return fallback;
   return auditRuleTitlesUk[ruleId] ?? fallback;
+}
+
+/**
+ * The neutral headline for a rule that reported only unscored findings, or
+ * `undefined` for a rule that keeps its title there too.
+ */
+export function unscoredTitleFor(locale: HostLocale, ruleId: string): string | undefined {
+  return auditUnscoredTitles[locale][ruleId];
 }
 
 /**

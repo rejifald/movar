@@ -66,7 +66,7 @@ export const SAMPLES: readonly TextNodeSample[] = [
 ];
 
 /** A site that declares Ukrainian and English, and no Cyrillic language but `uk`. */
-export const UK_EN_ALTERNATES: readonly AlternateLink[] = [
+const UK_EN_ALTERNATES: readonly AlternateLink[] = [
   { hreflang: 'uk', href: 'https://example.com.ua/uk/', source: 'link' },
   { hreflang: 'en', href: 'https://example.com.ua/en/', source: 'link' },
 ];

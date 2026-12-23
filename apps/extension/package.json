@@ -37,7 +37,6 @@
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.7",
-    "@fontsource/manrope": "^5.2.7",
     "@movar/app-shell": "workspace:*",
     "@movar/brand": "workspace:*",
     "@movar/browser-ui": "workspace:*",
@@ -47,6 +46,7 @@
     "@movar/i18n": "workspace:*",
     "@movar/lang-detect": "workspace:*",
     "@movar/lang-pickers": "workspace:*",
+    "@movar/logo": "workspace:*",
     "@movar/options-ui": "workspace:*",
     "@movar/page-content": "workspace:*",
     "@movar/page-language": "workspace:*",

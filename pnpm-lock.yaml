@@ -152,12 +152,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/settings
     devDependencies:
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config-movar
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../../packages/logo
       '@movar/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -182,9 +182,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -212,6 +209,9 @@ importers:
       '@movar/lang-pickers':
         specifier: workspace:*
         version: link:../../packages/lang-pickers
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../../packages/logo
       '@movar/options-ui':
         specifier: workspace:*
         version: link:../../packages/options-ui
@@ -324,6 +324,9 @@ importers:
       '@movar/lang-detect':
         specifier: workspace:*
         version: link:../../packages/lang-detect
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../../packages/logo
       '@movar/theme':
         specifier: workspace:*
         version: link:../../packages/theme
@@ -352,9 +355,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config-movar
@@ -397,6 +397,9 @@ importers:
       react-dom:
         specifier: ^19.2.6
         version: 19.2.6(react@19.2.6)
+      sharp:
+        specifier: ^0.34.4
+        version: 0.34.5
       storybook:
         specifier: ^10.4.1
         version: 10.4.1(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(@testing-library/dom@10.4.1)(@types/react@19.2.15)(prettier@3.8.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -418,9 +421,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -740,6 +740,18 @@ importers:
         specifier: ^4.1.7
         version: 4.1.7(@types/node@25.9.1)(@vitest/coverage-v8@4.1.7)(jsdom@29.1.1)(vite@8.0.14(@types/node@25.9.1)(esbuild@0.28.0)(jiti@2.6.1)(tsx@4.22.3)(yaml@2.9.0))
 
+  packages/logo:
+    devDependencies:
+      '@movar/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint-config-movar
+      '@types/node':
+        specifier: ^25.9.1
+        version: 25.9.1
+      eslint:
+        specifier: ^9.39.4
+        version: 9.39.4(jiti@2.6.1)
+
   packages/options-ui:
     dependencies:
       '@movar/i18n':
@@ -872,6 +884,9 @@ importers:
       '@movar/fonts':
         specifier: workspace:*
         version: link:../fonts
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../logo
       lucide-react:
         specifier: ^1.17.0
         version: 1.17.0(react@19.2.6)
@@ -879,9 +894,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.7
         version: 5.2.7
-      '@fontsource/manrope':
-        specifier: ^5.2.7
-        version: 5.2.8
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint-config-movar
@@ -900,6 +912,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.0
         version: 4.3.0(vite@7.3.3(@types/node@25.9.1)(jiti@2.6.1)(lightningcss@1.32.0)(tsx@4.22.3)(yaml@2.9.0))
+      '@testing-library/react':
+        specifier: ^16.3.2
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@types/react':
         specifier: ^19.2.15
         version: 19.2.15
@@ -982,6 +997,9 @@ importers:
       '@movar/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config-movar
+      '@movar/logo':
+        specifier: workspace:*
+        version: link:../../packages/logo
       '@movar/settings':
         specifier: workspace:*
         version: link:../../packages/settings
@@ -2241,9 +2259,6 @@ packages:
 
   '@fontsource/ibm-plex-mono@5.2.7':
     resolution: {integrity: sha512-MKAb8qV+CaiMQn2B0dIi1OV3565NYzp3WN5b4oT6LTkk+F0jR6j0ZN+5BKJiIhffDC3rtBULsYZE65+0018z9w==}
-
-  '@fontsource/manrope@5.2.8':
-    resolution: {integrity: sha512-gJHJmcuUk7qWcNCfcAri/DJQtXtBYqi9yKratr4jXhSo0I3xUtNNKI+igQIcw5c+m95g0vounk8ZnX/kb8o0TA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -5205,6 +5220,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   global-directory@4.0.1:
     resolution: {integrity: sha512-wHTUcDUoZ1H5/0iVqEudYW4/kAlN5cZ3j/bXn0Dpbizl9iaUVeWSHqiOjsgk6OW2bkLclbBjzewBz6weQ1zA2Q==}
@@ -9358,8 +9374,6 @@ snapshots:
 
   '@fontsource/ibm-plex-mono@5.2.7': {}
 
-  '@fontsource/manrope@5.2.8': {}
-
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -10380,7 +10394,7 @@ snapshots:
 
   '@types/sax@1.2.7':
     dependencies:
-      '@types/node': 25.9.1
+      '@types/node': 22.19.19
 
   '@types/tough-cookie@4.0.5': {}
 
@@ -11276,7 +11290,7 @@ snapshots:
 
   chrome-launcher@1.2.0:
     dependencies:
-      '@types/node': 25.9.1
+      '@types/node': 22.19.19
       escape-string-regexp: 4.0.0
       is-wsl: 2.2.0
       lighthouse-logger: 2.0.2

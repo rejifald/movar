@@ -1,36 +1,39 @@
 /**
- * Generate raster favicon assets from the canonical icon.svg.
+ * Generate the site's icon assets from the logo package's SVG files.
  *
- * Rasterises public/icon.svg with librsvg (`rsvg-convert`) into:
- *   - public/favicon.ico          (16 + 32 px, PNG-encoded ICO entries) — the
- *                                  path every browser auto-requests
- *   - public/icon-32.png          (32 px, for <link rel=icon type=image/png>)
- *   - public/apple-touch-icon.png (180 px, dark-filled square for the iOS /
- *                                  iPadOS "Add to Home Screen" tile)
+ * Reads two files through `@movar/logo` and writes:
+ *   - public/icon.svg             byte copy of `head-free.svg` (the head alone)
+ *   - public/favicon.ico          16 + 32 px PNG-encoded ICO entries, from
+ *                                 `head-free.svg`, transparent ground — the
+ *                                 path every browser auto-requests
+ *   - public/icon-32.png          32 px, from `head-free.svg`, transparent
+ *                                 (for <link rel=icon type=image/png>)
+ *   - public/apple-touch-icon.png 180 px, from `head-tile-linen.svg`, full
+ *                                 bleed and opaque: iOS applies its own mask
  *
- * Run manually after changing icon.svg:
+ * Rasterised with sharp (libvips → librsvg), the same engine the extension's
+ * icon script uses.
+ *
+ * Run by hand after the logo files change:
  *   pnpm --filter @movar/marketing gen:favicons
  *
- * The outputs are committed to git. CI has no librsvg, so — exactly like the
- * committed OG PNGs (see capture-og-images.mts) — the raster assets ship as
- * checked-in files rather than being regenerated at build time.
+ * The outputs are committed to git; the build does not regenerate them, like
+ * the committed OG PNGs (see capture-og-images.mts).
  */
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(here, '..', 'public');
-const svg = path.join(publicDir, 'icon.svg');
+const headFree = fileURLToPath(import.meta.resolve('@movar/logo/svg/head-free.svg'));
+const headTileLinen = fileURLToPath(import.meta.resolve('@movar/logo/svg/head-tile-linen.svg'));
 
-/** Rasterise icon.svg to a square PNG of `size` px, optional flat background. */
-function render(size: number, out: string, background?: string): void {
-  const args = ['-w', String(size), '-h', String(size)];
-  if (background) args.push('--background-color', background);
-  args.push(svg, '-o', out);
-  execFileSync('rsvg-convert', args);
+/** Rasterise an SVG file to a square PNG buffer of `size` px. */
+function render(file: string, size: number, opaque = false): Promise<Buffer> {
+  const image = sharp(file, { density: 384 }).resize(size, size);
+  return (opaque ? image.removeAlpha() : image).png().toBuffer();
 }
 
 /** Wrap one or more PNG buffers into a single .ico container. */
@@ -60,21 +63,14 @@ function buildIco(images: { size: number; data: Buffer }[]): Buffer {
   return Buffer.concat([header, ...entries, ...payloads]);
 }
 
-const tmp = mkdtempSync(path.join(tmpdir(), 'movar-favicons-'));
-try {
-  // Standalone PNGs referenced directly from <head>.
-  render(32, path.join(publicDir, 'icon-32.png'));
-  render(180, path.join(publicDir, 'apple-touch-icon.png'), '#1c1917');
+copyFileSync(headFree, path.join(publicDir, 'icon.svg'));
+writeFileSync(path.join(publicDir, 'icon-32.png'), await render(headFree, 32));
+// The tile is full bleed; dropping the alpha channel keeps the output opaque.
+writeFileSync(path.join(publicDir, 'apple-touch-icon.png'), await render(headTileLinen, 180, true));
 
-  // favicon.ico = ICO container wrapping 16 px + 32 px PNG entries.
-  const pngs = [16, 32].map((size) => {
-    const p = path.join(tmp, `${size}.png`);
-    render(size, p);
-    return { size, data: readFileSync(p) };
-  });
-  writeFileSync(path.join(publicDir, 'favicon.ico'), buildIco(pngs));
+const icoImages = await Promise.all(
+  [16, 32].map(async (size) => ({ size, data: await render(headFree, size) })),
+);
+writeFileSync(path.join(publicDir, 'favicon.ico'), buildIco(icoImages));
 
-  console.log('Wrote favicon.ico, icon-32.png, apple-touch-icon.png to', publicDir);
-} finally {
-  rmSync(tmp, { recursive: true, force: true });
-}
+console.log('Wrote icon.svg, favicon.ico, icon-32.png, apple-touch-icon.png to', publicDir);

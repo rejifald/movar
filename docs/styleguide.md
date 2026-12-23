@@ -79,8 +79,7 @@ needs 3, which is why dark keeps #15803D. On light screens the fill and `--accen
 now the same green. Everything else in the family flips too: the two surfaces invert from
 pale pastels to dark tints, and `--accent-deep` becomes the _brighter_ emphasis green.
 
-The count badge on the browser toolbar keeps #15803D, because one badge has to read on
-light and dark toolbars.
+The brand green is not a success colour: it never marks a passed check or a saved form.
 
 The forest fill is **not a text colour on dark**: as text #15803D scores 3.0–3.9:1
 on every dark surface, below the 4.5:1 floor. That is what `--accent-text` is for — use it
@@ -131,12 +130,10 @@ The accent is allowed to speak. The pattern is a static accent marker (a filled 
 | **Fixel Display** | 700, 800           | Headings and hero. The display optical cut.                                                       |
 | **Fixel Text**    | 400, 500, 600, 700 | Body, UI, labels, eyebrows. The text optical cut.                                                 |
 | **IBM Plex Mono** | 400, 500, 600      | Locale codes, tokens, header meta, code. Carries the technical register without going industrial. |
-| **Manrope**       | 800                | The brand lockup only — the mark's cutout "r" and the wordmark. Nothing else.                     |
 
 Fixel is by MacPaw and AlfaBravo, under the SIL Open Font License; `@movar/fonts`
-ships it subset to Latin + Cyrillic. Manrope survives at one weight because the
-"r" is cut into artefacts no CSS token reaches — see `fontFamily.brand` in
-`@movar/theme` before touching it.
+ships it subset to Latin + Cyrillic. The name "Movar" is set in the display
+family at weight 800; there is no separate brand face.
 
 ### 2.1 Roles
 
@@ -146,12 +143,12 @@ ships it subset to Latin + Cyrillic. Manrope survives at one weight because the
 | Body     | Fixel Text    | 17 – 18 px   | 400 / 500       | −0.5 %         | Marketing, long-form, options copy                     |
 | UI       | Fixel Text    | 12 – 15 px   | 400 / 500 / 600 | −0.5 %         | Popup labels, button copy                              |
 | Mono     | IBM Plex Mono | 10.5 – 14 px | 400 / 500 / 600 | 0              | Locale codes, headers, meta                            |
-| Wordmark | Manrope 800   | 120 – 240 px | 800             | −4.5 %         | `line-height: 0.86` · accent dot ø = 0.18 em as period |
+| Wordmark | Fixel Display | per surface  | 800             | −2 %           | The name beside the mark (§4.1) · no full stop, no dot |
 
 ### 2.2 Font features
 
 **Do not set `font-feature-settings` on body text.** Fixel's default forms are the
-ones we want. The Manrope-era list `"ss01", "ss02", "cv11"` shipped against Fixel
+ones we want. The list `"ss01", "ss02", "cv11"` shipped against Fixel
 by mistake and had to be removed: in Fixel `ss01` is "Curved diagonals AMNVWY" and
 `ss02` is "Curved diagonals XKYaZhe", which between them redraw **А М У Ў Ж К Х Я**
 — every Cyrillic heading quietly got alternate letterforms. `cv11` is not a Fixel
@@ -202,53 +199,73 @@ rule.search.engine:    strip-cyrillic-ru
 
 ## 4. Brand mark
 
-The mark is `r.` — the wordmark's tail extracted as a logogram. The period is the brand's forest green.
+The mark is a kestrel (боривітер). Its head is the mark on every small surface; the whole bird appears only where it has room. The old `r.` mark is gone and shows on no surface.
 
-### 4.1 Geometry
+### 4.1 The family and the lockup
 
-```
-ViewBox: 0 0 128 128
-Tile:    rect x=6 y=6 w=116 h=116 rx=28  fill="currentColor"
-Letter:  text "r" at x=56 y=100  Manrope 800  96 px  letter-spacing: -0.02em
-         fill = var(--brand-letter, white)
-Accent:  circle cx=89.60 cy=90.40 r=9.60  fill="#15803D"
-```
+The files are `@movar/logo` ([`packages/logo`](../packages/logo/AGENTS.md)); its guide lists every file and what it is for, and is the one place that list lives. Inside the product the mark is drawn by `BrandMark` ([`packages/ui/src/brand-mark.tsx`](../packages/ui/src/brand-mark.tsx)) and the head with the name by `BrandLockup` ([`packages/ui/src/brand-lockup.tsx`](../packages/ui/src/brand-lockup.tsx)). Use them; do not redraw the bird.
 
-- **`currentColor`** drives the tile. The parent's `text-*` utility chooses light / dark / accent tile.
-- **`--brand-letter`** drives the `r` color. Set per context so the letter reads against the tile (white on dark tile, dark on light tile, accent-green on white tile in "accent variant").
-- **The dot is #15803D in both themes**, not `--accent`: the light accent (#166534) is too dark to see on the near-black tile.
-- **Center alignment** (y = 100). Locked decision after exploring optical variants.
+The name is written in the language of the surface: «Мовар» in Ukrainian, "Movar" in English (`BRAND_NAME` in `@movar/brand`). It is set in Fixel Display 800 at −2 % tracking: no full stop, no `.fyi`, no accent-coloured part. A picture shared by every locale, such as the Chrome promo tile, uses "Movar".
 
-### 4.2 Variants
+Its colour is near black on a light ground (`brand-black` #1C1917) and near white on a dark one (`brand-white` #FAFAF9); on product chrome `brand-ink` flips between the two. Never brown, cream or the accent.
 
-| Context             | Tile        | Letter (`--brand-letter`)                                                         | Accent dot    |
-| ------------------- | ----------- | --------------------------------------------------------------------------------- | ------------- |
-| Light · primary     | `--surface` | `--surface` (white)                                                               | #15803D       |
-| Dark · inverse      | `#0C0A09`   | `#0C0A09` (dark — reads inverse on light tile in dark chrome)                     | #15803D       |
-| Accent · in-product | `--accent`  | `--accent` (so the dot floats against the tile, the r stays the green tile color) | `--accent-on` |
+**Horizontal lockup**, with H the head's height:
 
-For the **`m-brand-mono`** outline variant: tile is `rect x=9 y=9 w=110 h=110 rx=22 stroke="currentColor" stroke-width=6 fill="none"`, letter + dot both `currentColor`. Used for the idle state.
+- the name is set at 0.62 H, centred on the head;
+- the gap between head and name is 0.25 H;
+- the clear space is H / 2 on every side.
 
-### 4.3 Sizes
+**With the whole bird** the head is not repeated: the social card and the store promo tile set the name alone and let the bird be the logo.
 
-`16 / 32 / 48 / 128 px` — the four required PNG manifest sizes for cross-browser extension targets. Must read clearly at 16 px in toolbars on both light and dark chrome.
+The three horizontal ratios are the brand rule and live only in `BrandLockup`. A surface whose type scale has no such step takes the nearest one, as the site header does.
+
+### 4.2 Which file goes where
+
+- **Under 48 px**: the head with no tile (`head-free`).
+- **From 48 px**, in a slot that shows the file as it is: the head on a round linen tile (`head-round-linen`).
+- **In a slot the system masks** (an app icon, a touch icon): a full-bleed tile (`head-tile-*`), which the system clips.
+- **The whole bird** only where it has 240 px of width or more. The store promo tile (196 px) is the one exception.
+
+Nothing scales fluidly: every mark is a fixed size per surface.
+
+### 4.3 Smallest sizes and clear space
+
+| Mark              | Smallest                                |
+| ----------------- | --------------------------------------- |
+| Head, no tile     | 16 px                                   |
+| Head on a tile    | 48 px (below it, drop the tile)         |
+| Horizontal lockup | a 20 px head (below it, the head alone) |
+
+Clear space: a quarter of the tile around the head tile, an eighth of the bird's width around the bird, half the head's height around the lockup. Nothing enters it: no text, no page edge, no other logo.
+
+### 4.4 Derived files
+
+There is no one-colour version of the head. Where a mark is needed, use the colour head.
+
+A derived file may recolour one of the designer's shapes, leave it open or remove it. It never adds a shape and never changes one.
+
+### 4.5 Misuse
+
+Never crop, box, mirror, tilt, stretch, shadow or recolour the bird, and never draw on it: no mark, sign or cut-out on the drawing, and no shape added to it. State is shown by the colour of the head and by the browser's own badge (§5.1), not by anything on the bird. The plain bird does not go on a dark ground: the store tile uses the light-outline file there. No full stop and no green accent beside the name. See [`reference/10-misuse.png`](design/kestrel-brand/reference/10-misuse.png).
 
 ---
 
 ## 5. Iconography
 
-### 5.1 Toolbar action icon — two states
+### 5.1 Toolbar action icon — two birds and the browser's badge
 
-One glyph, two states. Outline at rest. Filled with accent the moment Movar acts. No badges, exclamation marks, or tooltips by default — the accent fill _is_ the signal.
+Two heads and the browser's own badge. A colour head means Movar is working here; a grey head means it is not. Nothing is ever drawn on the bird.
 
-| State           | Glyph                                    | Background                                            | Notes                                   |
-| --------------- | ---------------------------------------- | ----------------------------------------------------- | --------------------------------------- |
-| **Idle**        | `m-brand-mono` (outline, `--ink-strong`) | `--surface-2`                                         | Movar is on but had nothing to do here. |
-| **Active**      | `m-brand` (filled, `--ink-strong` tile)  | `--accent-soft` (tinted) with `--accent` letter color | Movar made a correction on this page.   |
-| **Paused**      | `m-brand-mono` 0.5 opacity               | `--surface-3`                                         | Extension globally off.                 |
-| **Allowlisted** | `m-brand-mono` (outline, `--ink-strong`) | `--surface-2`                                         | Site told to stay as-is.                |
+| State                     | Head   | Browser's badge  | Meaning                                                 |
+| ------------------------- | ------ | ---------------- | ------------------------------------------------------- |
+| `default`, `active`       | colour | none             | Movar is on and the page is already in your language.   |
+| `blocking`                | colour | none             | Movar is hiding blocked-language content on this tab.   |
+| `attention`               | grey   | `!` on `#B91C1C` | The tab needs a click: reload or recover.               |
+| `paused`, `off`, `exempt` | grey   | none             | Paused, switched off, or told to leave this site alone. |
 
-In the toolbar slot, Active also gets a small accent badge dot at top-right (`width: 8; height: 8; border-radius: 50%; background: var(--accent)`) with a 2 px `--surface-2` halo.
+`paused`, `off` and `exempt` look the same on the toolbar; the popup says which. `default` is the look before a tab has reported, and it is the colour head with no badge so that a tab does not flash grey, then colour.
+
+The badge covers the bird's beak, so it is kept for the one state that asks for a click: never a count, never good news. Its colour is fixed, not a token: one badge has to read on light and dark toolbars, so `!` takes the dark-safe red. The head needs no tile: its hood is darker than a light toolbar and its cheek lighter than a dark one, so one file reads on both. See [`reference/07-toolbar.png`](design/kestrel-brand/reference/07-toolbar.png) and [`reference/11-toolbar-states.png`](design/kestrel-brand/reference/11-toolbar-states.png); both still draw the count and the `!` on the colour head, which [decision 24](design/kestrel-brand/anatomy.md) replaced.
 
 ### 5.2 Glyph sizes — the icon ladder
 
@@ -264,7 +281,7 @@ In the toolbar slot, Active also gets a small accent badge dot at top-right (`wi
 | `lg` | 20  | standalone feature glyph                                               | `size-5` |
 | `xl` | 24  | section / marketing feature glyph                                      | `size-6` |
 
-The **status-hero badge** (§5.1's popup/crash hero) is the one glyph sized off a _shape_, not text: its `md` (16) fills the 32 px (`size-8`) badge circle at a 1∶2 ratio — the proportion it was designed at before the circle moved onto the size ladder. Match a glyph-in-a-circle to the circle; match everything else to its neighbouring text.
+The **status-hero badge** (the popup and crash hero) is the one glyph sized off a _shape_, not text: its `md` (16) fills the 32 px (`size-8`) badge circle at a 1∶2 ratio — the proportion it was designed at before the circle moved onto the size ladder. Match a glyph-in-a-circle to the circle; match everything else to its neighbouring text.
 
 Four rungs coincide with Tailwind's scale, so a class-sized glyph is on the ladder too. `sm` is the one rung with no legal class (`size-3.5` is a banned half-step) and so is only reachable through the numeric `size` prop — which is exactly why prop-sized glyphs drift: no class-based sweep can see them.
 
@@ -287,7 +304,7 @@ border: 1px solid var(--border)
 border-radius: 14px
 box-shadow: var(--shadow-lg)
 overflow: hidden
-font-family: Manrope (body)
+font-family: Fixel Text (body)
 color: var(--ink-strong)
 ```
 
@@ -358,7 +375,7 @@ Movar is static. There is no keyframe animation — the only motion is the contr
 | Heritage | Modern European. Flat, geometric, typographic. In the family of Monobank, Diia, the Privatbank rebrand. |
 | Voice | The applied moment is the only time Movar speaks. It speaks in one color, one tone — "Correction applied." Then it's gone. |
 
-**Avoid.** Tridents. Embroidery. Military cues. Loud nationalism. Flag-color pairings.
+**Avoid.** Tridents. Embroidery as decoration around the product. Military cues. Loud nationalism. Flag-color pairings. The embroidered band on the kestrel's wing is the one place embroidery lives: the owner supplied the drawing with it, and it is never copied out as a pattern.
 
 The summary above is the visual side. For the full copy spec — voice imperatives, naming the antagonist, UA and EN mechanics, length-and-register table, lexicon, nevers, and worked examples — see [`docs/copy.md`](copy.md). Edit user-facing strings (`apps/extension/src/lib/i18n/messages-{uk,en}.ts`, `apps/marketing/src/i18n.ts`, store listings) against that doc, not against this stanza.
 

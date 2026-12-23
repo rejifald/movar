@@ -7,7 +7,7 @@ import path from 'node:path';
  * Markdown turns `![alt](./assets/x.svg)` into an `<img>`, and an SVG loaded
  * through `<img>` is an isolated document: it cannot see the page's fonts or
  * its CSS custom properties. For these scenes that is fatal twice over — they
- * are typeset in Manrope, which the page loads and the image context would
+ * are typeset in Fixel Text, which the page loads and the image context would
  * not, and their colours are `var(--chart-*)` so they can follow the reader
  * into dark mode. Inlined, the SVG is part of the document and inherits both.
  *

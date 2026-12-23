@@ -110,7 +110,7 @@ Rules:
   tooltip into the next test is a bug in the suite; add the teardown to the setup file rather
   than to one spec. A new jsdom member starts with one.
 - The extension uses the `WxtVitest()` plugin, which supplies a fake `browser` API. Packages
-  with no tests yet (events, fonts, ui) run `--passWithNoTests` and have no config: add a
+  with no tests yet (events, fonts) run `--passWithNoTests` and have no config: add a
   `vitest.config.ts` with the coverage block below when the first real test lands.
 - **A mock shared across tests needs its calls cleared.** A module-level `vi.mock(…, () => ({
 fn: vi.fn() }))` keeps its recorded calls between tests unless something clears them; set

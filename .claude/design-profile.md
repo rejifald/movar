@@ -40,6 +40,15 @@ Source of truth is `packages/theme/src/tokens.ts` — never hand-edit generated 
 `#15803d` on dark, where Deep is too dark to read. Accent-coloured _text_ uses
 `--accent-text`. Do not use the fill hex for text — it fails AA on dark.
 
+## Logo
+
+The kestrel is the `@movar/logo` package (`packages/logo/svg/*`): SVG files
+consumed as images, never inlined, recoloured or drawn on. React surfaces draw it
+through `BrandMark` (the head) and `BrandLockup` (the
+head with the name, «Мовар» or "Movar" by locale) from `@movar/ui`. Which file goes where, the sizes and the
+lockup rule are in `docs/design/kestrel-brand/anatomy.md`; the brand colours are
+the `brand-*` tokens in `packages/theme/src/tokens.ts`.
+
 ## Type
 
 `--font-display` Fixel Display (headings), `--font-sans` Fixel Text (body and

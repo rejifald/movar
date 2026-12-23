@@ -1,5 +1,6 @@
 ---
 import { ChevronDown, Menu, X } from 'lucide-astro';
+import { BRAND_NAME } from '@movar/brand';
 import { headerEntries, isHeaderGroup } from '../lib/header-links';
 import { localeHomeHref, localeInstallHref, strings, type Locale } from '../i18n';
 
@@ -41,9 +42,9 @@ const menuItemClass =
   class="sticky top-0 z-50 border-b border-border/60 bg-bg/85 backdrop-blur supports-[backdrop-filter]:bg-bg/70"
 >
   <div class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-    <a href={home} class="flex items-center gap-3 font-display font-bold text-ink-strong">
-      <img src="/icon.svg" alt="" width="28" height="28" class="rounded-md" />
-      <span class="text-lg tracking-display">movar<span class="text-accent-text">.fyi</span></span>
+    <a href={home} class="flex items-center gap-2">
+      <img src="/icon.svg" alt="" width="28" height="28" />
+      <span class="font-display text-lg font-extrabold tracking-display text-brand-ink">{BRAND_NAME[lang]}</span>
     </a>
 
     {/*

@@ -42,7 +42,7 @@ describe('StepIllustration', () => {
   it("resolves Movar's icon through the extension runtime", () => {
     const { container } = render(<StepIllustration mockup="chromium-toolbar" locale="en" />);
 
-    expect(container.querySelector('img')?.getAttribute('src')).toContain('/icon/48.png');
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('/icon.svg');
   });
 
   it('falls back to the plain icon path where runtime.getURL is unavailable', () => {
@@ -58,7 +58,7 @@ describe('StepIllustration', () => {
 
     const { container } = render(<StepIllustration mockup="chromium-toolbar" locale="en" />);
 
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/icon/48.png');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/icon.svg');
     expect(container.querySelector('.bui')).not.toBeNull();
   });
 

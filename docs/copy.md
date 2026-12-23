@@ -212,7 +212,7 @@ Standard Ukrainian orthography. «інтервʼю», «зв'язок» (with ʼ
 
 _Google_, _YouTube_, _Chrome_, _Firefox_, _Edge_, _Safari_, _CLD2_, _CLD3_, _fastText_, _Wikipedia_, _Wikidata_ stay in Latin inside UA strings. Tech tokens (_Accept-Language_, _hl=_, _cr=_, locale codes _ru_, _uk_, _be_, _pl_) in mono.
 
-**The brand is the exception, and it declines.** «Мовар», «Мовара» («Після Мовара»). UA copy uses the transliteration exclusively — 160 occurrences in `apps/marketing/src/i18n.ts` against zero Latin _Movar_ in Ukrainian prose. The Latin form survives only in identifiers (`withMovar:`), EN strings, and the wordmark, which is a glyph rather than text.
+**The brand is the exception, and it declines.** «Мовар», «Мовара» («Після Мовара»). UA copy uses the transliteration exclusively — 160 occurrences in `apps/marketing/src/i18n.ts` against zero Latin _Movar_ in Ukrainian prose. The Latin form survives only in identifiers (`withMovar:`) and EN strings. The wordmark beside the logo follows the same rule: «Мовар» on a Ukrainian surface, _Movar_ on an English one (`BRAND_NAME` in `@movar/brand`).
 
 ### 4.8 Lowercase nationality / language adjectives
 
@@ -306,7 +306,7 @@ _"How it works"_, _"Why Movar was created"_, _"Why this keeps happening"_. Not T
 
 ### 5.2 Straight ASCII quotes
 
-`"..."` and `'...'`. No curly `"…"` or `'…'` inside source — Manrope renders cleanly either way; smart-quote substitution would just be churn.
+`"..."` and `'...'`. No curly `"…"` or `'…'` inside source — Fixel renders cleanly either way; smart-quote substitution would just be churn.
 
 ### 5.3 Oxford comma
 
@@ -593,7 +593,7 @@ Apple's Ukrainian calls its Settings app «Параметри» on both iOS and 
 
 ## 8. Nevers
 
-The styleguide's "Avoid" list is preserved verbatim and applies in copy: **no tridents, no embroidery patterns, no military cues, no loud nationalism, no flag-colour pairings.**
+The styleguide's "Avoid" list is preserved verbatim and applies in copy: **no tridents, no embroidery as decoration around the product, no military cues, no loud nationalism, no flag-colour pairings.**
 
 §7.4 covers word-level nevers. This section covers the tones, patterns, and structures.
 

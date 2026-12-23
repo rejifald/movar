@@ -15,11 +15,6 @@
 @import '@movar/fonts/fixel-display-700.css';
 @import '@movar/fonts/fixel-display-800.css';
 
-/* Manrope at 800 and nothing else: `--font-brand`, i.e. the mark's "r" and the
- * wordmark. The rest of the product is Fixel. */
-@import '@fontsource/manrope/latin-800.css';
-@import '@fontsource/manrope/cyrillic-800.css';
-
 /*
  * IBM Plex Mono carries `--font-mono` — every eyebrow, locale code and inline
  * `code` on this site. It was a declared dependency and AGENTS.md listed it as

@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { SITE_URL, changelogPath, changelogUrl, uninstallPath, uninstallUrl } from './index';
+import {
+  BRAND_NAME,
+  SITE_URL,
+  changelogPath,
+  changelogUrl,
+  uninstallPath,
+  uninstallUrl,
+} from './index';
+
+describe('BRAND_NAME', () => {
+  it('is Cyrillic in Ukrainian and Latin in English', () => {
+    expect(BRAND_NAME.uk).toMatch(/^\p{Script=Cyrillic}+$/u);
+    expect(BRAND_NAME.en).toMatch(/^\p{Script=Latin}+$/u);
+  });
+});
 
 describe('changelogPath', () => {
   it("follows the site's /uk prefix convention", () => {

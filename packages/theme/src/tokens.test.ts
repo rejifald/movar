@@ -174,6 +174,10 @@ const TEXT_ON: readonly { text: ColorToken; on: readonly ColorToken[] }[] = [
   { text: 'danger-deep', on: ['danger-surface', 'danger-soft'] },
   { text: 'accent-on', on: ['accent'] },
   { text: 'danger-on', on: ['danger'] },
+  { text: 'brand-black', on: ['brand-linen'] },
+  { text: 'brand-linen', on: ['brand-umber'] },
+  { text: 'brand-white', on: ['brand-umber'] },
+  { text: 'brand-ink', on: ['bg', 'surface'] },
 ];
 
 /** The ramp that carries prose, held to `PROSE` on the reading surfaces. */
@@ -185,6 +189,26 @@ const PROSE_TEXT: readonly ColorToken[] = [
   'ink-strong',
   'accent-text',
 ];
+
+describe('the social card', () => {
+  it.each(['brand-black', 'brand-umber', 'brand-charcoal'] as const)(
+    '%s reads on the light page ground the card always draws',
+    (text) => {
+      expect(contrast(colorLight[text], colorLight.bg)).toBeGreaterThanOrEqual(PROSE);
+    },
+  );
+});
+
+describe('the name beside the logo', () => {
+  it('is the near-black or near-white ink of its ground', () => {
+    expect(colorLight['brand-ink']).toBe(colorLight['ink-strong']);
+    expect(colorDark['brand-ink']).toBe(colorDark['ink-strong']);
+    for (const palette of [colorLight, colorDark]) {
+      expect(palette['brand-black']).toBe(colorLight['ink-strong']);
+      expect(palette['brand-white']).toBe(colorDark['ink-strong']);
+    }
+  });
+});
 
 describe('text contrast', () => {
   for (const [theme, palette] of [
@@ -356,7 +380,6 @@ describe('per-set CSS renderers', () => {
     expect(css).toContain('--text-ui-base: var(--text-ui-base);');
     expect(css).toContain('--text-ui-lg: 15px;');
     expect(css).toContain('--text-ui-xl: 22px;');
-    expect(css).toContain('--tracking-wordmark: -0.045em;');
     expect(css).toContain('--leading-wordmark: 0.86;');
     expect(css).toContain(`--font-mono: ${fontFamily.mono};`);
     // Tracking/leading must be raw `:root` vars (before `@theme`), not
@@ -386,7 +409,8 @@ describe('per-set CSS renderers', () => {
     expect(css).toContain('font-size: var(--text-ui-xl);');
     expect(css).toContain('letter-spacing: var(--tracking-label);'); // eyebrow
     expect(css).toContain('text-transform: uppercase;'); // eyebrow
-    expect(css).toContain('letter-spacing: var(--tracking-wordmark);'); // wordmark
+    expect(typeRoles.wordmark['font-family']).toBe('var(--font-display)');
+    expect(typeRoles.wordmark['letter-spacing']).toBe('var(--tracking-display)');
     expect(css).not.toContain('-0.025em'); // no smuggled-back tracking-tight
   });
 
@@ -395,8 +419,8 @@ describe('per-set CSS renderers', () => {
     for (const [role, decls] of Object.entries(typeRoles)) {
       // Every role names a face — a role with no font-family is a bug, and so is
       // one naming a family that isn't declared (the var would resolve to nothing).
-      // Derived from `fontFamily` rather than spelled out: the hardcoded list
-      // here is what let `--font-brand` ship unemitted.
+      // Derived from `fontFamily` rather than spelled out: a hardcoded list
+      // here once let a role's `--font-brand` ship unemitted.
       const declared = Object.keys(fontFamily).join('|');
       expect(decls['font-family']).toMatch(new RegExp(String.raw`^var\(--font-(${declared})\)$`));
       const hasSize = 'font-size' in decls;

@@ -1,18 +1,21 @@
 import type { JSX } from 'react';
 import { TriangleAlert } from 'lucide-react';
+import { BRAND_NAME } from '@movar/brand';
 import { iconSize } from '@movar/theme';
-import { BrandMark, Button, cn, Text } from '@movar/ui';
+import { BrandLockup, Button, cn, Text } from '@movar/ui';
 import { messagesEn, messagesUk } from '@movar/i18n';
 // Pure literal module (no imports of its own) — safe for this crash backstop.
 import { POPUP_WIDTH_CLASS } from './popup-shell';
 
-/** Crash copy picked from `document.documentElement.lang` WITHOUT the i18n
+/** Crash copy and the name's spelling, picked from `document.documentElement.lang` WITHOUT the i18n
  *  context. This renders when the primary crash card — which needs an
  *  I18nProvider — has itself thrown, so it must call into nothing. Mirrors
  *  app-shell's `pickFallbackCopy`; falls back to English when lang isn't `uk`. */
-function crashCopy(): typeof messagesEn.errorBoundary {
+function crashCopy(): { t: typeof messagesEn.errorBoundary; brandName: string } {
   const lang = document.documentElement.lang.toLowerCase();
-  return lang.startsWith('uk') ? messagesUk.errorBoundary : messagesEn.errorBoundary;
+  return lang.startsWith('uk')
+    ? { t: messagesUk.errorBoundary, brandName: BRAND_NAME.uk }
+    : { t: messagesEn.errorBoundary, brandName: BRAND_NAME.en };
 }
 
 /**
@@ -29,7 +32,7 @@ function crashCopy(): typeof messagesEn.errorBoundary {
  * announces the crash.
  */
 export function SafeCrashCard(): JSX.Element {
-  const copy = crashCopy();
+  const { t: copy, brandName } = crashCopy();
 
   return (
     <div
@@ -41,10 +44,7 @@ export function SafeCrashCard(): JSX.Element {
     >
       {/* Brand bar — mirrors StatusHeader's. */}
       <header className="border-border flex items-center gap-3 border-b px-5 py-4">
-        <BrandMark size={20} className="text-ink-strong" title="Movar" />
-        <span className="font-display text-ink-strong tracking-display text-base font-bold">
-          Movar
-        </span>
+        <BrandLockup size={20} name={brandName} />
       </header>
 
       {/* Hero — mirrors StatusHeader's muted HeroBody: badge + title + subtitle,

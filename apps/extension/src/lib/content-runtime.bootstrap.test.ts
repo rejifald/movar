@@ -3,6 +3,7 @@
  * seed, the DOM-ready wait, and the listeners and observer it leaves behind.
  */
 import { describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { fakeBrowser } from 'wxt/testing';
 import { browser } from 'wxt/browser';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
@@ -140,6 +141,59 @@ describe('main() on an active tab', () => {
     await done;
 
     expect(conceal.applyContentModification).toHaveBeenCalledOnce();
+  });
+});
+
+type StorageRead = (keys: string | string[]) => Promise<Record<string, unknown>>;
+
+/** Run `change` once, right after the bootstrap's first read of `key` has
+ *  answered and before `main()` sees the answer: the window in which its live
+ *  listeners are not up yet. */
+function changeStorageAfterFirstRead(
+  area: 'sync' | 'local',
+  key: string,
+  change: () => Promise<void>,
+): void {
+  const read = browser.storage[area].get.bind(browser.storage[area]) as StorageRead;
+  const get = vi.spyOn(browser.storage[area], 'get') as unknown as Mock<StorageRead>;
+  let hasChanged = false;
+  get.mockImplementation(async (keys) => {
+    const answer = await read(keys);
+    if (!hasChanged && [keys].flat().includes(key)) {
+      hasChanged = true;
+      await change();
+    }
+    return answer;
+  });
+}
+
+describe('main() when storage changes while it is still reading it', () => {
+  it('applies content filtering switched on during the bootstrap', async () => {
+    // Safari: this page's load wakes the worker, which adopts the host app's change.
+    await storeSettings({ ...defaultSettings, contentModification: false });
+    changeStorageAfterFirstRead('sync', 'settings', async () => storeSettings(filtering));
+    stubMutationObserver();
+    const conceal = installConceal();
+
+    await h.runtime.main();
+
+    expect(conceal.applyContentModification).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['a pause', 'movar:pausedIndefinitely', true],
+    ['a snooze', 'movar:snoozedHosts', { localhost: Date.now() + 3_600_000 }],
+  ])('stays inert after %s set during the bootstrap', async (_what, key, value) => {
+    await storeSettings(filtering);
+    changeStorageAfterFirstRead('local', key, async () =>
+      fakeBrowser.storage.local.set({ [key]: value }),
+    );
+    stubMutationObserver();
+    const conceal = installConceal();
+
+    await h.runtime.main();
+
+    expect(conceal.applyContentModification).not.toHaveBeenCalled();
   });
 });
 

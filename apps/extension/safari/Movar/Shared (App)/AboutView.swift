@@ -103,11 +103,11 @@ struct AboutView: View {
     /// a debug artefact.
     ///
     /// The wordmark is set in the SYSTEM face. The ADR reserves the brand face
-    /// for brand moments, and this is one — but shipping Manrope to render a
-    /// single six-letter word would put a font file, a `UIFontMetrics` wiring and
-    /// an optical-sizing regression into the first native slice. If the wordmark
-    /// ever earns Manrope it should arrive as the packaged mark asset, not as a
-    /// font dependency.
+    /// for brand moments, and this is one — but shipping the brand display face
+    /// (Fixel Display) to render a single six-letter word would put a font file,
+    /// a `UIFontMetrics` wiring and an optical-sizing regression into the first
+    /// native slice. If the wordmark ever earns the brand face it should arrive
+    /// as the packaged mark asset, not as a font dependency.
     private var identitySection: some View {
         Section {
             VStack(spacing: 6) {
@@ -116,7 +116,7 @@ struct AboutView: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: lockupSize, height: lockupSize)
                     .accessibilityHidden(true)
-                Text(verbatim: "Movar")
+                Text(HostStrings.chipMovar)
                     .font(.title2)
                     .fontWeight(.bold)
                     .accessibilityAddTraits(.isHeader)

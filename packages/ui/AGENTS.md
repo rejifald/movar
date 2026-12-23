@@ -4,7 +4,7 @@
 
 ## What it does
 
-Provides nine React components — `ActionIcon`, `BrandMark`, `Button`, `Checkbox`, `IconButton`, `Pill`, `Select`, `Switch`, `Tooltip` — plus two pure helpers (`action-icon-svg.ts`, `tooltip-position.ts`). The design tokens themselves live in [`@movar/theme`](../theme/AGENTS.md); these components just use the Tailwind utilities those tokens generate. Dark mode is `prefers-color-scheme` only (no `.dark` class strategy). Every interactive primitive shares the same focus-ring vocabulary (`focus-visible:outline-accent`), `disabled:opacity-50`, and `motion-reduce:transition-none`.
+Provides ten React components — `ActionIcon`, `BrandLockup`, `BrandMark`, `Button`, `Checkbox`, `IconButton`, `Pill`, `Select`, `Switch`, `Tooltip` — plus two pure helpers (`action-icon-svg.ts`, `tooltip-position.ts`). The design tokens themselves live in [`@movar/theme`](../theme/AGENTS.md); these components just use the Tailwind utilities those tokens generate. Dark mode is `prefers-color-scheme` only (no `.dark` class strategy). Every interactive primitive shares the same focus-ring vocabulary (`focus-visible:outline-accent`), `disabled:opacity-50`, and `motion-reduce:transition-none`.
 
 ## Boundaries & invariants
 
@@ -61,17 +61,18 @@ Provides nine React components — `ActionIcon`, `BrandMark`, `Button`, `Checkbo
 
 `src/index.ts` re-exports:
 
-| Symbol                                                                                                           | Type notes                                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ActionIcon`, `ActionIconProps`; `ACTION_ICON_STATES`, `actionIconSvg`, `ActionIconState`, `ActionIconStateMeta` | Toolbar/action-icon state preview; the SVG-string source of truth (`actionIconSvg` + the state catalogue) is also on the `./action-icon-svg` sub-path (no React) |
-| `BrandMark`, `BrandMarkProps`                                                                                    | Solid/outline brand-mark SVG; `size` defaults to the popup brand bar's 20                                                                                        |
-| `Button`, `ButtonProps`, `ButtonSize`, `ButtonVariant`                                                           | `primary`/`secondary`, `sm`/`md`, optional `fullWidth`                                                                                                           |
-| `Checkbox`, `CheckboxProps`                                                                                      | Extends `ToggleFieldProps`; supports `indeterminate`                                                                                                             |
-| `IconButton`, `IconButtonProps`                                                                                  | 32×32 icon-only button; `label` required                                                                                                                         |
-| `Pill`, `PillProps`, `PillSize`, `PillTone`                                                                      | `accent`/`neutral`/`muted`; `sm`/`md`; optional `onClick` promotes to button                                                                                     |
-| `Select`, `SelectOption`, `SelectProps`, `SelectVariant`                                                         | `form`/`inline` variants over native `<select>`                                                                                                                  |
-| `Switch`, `SwitchProps`                                                                                          | Binary toggle (`role="switch"`) sharing `ToggleFieldProps` with Checkbox                                                                                         |
-| `Tooltip`, `TooltipAction`, `TooltipPlacement`, `TooltipProps`, `TooltipTone`                                    | Portal-based hover/focus/touch tooltip; `TooltipPlacement` is re-exported from the `./tooltip-position` sub-path                                                 |
+| Symbol                                                                                                           | Type notes                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ActionIcon`, `ActionIconProps`; `ACTION_ICON_STATES`, `actionIconSvg`, `ActionIconState`, `ActionIconStateMeta` | Toolbar/action-icon state preview; the SVG-string source of truth (`actionIconSvg` + the state catalogue) is also on the `./action-icon-svg` sub-path (no React)                      |
+| `BrandLockup`, `BrandLockupProps`                                                                                | The head and the name on one line: the name at 0.62 of the head's height, a gap of 0.25, `tone` `auto`/`on-light`/`on-dark`. The ratios live only here; smallest size is a 20 px head |
+| `BrandMark`, `BrandMarkProps`                                                                                    | The kestrel mark: an image of the colour head; `size` defaults to the popup brand bar's 20                                                                                            |
+| `Button`, `ButtonProps`, `ButtonSize`, `ButtonVariant`                                                           | `primary`/`secondary`, `sm`/`md`, optional `fullWidth`                                                                                                                                |
+| `Checkbox`, `CheckboxProps`                                                                                      | Extends `ToggleFieldProps`; supports `indeterminate`                                                                                                                                  |
+| `IconButton`, `IconButtonProps`                                                                                  | 32×32 icon-only button; `label` required                                                                                                                                              |
+| `Pill`, `PillProps`, `PillSize`, `PillTone`                                                                      | `accent`/`neutral`/`muted`; `sm`/`md`; optional `onClick` promotes to button                                                                                                          |
+| `Select`, `SelectOption`, `SelectProps`, `SelectVariant`                                                         | `form`/`inline` variants over native `<select>`                                                                                                                                       |
+| `Switch`, `SwitchProps`                                                                                          | Binary toggle (`role="switch"`) sharing `ToggleFieldProps` with Checkbox                                                                                                              |
+| `Tooltip`, `TooltipAction`, `TooltipPlacement`, `TooltipProps`, `TooltipTone`                                    | Portal-based hover/focus/touch tooltip; `TooltipPlacement` is re-exported from the `./tooltip-position` sub-path                                                                      |
 
 ## Layout
 
@@ -119,7 +120,7 @@ Run from `packages/ui/`:
 ```bash
 pnpm typecheck        # tsc --noEmit
 pnpm lint             # eslint .
-pnpm test             # vitest run --passWithNoTests (no test files yet)
+pnpm test             # vitest run --passWithNoTests, in jsdom; tests sit beside their source
 pnpm storybook        # Storybook dev server on :6006 (STORYBOOK_PORT overrides)
 pnpm build-storybook  # static build → storybook-static/
 ```
@@ -139,6 +140,6 @@ Stories live next to their component files (`button.stories.tsx` beside `button.
 
 - **`./tooltip-position` firewall** — `tooltip-position.ts` is a zero-import pure module exposed as its own sub-path _specifically_ so `apps/extension`'s vanilla content-script bundle can import `computeTooltipPosition` without pulling React or react-dom (which are peers and would be undefined in a non-React context). Never add a React or DOM import to `tooltip-position.ts`, and never re-export it from the main `"."` entry if you want the firewall to hold.
 - **Tokens must be wired by the consumer** — these primitives render unstyled unless the app's global CSS imports `@movar/theme/tokens.css` (raw variables) and `@movar/theme/theme.css` (the Tailwind `@theme` mapping). Missing either means token-named utilities silently produce no styles.
-- **`vitest.config.ts` is absent** — `pnpm test` passes `--passWithNoTests` because there are currently no unit tests; add a `vitest.config.ts` if/when tests are introduced.
+- **Unit tests run in jsdom** — `vitest.config.ts` sets the environment, `src/test-setup.ts` resets the document between tests, and the `json-summary` coverage reporter keeps this package in the repo's coverage number. A test sits beside its source (`button.test.tsx`).
 - **`tooltip.tsx` re-exports `TooltipPlacement`** from `./tooltip-position` so consumers don't need to know about the sub-path module; the type is importable as `import type { TooltipPlacement } from '@movar/ui'`.
 - **`Select` dev warning** — a `console.warn` fires in non-production builds when a `<Select>` renders without an accessible name (`aria-label`, `aria-labelledby`, or `id`). This is intentional; silence it by wiring the label, not by suppressing the warning.

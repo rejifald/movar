@@ -1,248 +1,226 @@
 /*
- * Rasterises apps/extension/src/public/icon.svg to PNG at:
+ * Cuts every PNG icon the product ships from the kestrel files of `@movar/logo`
+ * (and the toolbar strings of `@movar/ui/action-icon-svg`). Run it with
+ * `pnpm --filter @movar/extension icons`.
  *
- *   - The four manifest sizes (16, 32, 48, 128) under
- *     `src/public/icon/`, loaded by the WebExtension manifest.
- *   - The per-store pictograms under `store-assets/{firefox,chrome}/`,
- *     uploaded to AMO and the Chrome Web Store listings.
- *   - The Safari native app icons under
- *     `safari/.../Assets.xcassets/AppIcon.appiconset/` — platform-correct
- *     (macOS dark squircle, iOS/App Store full-bleed), replacing Apple's
- *     `safari-web-extension-converter` silver-plate placeholder.
+ *   - Manifest and toolbar icons under `src/public/icon/`: the free head at
+ *     16/32, the round head at 48/128, the default and per-state toolbar icons.
+ *   - `src/public/icon.svg`: a byte copy of the free head.
+ *   - Store pictograms under `store-assets/{chrome,firefox}/`.
+ *   - Safari: the app icon (iOS light, dark and tinted; macOS squircle), the
+ *     `LargeIcon` image set and the host web view's `Icon.png`.
+ *   - The private diagnostics extension's icons (the idle head).
  *
- * Sharp uses libvips → librsvg → pango → fontconfig for SVG text
- * rendering; if Manrope is not installed system-wide, the fallback
- * sans-serif is used. Install Manrope (e.g., from
- * node_modules/@fontsource/manrope/files/) for pixel-accurate Manrope
- * output.
- *
- * Why this lives in the icon script (not Storybook): Sharp → libvips is
- * markedly higher quality than browser rasterisation at small sizes
- * (decision #4 in `store-assets/STORYBOOK-PIPELINE-PLAN.md`). Folding
- * the store pictograms into the same script keeps the single rasteriser
- * for every PNG sourced from the SVG.
+ * The script reads the logo files through the package and never edits, recolours
+ * or redraws one. Sharp (libvips + librsvg) rasterises at density 384, which is
+ * markedly higher quality than browser rasterisation at small sizes.
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { ACTION_ICON_STATES, actionIconSvg, defaultActionIconSvg } from '@movar/ui/action-icon-svg';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const sourceSvg = path.resolve(here, '..', 'src', 'public', 'icon.svg');
-const svg = await readFile(sourceSvg);
+const RASTER_DENSITY = 384;
+const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 };
 
-/**
- * Targets keyed by output directory. Each entry lists the sizes to
- * emit; the size becomes the filename's numeric prefix (`{size}.png` for
- * the manifest pass, `icon-{size}.png` for the store passes — matches
- * the conventions on AMO and the Chrome Web Store dashboards).
- */
-interface Target {
-  /** Absolute directory to write PNGs into. */
-  outDir: string;
-  /** Filename pattern. `{size}` is substituted with each value below. */
-  filename: (size: number) => string;
-  /** Pixel sizes to emit. */
-  sizes: readonly number[];
+const here = path.dirname(fileURLToPath(import.meta.url));
+const extensionDir = path.resolve(here, '..');
+const publicDir = path.resolve(extensionDir, 'src', 'public');
+const iconDir = path.resolve(publicDir, 'icon');
+const stateIconDir = path.resolve(iconDir, 'state');
+const diagnosticsIconDir = path.resolve(extensionDir, '..', 'diagnostics', 'src', 'public', 'icon');
+const xcassetsDir = path.resolve(
+  extensionDir,
+  'safari',
+  'Movar',
+  'Shared (App)',
+  'Assets.xcassets',
+);
+const appIconDir = path.resolve(xcassetsDir, 'AppIcon.appiconset');
+const largeIconDir = path.resolve(xcassetsDir, 'LargeIcon.imageset');
+const safariResourcesDir = path.resolve(
+  extensionDir,
+  'safari',
+  'Movar',
+  'Shared (App)',
+  'Resources',
+);
+
+/** Absolute path of a logo file, resolved through the package. */
+function logoPath(file: string): string {
+  return fileURLToPath(import.meta.resolve(`@movar/logo/svg/${file}.svg`));
 }
 
-const targets: Target[] = [
-  // Manifest icons. These are loaded by `wxt.config.ts` and shipped in
-  // the extension zip. Keep size set in sync with the `icons` map in
-  // `wxt.config.ts` — changing one without the other ships an empty
-  // icon in some surface.
-  {
-    outDir: path.resolve(here, '..', 'src', 'public', 'icon'),
-    filename: (size) => `${size}.png`,
-    sizes: [16, 32, 48, 128],
-  },
-  // AMO listing pictograms. The dashboard reads the 128 as the canonical
-  // icon and shows 32/64 in scattered places (sidebar, recommendations).
-  // Emitting all three locks in the highest-fidelity raster Sharp can
-  // produce rather than letting AMO downsample our 128 for the smaller
-  // surfaces.
-  {
-    outDir: path.resolve(here, '..', 'store-assets', 'firefox'),
-    filename: (size) => `icon-${size}.png`,
-    sizes: [32, 64, 128],
-  },
-  // Chrome Web Store pictogram. CWS only needs the 128 from the icon
-  // family (everything else on its listing is screenshot / promo-tile
-  // surface area).
-  {
-    outDir: path.resolve(here, '..', 'store-assets', 'chrome'),
-    filename: (size) => `icon-${size}.png`,
-    sizes: [128],
-  },
-];
+const logoText = (file: string): Promise<string> => readFile(logoPath(file), 'utf8');
 
-await Promise.all(
-  targets.flatMap((target) => {
-    return target.sizes.map(async (size) => {
-      await mkdir(target.outDir, { recursive: true });
-      const buffer = await sharp(svg, { density: 384 })
-        .resize(size, size, {
-          fit: 'contain',
-          background: { r: 0, g: 0, b: 0, alpha: 0 },
-        })
-        .png({ compressionLevel: 9 })
-        .toBuffer();
-      const out = path.resolve(target.outDir, target.filename(size));
-      await writeFile(out, buffer);
+/** Rasterises SVG text to a square PNG of `size` pixels, with alpha. */
+async function rasterise(svg: string | Buffer, size: number): Promise<Buffer> {
+  return sharp(Buffer.from(svg), { density: RASTER_DENSITY })
+    .resize(size, size, { fit: 'contain', background: TRANSPARENT })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
 
-      console.log(`wrote ${out}`);
-    });
-  }),
-);
+/** Rasterises SVG text to a square PNG with no alpha channel (App Store rule). */
+async function rasteriseOpaque(svg: string, size: number): Promise<Buffer> {
+  return sharp(Buffer.from(svg), { density: RASTER_DENSITY })
+    .resize(size, size, { fit: 'contain' })
+    .removeAlpha()
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
 
-// ---------------------------------------------------------------------------
-// Per-state toolbar icons — browser.action.setIcon (packages/ui action-icon).
-//
-// The stateful toolbar button (packages/ui/src/action-icon-svg.ts) is rasterised
-// here to packaged PNGs under `src/public/icon/state/<state>-<size>.png`. The MV3
-// service worker has no OffscreenCanvas, so `background.ts` swaps the icon per
-// tab by `path:` to these. Distinct from the base icon.svg family above (the
-// manifest `default_icon` + store pictograms), which stays the plain brand mark
-// so the store/Safari icons never gain a transient state badge.
-//
-// 16/32 cover the toolbar at 1×/2×; 48 mirrors the manifest `icons` set for
-// crisp high-DPI. Each state's SVG is self-contained fixed-hex (no CSS), so it
-// rasterises the same as icon.svg through librsvg.
-// ---------------------------------------------------------------------------
-const stateIconDir = path.resolve(here, '..', 'src', 'public', 'icon', 'state');
-const stateIconSizes = [16, 32, 48] as const;
+async function write(dir: string, filename: string, buffer: Buffer): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  const out = path.resolve(dir, filename);
+  await writeFile(out, buffer);
+  console.log(`wrote ${out}`);
+}
 
-await mkdir(stateIconDir, { recursive: true });
-await Promise.all(
-  ACTION_ICON_STATES.flatMap(({ key }) =>
-    stateIconSizes.map(async (size) => {
-      const buffer = await sharp(Buffer.from(actionIconSvg(key)), { density: 384 })
-        .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-        .png({ compressionLevel: 9 })
-        .toBuffer();
-      const out = path.resolve(stateIconDir, `${key}-${size}.png`);
-      await writeFile(out, buffer);
-      console.log(`wrote ${out}`);
-    }),
+const headFree = await logoText('head-free');
+const headFreeIdle = await logoText('head-free-idle');
+const headRoundLinen = await logoText('head-round-linen');
+const headTileLinen = await logoText('head-tile-linen');
+const headTileUmber = await logoText('head-tile-umber');
+const headTinted = await logoText('head-tinted');
+const headIdle = await logoText('head-idle');
+
+// The manifest `icons` set: the free head where a toolbar shows it small, the
+// round head where a browser page or store shows it large.
+const MANIFEST_FREE_SIZES = [16, 32] as const;
+const MANIFEST_ROUND_SIZES = [48, 128] as const;
+// The sizes of the `default_icon` map in wxt.config.ts and of each state.
+const TOOLBAR_SIZES = [16, 32, 48] as const;
+
+await Promise.all([
+  ...MANIFEST_FREE_SIZES.map(async (size) =>
+    write(iconDir, `${size}.png`, await rasterise(headFree, size)),
   ),
-);
+  ...MANIFEST_ROUND_SIZES.map(async (size) =>
+    write(iconDir, `${size}.png`, await rasterise(headRoundLinen, size)),
+  ),
+  // The toolbar's SVG sibling of the manifest icons.
+  copyFile(logoPath('head-free'), path.resolve(publicDir, 'icon.svg')),
+]);
 
-// ---------------------------------------------------------------------------
-// Toolbar default_icon — the manifest fallback (`action.default_icon` in
-// wxt.config.ts), shown on any tab Movar hasn't painted a state onto (a
-// background tab at pause time, a still-loading / non-web tab, or any tab after
-// the MV3 worker was evicted). Rendered from the same action-icon family (a
-// neutral resting ring, no badge) so an unresolved tab shows the tile+ring
-// rather than the ring-less brand mark. Sizes mirror the `default_icon` map in
-// wxt.config.ts.
-// ---------------------------------------------------------------------------
-const defaultIconDir = path.resolve(here, '..', 'src', 'public', 'icon');
-const defaultIconSizes = [16, 32, 48] as const;
+// Store pictograms. AMO reads the 128 as canonical and shows 32/64 elsewhere;
+// the Chrome Web Store only needs the 128.
+await Promise.all([
+  write(
+    path.resolve(extensionDir, 'store-assets', 'chrome'),
+    'icon-128.png',
+    await rasterise(headRoundLinen, 128),
+  ),
+  write(
+    path.resolve(extensionDir, 'store-assets', 'firefox'),
+    'icon-32.png',
+    await rasterise(headFree, 32),
+  ),
+  ...[64, 128].map(async (size) =>
+    write(
+      path.resolve(extensionDir, 'store-assets', 'firefox'),
+      `icon-${size}.png`,
+      await rasterise(headRoundLinen, size),
+    ),
+  ),
+]);
 
-await Promise.all(
-  defaultIconSizes.map(async (size) => {
-    const buffer = await sharp(Buffer.from(defaultActionIconSvg()), { density: 384 })
-      .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-      .png({ compressionLevel: 9 })
-      .toBuffer();
-    const out = path.resolve(defaultIconDir, `default-${size}.png`);
-    await writeFile(out, buffer);
-    console.log(`wrote ${out}`);
-  }),
-);
+// Toolbar icons: the manifest `default_icon` fallback and one set per state, which
+// `background.ts` swaps in per tab through `browser.action.setIcon`.
+const art = { head: headFree, headIdle: headFreeIdle };
+await Promise.all([
+  ...TOOLBAR_SIZES.map(async (size) =>
+    write(iconDir, `default-${size}.png`, await rasterise(defaultActionIconSvg(art), size)),
+  ),
+  ...ACTION_ICON_STATES.flatMap(({ key }) =>
+    TOOLBAR_SIZES.map(async (size) =>
+      write(stateIconDir, `${key}-${size}.png`, await rasterise(actionIconSvg(key, art), size)),
+    ),
+  ),
+]);
 
-// ---------------------------------------------------------------------------
-// Safari native app icons (macOS Dock/Finder + iOS/App Store).
-//
-// Distinct from the web-extension/toolbar icon above. Apple's
-// `safari-web-extension-converter` scaffolded these as a placeholder: the
-// brand tile dropped onto a glossy white→silver plate (an icon-within-an-icon).
-// We regenerate them from the same brand mark, platform-correct:
-//
-//   - iOS / App Store (the 1024 `universal` icon): full-bleed — the brand
-//     `#1C1917` fills the whole square, fully OPAQUE (App Store rejects any
-//     alpha channel). The system masks the corners.
-//   - macOS (`mac` idiom, 16–512 @1x/@2x): the brand tile IS the icon — a dark
-//     squircle on a transparent canvas with the standard ~10% margin and a
-//     soft contact shadow, per Apple's macOS icon grid. No plate.
-//
-// Filenames + sizes stay in lockstep with AppIcon.appiconset/Contents.json.
-// ---------------------------------------------------------------------------
+// Safari app icon. iOS and the App Store take full-bleed opaque squares and the
+// system masks the corners; macOS takes the tile clipped to a squircle on a
+// transparent canvas, per Apple's grid (824 of 1024, a ~10% margin) with a soft
+// contact shadow.
+const APP_ICON_SIZE = 1024;
+const SQUIRCLE_INSET = 100;
+const SQUIRCLE_SIZE = 824;
+const SQUIRCLE_RADIUS = 199;
+const squircleBox = `x="${SQUIRCLE_INSET}" y="${SQUIRCLE_INSET}" width="${SQUIRCLE_SIZE}" height="${SQUIRCLE_SIZE}" rx="${SQUIRCLE_RADIUS}"`;
 
-// The mark's foreground — the "r" glyph and the green dot — lifted verbatim
-// from icon.svg (everything after the background tile rect) so the app icons
-// can never drift from the web-extension icon.
-const foreground = svg
-  .toString('utf8')
-  .replace(/^[\s\S]*?<rect\b[^>]*?\/>\s*/, '')
-  .replace(/<\/svg>\s*$/, '')
-  .trim();
-
-// iOS / App Store: brand fills the square edge-to-edge, opaque.
-const iosIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024"><rect x="0" y="0" width="128" height="128" fill="#1C1917"/>${foreground}</svg>`;
-
-// macOS: dark squircle on the Big Sur grid (824/1024 ≈ 80.5% — a ~10% margin)
-// with a soft contact shadow. The foreground is mapped from the brand tile box
-// [6,122] onto the squircle box [100,924] via translate+scale (824/116 ≈
-// 7.10345). The corner radius mirrors the brand tile's ratio (28/116) so the
-// Dock icon's corners match the toolbar icon's.
-const macIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+const shadowLayer = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
       <feDropShadow dx="0" dy="12" stdDeviation="24" flood-color="#000000" flood-opacity="0.30"/>
     </filter>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="199" fill="#1C1917" filter="url(#shadow)"/>
-  <g transform="translate(57.379,57.379) scale(7.10345)">${foreground}</g>
+  <rect ${squircleBox} fill="#000000" filter="url(#shadow)"/>
 </svg>`;
+const squircleMask = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SQUIRCLE_SIZE} ${SQUIRCLE_SIZE}" width="${SQUIRCLE_SIZE}" height="${SQUIRCLE_SIZE}"><rect width="${SQUIRCLE_SIZE}" height="${SQUIRCLE_SIZE}" rx="${SQUIRCLE_RADIUS}" fill="#ffffff"/></svg>`;
 
-// #1C1917 as RGB — the opaque backing for the App Store icon (no alpha).
-const brandRgb = { r: 28, g: 25, b: 23 };
+const clippedTile = await sharp(await rasterise(headTileLinen, SQUIRCLE_SIZE))
+  .composite([{ input: await rasterise(squircleMask, SQUIRCLE_SIZE), blend: 'dest-in' }])
+  .png()
+  .toBuffer();
+const macMaster = await sharp(Buffer.from(shadowLayer), { density: RASTER_DENSITY })
+  .resize(APP_ICON_SIZE, APP_ICON_SIZE)
+  .composite([{ input: clippedTile, left: SQUIRCLE_INSET, top: SQUIRCLE_INSET }])
+  .png()
+  .toBuffer();
 
-const appIconDir = path.resolve(
-  here,
-  '..',
-  'safari',
-  'Movar',
-  'Shared (App)',
-  'Assets.xcassets',
-  'AppIcon.appiconset',
-);
+// The macOS asset catalog takes each base size at @1x and @2x (2x the pixels).
+const MAC_BASE_SIZES = [16, 32, 128, 256, 512] as const;
+await Promise.all([
+  write(
+    appIconDir,
+    'universal-icon-1024@1x.png',
+    await rasteriseOpaque(headTileLinen, APP_ICON_SIZE),
+  ),
+  write(
+    appIconDir,
+    'universal-icon-1024-dark@1x.png',
+    await rasteriseOpaque(headTileUmber, APP_ICON_SIZE),
+  ),
+  write(
+    appIconDir,
+    'universal-icon-1024-tinted@1x.png',
+    await rasteriseOpaque(headTinted, APP_ICON_SIZE),
+  ),
+  ...MAC_BASE_SIZES.flatMap((base) =>
+    [1, 2].map(async (scale) =>
+      write(
+        appIconDir,
+        `mac-icon-${base}@${scale}x.png`,
+        await sharp(macMaster)
+          .resize(base * scale, base * scale, { kernel: 'lanczos3' })
+          .png({ compressionLevel: 9 })
+          .toBuffer(),
+      ),
+    ),
+  ),
+]);
 
-interface AppIconJob {
-  filename: string;
-  /** Output edge length in pixels. */
-  size: number;
-  svg: string;
-  /** App Store icons must carry no alpha channel; macOS icons stay transparent. */
-  opaque: boolean;
-}
+// The in-app `LargeIcon` image set (128 pt at 1x, 2x, 3x) and the host web
+// view's `Icon.png`.
+const LARGE_ICON_POINTS = 128;
+await Promise.all([
+  ...[1, 2, 3].map(async (scale) =>
+    write(
+      largeIconDir,
+      scale === 1 ? '128.png' : `128@${scale}x.png`,
+      await rasterise(headFree, LARGE_ICON_POINTS * scale),
+    ),
+  ),
+  write(safariResourcesDir, 'Icon.png', await rasterise(headRoundLinen, LARGE_ICON_POINTS)),
+]);
 
-// The macOS asset catalog emits each base size at @1x and @2x (2× the pixels).
-const macBaseSizes = [16, 32, 128, 256, 512] as const;
-const appIconJobs: AppIconJob[] = [
-  { filename: 'universal-icon-1024@1x.png', size: 1024, svg: iosIconSvg, opaque: true },
-  ...macBaseSizes.flatMap((base): AppIconJob[] => [
-    { filename: `mac-icon-${base}@1x.png`, size: base, svg: macIconSvg, opaque: false },
-    { filename: `mac-icon-${base}@2x.png`, size: base * 2, svg: macIconSvg, opaque: false },
-  ]),
-];
-
-await mkdir(appIconDir, { recursive: true });
+// The private diagnostics extension wears the idle head, so it never passes for
+// the published product.
 await Promise.all(
-  appIconJobs.map(async (job) => {
-    let pipeline = sharp(Buffer.from(job.svg), { density: 384 }).resize(job.size, job.size, {
-      fit: 'contain',
-      background: job.opaque ? brandRgb : { r: 0, g: 0, b: 0, alpha: 0 },
-    });
-    // Flatten the App Store icon onto opaque brand so the PNG has no alpha
-    // channel (Apple rejects icons with transparency).
-    if (job.opaque) pipeline = pipeline.flatten({ background: brandRgb });
-    const buffer = await pipeline.png({ compressionLevel: 9 }).toBuffer();
-    const out = path.resolve(appIconDir, job.filename);
-    await writeFile(out, buffer);
-    console.log(`wrote ${out}`);
-  }),
+  [16, 32, 48, 128].map(async (size) =>
+    write(diagnosticsIconDir, `${size}.png`, await rasterise(headIdle, size)),
+  ),
 );

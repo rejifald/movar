@@ -5,13 +5,9 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { Resvg } from '@resvg/resvg-js';
-import satori from 'satori';
 import sharp from 'sharp';
 import { splitPicture } from './split-picture.js';
 import { createElement as h } from 'react';
-import type { ReactElement } from 'react';
-import { loadFonts } from './fonts.js';
 import {
   assertLandscapeLayout,
   computeLandscapeLayout,
@@ -21,11 +17,11 @@ import {
 import type { LandscapeLayout } from './layout-landscape.js';
 import type { SplitSpec } from './layout.js';
 import type { GroundTone } from './palette.js';
-import { dataUri, Ground, Headline, LogoRow, Seam, ShadowLayer } from './pieces.js';
+import { dataUri, Seam, ShadowLayer } from './pieces.js';
 import type { SplitTagLabels } from './pieces.js';
 import { readPngSize } from './png.js';
 import type { PixelSize } from './png.js';
-import { measureHeadlineLinesAt } from './render.js';
+import { measureHeadlineLinesAt, renderBrandedShot } from './render.js';
 
 export interface LandscapeShotSpec {
   canvas: PixelSize;
@@ -130,45 +126,36 @@ export async function renderLandscapeLayout(
   const { canvas } = layout;
   const { rect, radius } = layout.window;
   const tone = spec.ground;
-  const root: ReactElement = h(
-    'div',
+  return renderBrandedShot(
     {
-      style: { display: 'flex', position: 'relative', width: canvas.width, height: canvas.height },
-    },
-    h(Ground, {
+      canvas,
+      layout,
       tone,
-      width: canvas.width,
-      height: canvas.height,
       imageUri: await backgroundUri(spec.background, canvas),
-    }),
-    h(LogoRow, { layout, tone }),
-    h(Headline, { layout, text: spec.headline, tone }),
-    h(ShadowLayer, {
-      placement: { phone: rect, shape: { bodyRadius: radius } },
-      canvasWidth: canvas.width,
-      tone,
-    }),
-    h('img', {
-      src: dataUri('image/png', await splitWindow(plan)),
-      width: rect.width,
-      height: rect.height,
-      style: {
-        position: 'absolute',
-        left: rect.x,
-        top: rect.y,
+      headline: spec.headline,
+    },
+    [
+      h(ShadowLayer, {
+        placement: { phone: rect, shape: { bodyRadius: radius } },
+        canvasWidth: canvas.width,
+        tone,
+      }),
+      h('img', {
+        src: dataUri('image/png', await splitWindow(plan)),
         width: rect.width,
         height: rect.height,
-        borderRadius: radius,
-      },
-    }),
-    h(Seam, { layout, labels: spec.tags, tone }),
+        style: {
+          position: 'absolute',
+          left: rect.x,
+          top: rect.y,
+          width: rect.width,
+          height: rect.height,
+          borderRadius: radius,
+        },
+      }),
+      h(Seam, { layout, labels: spec.tags, tone }),
+    ],
   );
-  const svg = await satori(root, { ...canvas, fonts: loadFonts() });
-  const png = new Resvg(svg, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } })
-    .render()
-    .asPng();
-  // Same lossless re-encode as the portrait shots.
-  return sharp(png).png({ compressionLevel: 9, adaptiveFiltering: true, effort: 10 }).toBuffer();
 }
 
 /** Plans, runs every guard, and draws one landscape shot. */

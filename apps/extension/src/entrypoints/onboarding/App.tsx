@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { Check, CodeXml, Globe, Pin, Puzzle, ShieldCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { BRAND_NAME } from '@movar/brand';
 import { BrandMark, Button } from '@movar/ui';
 import { iconSize } from '@movar/theme';
 import { SOURCE_URL } from '@movar/brand';
@@ -113,7 +114,7 @@ export function App() {
 
 /** Split from `App` so `useI18n()` resolves under the provider above. */
 function OnboardingBody() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { flow, browserLabel } = useMemo(() => detectFlow(), []);
   const steps = useMemo(() => stepsForFlow(flow), [flow]);
   const permission = usePermissionStatus();
@@ -122,7 +123,7 @@ function OnboardingBody() {
     <main className="bg-surface text-ink-strong min-h-screen font-sans">
       <div className="mx-auto flex max-w-xl flex-col gap-8 px-6 py-12">
         <header className="flex flex-col items-center gap-4 text-center">
-          <BrandMark size={48} title="Movar" />
+          <BrandMark size={48} title={BRAND_NAME[locale]} />
           <div className="flex flex-col gap-2">
             <h1 className="text-2xl font-semibold">{t.onboarding.title}</h1>
             <p className="text-ink-soft text-balance">{t.onboarding.intro}</p>

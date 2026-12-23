@@ -6,7 +6,6 @@
 import { createElement as h } from 'react';
 import type { CSSProperties, ReactElement } from 'react';
 import { DISPLAY_FAMILY } from './fonts.js';
-import { BRAND_DOT, BRAND_LETTER_PATH, BRAND_SQUARE_PATH, BRAND_VIEWBOX } from './logo.js';
 import type { Layout, PhonePlacement, Rect } from './layout.js';
 import { BEZEL_COLOR, PALETTE } from './palette.js';
 import type { GroundTone } from './palette.js';
@@ -15,6 +14,10 @@ import type { CtaSpec } from './layout.js';
 /* eslint-disable @typescript-eslint/no-magic-numbers -- visual proportions
  * (shadow, rim gradient, captions) are drawing data, expressed as fractions of
  * the phone/canvas so they scale with it. */
+
+/** Head-to-name gap as a fraction of the head's height. */
+const LOGO_GAP_FRACTION = 0.25;
+const LOGO_TRACKING = '-0.02em';
 
 const abs = (rect: Rect, extra: CSSProperties = {}): CSSProperties => ({
   position: 'absolute',
@@ -206,23 +209,17 @@ export function Seam(props: {
   );
 }
 
-function BrandMark(props: { size: number; tone: GroundTone }): ReactElement {
-  const palette = PALETTE[props.tone];
-  return h(
-    'svg',
-    {
-      width: props.size,
-      height: props.size,
-      viewBox: `0 0 ${BRAND_VIEWBOX} ${BRAND_VIEWBOX}`,
-      xmlns: 'http://www.w3.org/2000/svg',
-    },
-    h('path', { d: BRAND_SQUARE_PATH, fill: palette.markTile }),
-    h('path', { d: BRAND_LETTER_PATH, fill: palette.markLetter }),
-    h('circle', { cx: BRAND_DOT.cx, cy: BRAND_DOT.cy, r: BRAND_DOT.r, fill: palette.markDot }),
-  );
-}
-
-export function LogoRow(props: { layout: Pick<Layout, 'logo'>; tone: GroundTone }): ReactElement {
+/**
+ * The logo row: the kestrel head (`head-free.svg` of `@movar/logo`, drawn as it is
+ * drawn, never recoloured) and the name beside it. The gap is a quarter of the head
+ * and the name is centred on it. `headUri` is the file as a data URI, read once at
+ * the renderer's edge.
+ */
+export function LogoRow(props: {
+  layout: Pick<Layout, 'logo'>;
+  tone: GroundTone;
+  headUri: string;
+}): ReactElement {
   const { logo } = props.layout;
   const palette = PALETTE[props.tone];
   return h(
@@ -237,18 +234,23 @@ export function LogoRow(props: { layout: Pick<Layout, 'logo'>; tone: GroundTone 
         height: logo.markSize,
       },
     },
-    h(BrandMark, { size: logo.markSize, tone: props.tone }),
+    h('img', {
+      src: props.headUri,
+      width: logo.markSize,
+      height: logo.markSize,
+      style: { width: logo.markSize, height: logo.markSize },
+    }),
     h(
       'div',
       {
         style: {
           display: 'flex',
-          marginLeft: Math.round(logo.markSize * 0.28),
+          marginLeft: logo.markSize * LOGO_GAP_FRACTION,
           fontFamily: DISPLAY_FAMILY,
           fontWeight: 800,
           fontSize: logo.fontSize,
-          letterSpacing: '-0.01em',
-          color: palette.ink,
+          letterSpacing: LOGO_TRACKING,
+          color: palette.brandInk,
         },
       },
       'Мовар',

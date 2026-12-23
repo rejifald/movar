@@ -1,0 +1,19 @@
+{
+  "name": "@movar/logo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./svg/*": "./svg/*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@movar/eslint-config": "workspace:*",
+    "@types/node": "^25.9.1",
+    "eslint": "^9.39.4"
+  }
+}

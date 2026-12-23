@@ -228,7 +228,7 @@ the navigation bridge, and the strict CSP are unchanged.
 - **One JS + one CSS, fully self-contained.** `vite.config.ts` emits a single
   chunk + one stylesheet (`cssCodeSplit: false`) with **stable, hashless names**
   (`dist/host-app.js` + `dist/host-app.css`) — the committed Xcode references
-  depend on them. Assets (the brand PNG) inline to `data:` URIs.
+  depend on them. Assets (the logo SVGs) inline to `data:` URIs, which the shell's `img-src 'self' data:` allows.
 - **CSP is `default-src 'self'` — do not loosen it.** No inline `<script>`, no
   remote/CDN assets, no web-font downloads. The shell loads the bundle
   same-origin from `file://`.

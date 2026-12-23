@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import sharp from 'sharp';
@@ -32,6 +33,17 @@ import {
 import type { SplitTagLabels } from './pieces.js';
 import { readPngSize } from './png.js';
 import type { PixelSize } from './png.js';
+
+let cachedHeadUri: string | undefined;
+
+/** The kestrel head (`head-free.svg` of `@movar/logo`) as a data URI, read once. */
+export async function loadHeadUri(): Promise<string> {
+  cachedHeadUri ??= dataUri(
+    'image/svg+xml',
+    await readFile(fileURLToPath(import.meta.resolve('@movar/logo/svg/head-free.svg'))),
+  );
+  return cachedHeadUri;
+}
 
 export interface ShotSpec {
   canvas: PixelSize;
@@ -173,35 +185,32 @@ export async function renderScreen(plan: ShotPlan, width: number): Promise<Buffe
   return sharp(composed).resize({ width }).webp({ quality: 82 }).toBuffer();
 }
 
-/** Draws an already-planned (and checked) layout. */
-export async function renderLayout(
-  plan: ShotPlan,
-  spec: Pick<ShotSpec, 'ground' | 'background' | 'headline' | 'tags'>,
+/**
+ * Draws a shot: the ground, the logo row and the headline, then the caller's `scene` on top, rendered
+ * through Satori and resvg to a losslessly re-encoded PNG. Portrait and landscape differ only in the
+ * scene, so the frame and the encoding live here once.
+ */
+export async function renderBrandedShot(
+  frame: {
+    canvas: PixelSize;
+    layout: Pick<Layout, 'logo' | 'headline'>;
+    tone: GroundTone;
+    /** Already cover-fitted to the canvas, as a data URI. */
+    imageUri: string | undefined;
+    headline: string;
+  },
+  scene: (ReactElement | null)[],
 ): Promise<Buffer> {
-  const { layout, captureBytes, beforeBytes } = plan;
-  const { canvas } = layout;
-  const tone = spec.ground;
+  const { canvas, layout, tone, imageUri, headline } = frame;
   const root: ReactElement = h(
     'div',
     {
       style: { display: 'flex', position: 'relative', width: canvas.width, height: canvas.height },
     },
-    h(Ground, {
-      tone,
-      width: canvas.width,
-      height: canvas.height,
-      imageUri: await backgroundUri(spec.background, canvas),
-    }),
-    h(LogoRow, { layout, tone }),
-    h(Headline, { layout, text: spec.headline, tone }),
-    h(ShadowLayer, { placement: layout.phone, canvasWidth: canvas.width, tone }),
-    h(Phone, {
-      placement: layout.phone,
-      canvas,
-      captureUri: dataUri('image/png', await splitScreen(layout, captureBytes, beforeBytes)),
-    }),
-    h(Seam, { layout, labels: spec.tags, tone }),
-    layout.cta ? h(Cta, { cta: layout.cta, tone }) : null,
+    h(Ground, { tone, width: canvas.width, height: canvas.height, imageUri }),
+    h(LogoRow, { layout, tone, headUri: await loadHeadUri() }),
+    h(Headline, { layout, text: headline, tone }),
+    ...scene,
   );
   const svg = await satori(root, { ...canvas, fonts: loadFonts() });
   const png = new Resvg(svg, {
@@ -213,6 +222,35 @@ export async function renderLayout(
   // The set is committed for the App Store upload: re-encode losslessly at full
   // effort (the concrete ground makes resvg's PNG ~1.5x larger, same pixels).
   return sharp(png).png({ compressionLevel: 9, adaptiveFiltering: true, effort: 10 }).toBuffer();
+}
+
+/** Draws an already-planned (and checked) layout. */
+export async function renderLayout(
+  plan: ShotPlan,
+  spec: Pick<ShotSpec, 'ground' | 'background' | 'headline' | 'tags'>,
+): Promise<Buffer> {
+  const { layout, captureBytes, beforeBytes } = plan;
+  const { canvas } = layout;
+  const tone = spec.ground;
+  return renderBrandedShot(
+    {
+      canvas,
+      layout,
+      tone,
+      imageUri: await backgroundUri(spec.background, canvas),
+      headline: spec.headline,
+    },
+    [
+      h(ShadowLayer, { placement: layout.phone, canvasWidth: canvas.width, tone }),
+      h(Phone, {
+        placement: layout.phone,
+        canvas,
+        captureUri: dataUri('image/png', await splitScreen(layout, captureBytes, beforeBytes)),
+      }),
+      h(Seam, { layout, labels: spec.tags, tone }),
+      layout.cta ? h(Cta, { cta: layout.cta, tone }) : null,
+    ],
+  );
 }
 
 /** Plans, runs every guard, and draws one shot. Throws `RenderGuardError` on a breach. */

@@ -106,10 +106,9 @@ export function renderTypographyCss(): string {
     ...Object.keys(letterSpacing).map((k) => `  --tracking-${k}: var(--tracking-${k});`),
     ...Object.keys(lineHeight).map((k) => `  --leading-${k}: var(--leading-${k});`),
   ];
-  /* Derived from `fontFamily`, not listed. The three families used to be spelled
-   * out here, so adding a fourth (`brand`) emitted nothing and left
-   * `type-wordmark`'s `var(--font-brand)` resolving to no value — a silent
-   * fallback to the browser default, in the one role that renders the logo. */
+  /* Derived from `fontFamily`, not listed. The families used to be spelled out
+   * here, so adding one emitted nothing and left a role's `var(--font-…)`
+   * resolving to no value — a silent fallback to the browser default. */
   const fonts = Object.entries(fontFamily).map(([key, stack]) => `  --font-${key}: ${stack};`);
   return `${GENERATED_BANNER}
 

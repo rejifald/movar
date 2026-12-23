@@ -14,7 +14,7 @@ describe('SafeCrashCard', () => {
   it('renders the crash card (brand bar + hero + reload) with the English copy by default', () => {
     render(<SafeCrashCard />);
 
-    // Brand bar identifies the crashed surface as Movar (span + BrandMark title).
+    // Brand bar identifies the crashed surface as Movar (the lockup name).
     expect(screen.getAllByText('Movar').length).toBeGreaterThan(0);
     expect(screen.getByText(messagesEn.errorBoundary.title)).toBeTruthy();
     expect(screen.getByText(messagesEn.errorBoundary.description)).toBeTruthy();
@@ -27,6 +27,7 @@ describe('SafeCrashCard', () => {
     document.documentElement.lang = 'uk';
     render(<SafeCrashCard />);
 
+    expect(screen.getByText('Мовар')).toBeTruthy();
     expect(screen.getByText(messagesUk.errorBoundary.title)).toBeTruthy();
     expect(screen.getByRole('button', { name: messagesUk.errorBoundary.reload })).toBeTruthy();
   });

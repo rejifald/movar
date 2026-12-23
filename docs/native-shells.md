@@ -167,7 +167,7 @@ The **brand core** is what survives:
   Safari container's floor is older than the design language it is adopting.
 - **The mark** — wordmark and app icon, already per-platform assets.
 
-**Fonts do not cross.** Manrope as the UI face would undo the canonical decision
+**Fonts do not cross.** A brand display face as the UI face would undo the canonical decision
 more visibly than any colour choice: it fights Dynamic Type (a custom face needs
 explicit `UIFontMetrics` wiring and loses the system's optical sizing), and it
 breaks the metric alignment that makes stock layouts sit right next to SF Symbols.

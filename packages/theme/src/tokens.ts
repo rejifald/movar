@@ -83,9 +83,18 @@ export const colorLight = {
   'danger-surface': '#fef2f2',
   'danger-on': '#ffffff',
 
-  /* Brand-mark letter — flips with the theme so the `r` reads against whatever
-   * currentColor the BrandMark tile picks up. */
-  'brand-letter': '#ffffff',
+  /* Brand palette. The first five are fixed grounds and type colours that do not
+   * follow the theme: umber and charcoal are type on linen, umber and linen are
+   * grounds. The name beside the logo is near black or near white, never brown
+   * or cream: `brand-black` on a light ground, `brand-white` on a dark one (the
+   * two `ink-strong` values). `brand-ink` is the same name on product chrome, so
+   * it flips. */
+  'brand-umber': '#26170f',
+  'brand-charcoal': '#4f443e',
+  'brand-black': '#1c1917',
+  'brand-white': '#fafaf9',
+  'brand-linen': '#f6ecd9',
+  'brand-ink': '#1c1917',
 } as const;
 
 /** Every semantic color token name. */
@@ -139,11 +148,11 @@ export const colorDarkOverrides = {
   'accent-surface': '#122a1d' /* dark green-tinted panel bg */,
   danger: '#f87171' /* lighter red for borders/text on dark (~5.5:1 on --surface) */,
   'danger-on': '#0c0a09' /* 7.1:1 on the light-red fill above. Follows `danger`
-    the way `brand-letter` follows the tile it sits on — white scored 2.77:1. */,
+    into the dark theme — white scored 2.77:1. */,
   'danger-deep': '#fca5a5' /* emphasis text on --danger-surface */,
   'danger-soft': '#7f1d1d' /* deep red, solid backgrounds */,
   'danger-surface': '#2a1414' /* dark red-tinted panel bg */,
-  'brand-letter': '#0c0a09' /* reads as a cutout on the light-flipped tile */,
+  'brand-ink': '#fafaf9' /* the name on dark chrome */,
 } as const satisfies Partial<Record<ColorToken, string>>;
 
 /**
@@ -195,7 +204,12 @@ export const colorDark = {
   'danger-soft': '#7f1d1d',
   'danger-surface': '#2a1414',
   'danger-on': '#0c0a09',
-  'brand-letter': '#0c0a09',
+  'brand-umber': '#26170f',
+  'brand-charcoal': '#4f443e',
+  'brand-black': '#1c1917',
+  'brand-white': '#fafaf9',
+  'brand-linen': '#f6ecd9',
+  'brand-ink': '#fafaf9',
 } as const satisfies Record<ColorToken, string>;
 
 /** Both themes together, for consumers that genuinely need both. References
@@ -219,17 +233,6 @@ export const fontFamily = {
   sans: "'Fixel Text', ui-sans-serif, system-ui, sans-serif",
   display: "'Fixel Display', ui-sans-serif, system-ui, sans-serif",
   mono: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
-  /**
-   * The brand lockup only — the mark's cutout "r" and the wordmark.
-   *
-   * It is deliberately NOT `--font-display`. The "r" is cut into artefacts no
-   * CSS token reaches: the toolbar icon rasterised through fontconfig by
-   * `apps/extension/scripts/generate-icons.mts`, the Safari host's inline SVG,
-   * and a committed e2e visual snapshot. Pinning the lockup here let the rest of
-   * the product move to Fixel without redrawing the logo and re-shooting four
-   * stores' icons. Change this only as a deliberate rebrand.
-   */
-  brand: "'Manrope', ui-sans-serif, system-ui, sans-serif",
 } as const;
 
 /**
@@ -267,8 +270,7 @@ export const fontSizeUi = {
  * directly). Generic body/UI tracking keeps Tailwind's defaults.
  */
 export const letterSpacing = {
-  display: '-0.02em' /* display headings + brand letter (§2.1 −2%, §4.1) */,
-  wordmark: '-0.045em' /* wordmark lockup (§2.1 −4.5%) */,
+  display: '-0.02em' /* display headings + the wordmark (§2.1 −2%, §4.1) */,
   label: '0.1em' /* mono uppercase micro-labels (§6.1); equals Tailwind widest */,
 } as const;
 
@@ -373,13 +375,13 @@ export const typeRoles = {
     'font-size': 'var(--text-ui-xs)',
     'font-weight': '500',
   },
-  /** Wordmark lockup — display 800 at wordmark tracking; size per surface. Pair
+  /** Wordmark lockup — display 800 at display tracking; size per surface. Pair
    *  with a size utility and, for the tall lockup, the `leading-wordmark`
    *  utility (kept off the role so a paired size utility's leading can't clash). */
   wordmark: {
-    'font-family': 'var(--font-brand)',
+    'font-family': 'var(--font-display)',
     'font-weight': '800',
-    'letter-spacing': 'var(--tracking-wordmark)',
+    'letter-spacing': 'var(--tracking-display)',
   },
 } as const;
 

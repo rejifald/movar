@@ -1,16 +1,19 @@
 import type { CSSProperties, JSX } from 'react';
 
-import { BrandMark } from '@movar/ui';
+import birdUrl from '@movar/logo/svg/bird-contour-light.svg';
 
 /**
- * Chrome Web Store promo tile — 440×280 React composition that replaces
- * the inline-SVG + sharp pipeline that used to live in
- * `apps/extension/scripts/generate-promo-tile.mts`.
+ * Chrome Web Store promo tile — 440×280 React composition captured by the
+ * Storybook → Playwright pipeline.
  *
- * Layout: brand mark on the left (≈⅓ of the tile width), wordmark
- * `Movar.` over a two-line tagline on the right, against the brand's
- * dark `#1C1917` surface. Tile reads as one brand with the marketing
- * site and the manifest icon.
+ * Layout: one row centred on the brand umber ground — the kestrel
+ * (`bird-contour-light.svg`, always an image, never recoloured or cropped) at
+ * the left, the `Movar` name in near white and the tagline at the right. The
+ * store shows one tile to every locale, so both are English. The row stays
+ * local to this file until a second surface needs it.
+ *
+ * Colours and the display family come from the `@movar/theme` CSS
+ * variables the Storybook preview loads; only the geometry is fixed here.
  *
  * Why pixel-precise inline styles instead of Tailwind: the deliverable
  * is a fixed-size PNG. Hard-wiring 440×280 here means the Storybook
@@ -20,14 +23,9 @@ import { BrandMark } from '@movar/ui';
 export function ChromeTile(): JSX.Element {
   return (
     <div style={frameStyle}>
-      <div style={markStyle}>
-        <BrandMark size={156} letterColor="#FFFFFF" />
-      </div>
-
-      <div style={textStyle}>
-        <p style={wordmarkStyle}>
-          Movar<span style={{ color: ACCENT }}>.</span>
-        </p>
+      <img src={birdUrl} alt="" width={BIRD_WIDTH} style={birdStyle} />
+      <div>
+        <p style={nameStyle}>Movar</p>
         <p style={taglineStyle}>
           Keep the internet
           <br />
@@ -38,53 +36,52 @@ export function ChromeTile(): JSX.Element {
   );
 }
 
-const BG = '#1C1917';
-const ACCENT = '#15803D';
-const INK = '#FFFFFF';
-const INK_SOFT = '#A8A29E';
+const TILE_WIDTH = 440;
+const TILE_HEIGHT = 280;
+const BIRD_WIDTH = 196;
+const BIRD_GAP = 18;
+const NAME_SIZE = 48;
+const NAME_WEIGHT = 800;
+const TAGLINE_SIZE = 20;
+const TAGLINE_GAP = 12;
+const TAGLINE_LINE_HEIGHT = 1.25;
 
 const frameStyle: CSSProperties = {
-  width: 440,
-  height: 280,
-  background: BG,
-  color: INK,
-  fontFamily: "'Fixel Text', ui-sans-serif, system-ui, sans-serif",
+  width: TILE_WIDTH,
+  height: TILE_HEIGHT,
+  background: 'var(--brand-umber)',
   colorScheme: 'light',
   display: 'flex',
   alignItems: 'center',
-  gap: 28,
-  padding: '0 32px',
+  justifyContent: 'center',
+  gap: BIRD_GAP,
   boxSizing: 'border-box',
   overflow: 'hidden',
 };
 
-const markStyle: CSSProperties = {
+const birdStyle: CSSProperties = {
   flex: '0 0 auto',
-  // `currentColor` drives BrandMark's rounded square; setting `color`
-  // here paints the rect dark-2 against the dark BG without the
-  // glyph turning invisible.
-  color: '#0F0E0D',
+  display: 'block',
+  width: BIRD_WIDTH,
+  height: 'auto',
 };
 
-const textStyle: CSSProperties = {
-  flex: '1 1 auto',
-  minWidth: 0,
-};
-
-const wordmarkStyle: CSSProperties = {
+const nameStyle: CSSProperties = {
   margin: 0,
-  fontWeight: 800,
-  fontSize: 56,
+  fontFamily: 'var(--font-display)',
+  fontWeight: NAME_WEIGHT,
+  fontSize: NAME_SIZE,
   lineHeight: 1,
-  letterSpacing: '-0.04em',
-  color: INK,
+  letterSpacing: 'var(--tracking-display)',
+  color: 'var(--brand-white)',
 };
 
 const taglineStyle: CSSProperties = {
-  margin: '14px 0 0',
-  fontWeight: 500,
-  fontSize: 21,
-  lineHeight: 1.25,
-  letterSpacing: '-0.01em',
-  color: INK_SOFT,
+  margin: `${TAGLINE_GAP}px 0 0`,
+  fontFamily: 'var(--font-sans)',
+  fontWeight: 400,
+  fontSize: TAGLINE_SIZE,
+  lineHeight: TAGLINE_LINE_HEIGHT,
+  color: 'var(--brand-linen)',
+  whiteSpace: 'nowrap',
 };

@@ -188,6 +188,9 @@ describe('tabs.onUpdated toolbar-icon repaint', () => {
     await fakeBrowser.storage.sync.set({ [SETTINGS_KEY]: defaultSettings });
     await loadBackground();
     setIcon.mockClear();
+    // The content script answers, so the tab resolves to a state that paints at
+    // once: these tests cover the onUpdated wiring, not the unanswered-pull hold.
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden() as never);
 
     const onUpdated = fakeBrowser.tabs.onUpdated as unknown as UpdatedTriggerEvent;
     await onUpdated.trigger(
@@ -205,6 +208,9 @@ describe('tabs.onUpdated toolbar-icon repaint', () => {
     await fakeBrowser.storage.sync.set({ [SETTINGS_KEY]: defaultSettings });
     await loadBackground();
     setIcon.mockClear();
+    // The content script answers, so the tab resolves to a state that paints at
+    // once: these tests cover the onUpdated wiring, not the unanswered-pull hold.
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden() as never);
 
     const onUpdated = fakeBrowser.tabs.onUpdated as unknown as UpdatedTriggerEvent;
     // No status:complete, but a URL change — the SPA / same-tab navigation commit.

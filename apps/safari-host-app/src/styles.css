@@ -4,10 +4,11 @@
  * Movar — Safari wrapper app, unified host screen (Audit / Settings / About).
  *
  * Rendered in the WKWebView hosted by `Shared (App)/ViewController.swift`,
- * under a near-strict `default-src 'self'; font-src 'self' data:` CSP. Vite
+ * under a near-strict `default-src 'self'; font-src 'self' data:; img-src 'self' data:` CSP. Vite
  * bundles this into ONE CSS file (`cssCodeSplit: false`) shipped beside the
- * single JS bundle in the app's Resources — the brand fonts + image inline as
- * same-origin `data:` URIs, nothing remote.
+ * single JS bundle in the app's Resources — the brand fonts inline as
+ * same-origin `data:` URIs, nothing remote. The kestrel head in the app-bar is an
+ * `<img>` of an SVG from `@movar/logo`, which Vite inlines into the JS as a `data:` URL.
  *
  * Design tokens come from the shared `@movar/theme` package (same source of
  * truth as the popup, options page, onboarding screen, and marketing site),
@@ -19,11 +20,12 @@
  * the appearance is preserved — but every colour now reads a shared token
  * instead of the hard-coded hexes the static screen inlined.
  *
- * Brand fonts (Manrope + IBM Plex Mono) are `@fontsource`-imported per-subset
- * (Latin + Cyrillic) — matching the extension's `globals.css` and
+ * Brand fonts: Fixel comes from `@movar/fonts`, already subset to Latin +
+ * Cyrillic, and IBM Plex Mono is `@fontsource`-imported per-subset (Latin +
+ * Cyrillic) — matching the extension's `globals.css` and
  * gracious-bassi's bundled `fonts.css`, so the host reads as Movar rather than
  * an Apple-generic WebView. Vite inlines the woff2 as `data:` URIs into the
- * single CSS; the WKWebView CSP is relaxed to `font-src 'self' data:` in the
+ * single CSS; the WKWebView CSP is relaxed to `font-src 'self' data:; img-src 'self' data:` in the
  * generated `Main.html` (see `scripts/sync-safari-app.mts`).
  */
 
@@ -48,10 +50,6 @@
 @import '@movar/fonts/fixel-display-700.css';
 @import '@movar/fonts/fixel-display-800.css';
 
-/* Manrope at 800 and nothing else: `--font-brand`, i.e. the mark's "r" and the
- * wordmark. The rest of the product is Fixel. */
-@import '@fontsource/manrope/latin-800.css';
-@import '@fontsource/manrope/cyrillic-800.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/cyrillic-400.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
@@ -85,9 +83,6 @@
     'Fixel Text', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   --font-display:
     'Fixel Display', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  /* The app-bar mark's `r` — Manrope, and deliberately not the display face.
-   * See `fontFamily.brand` in @movar/theme and BrandBar in HostLayout.tsx. */
-  --font-brand: 'Manrope', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
 /*
@@ -123,7 +118,6 @@
   --text-ui-sm: 0.93rem; /* helper/secondary body, method line, links */
   --text-ui-base: 1rem; /* default body text */
   --text-ui-md: 1.07rem; /* feature/clue titles, the composer textarea */
-  --text-ui-lg: 1.2rem; /* wordmark, brand title, verdict */
   --text-ui-xl: 1.33rem; /* section titles, the About lede */
   --text-ui-2xl: 1.47rem; /* the enablement headline */
 
@@ -206,9 +200,9 @@
  *    the platform): `font: -apple-system-body` makes `1rem` track the user's
  *    preferred text size (Settings ▸ Display & Brightness ▸ Text Size, and the
  *    Accessibility "Larger Text" sizes) — ~17px at the default, larger/smaller as
- *    the user sets it. We re-assert the brand face immediately after so only the
- *    SIZE is adopted from the system text style; the screen still reads as
- *    Manrope. This is how the host conforms to the system text size.
+ *    the user sets it. We re-assert `font-family: var(--font-sans)` immediately after so
+ *    only the SIZE is adopted from the system text style; the screen still
+ *    reads as Fixel Text. This is how the host conforms to the system text size.
  *  - macOS: ALSO adopts the system body size, but floored at the 16px base —
  *    `max(-apple-system-body, 16px)`. That can't be written in CSS (`em`/`rem`
  *    in a root `font-size` resolve against the browser's initial 16px, not
@@ -307,7 +301,7 @@ html.platform-mac body.native-chrome {
   display: contents;
 }
 
-/* --- Fixed top brand app-bar (the "r." mark + "Movar" wordmark) --------- */
+/* --- Fixed top brand app-bar (the kestrel head + "Movar" lockup) -------- */
 
 .appbar {
   position: fixed;
@@ -324,31 +318,6 @@ html.platform-mac body.native-chrome {
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
   border-bottom: 1px solid var(--border);
-}
-
-.brand-mark {
-  width: 1.5rem;
-  height: 1.5rem;
-  flex: 0 0 auto;
-  color: var(--ink-strong);
-}
-
-.brand-letter {
-  fill: var(--brand-letter);
-}
-
-.brand-dot {
-  /* Forest 700 in both themes, as in `BrandMark`: the light accent is too dark to
-   * see on the near-black tile. */
-  fill: #15803d;
-}
-
-.wordmark {
-  margin: 0;
-  font-size: var(--text-ui-lg);
-  font-weight: 700;
-  letter-spacing: var(--tracking-display);
-  color: var(--ink-strong);
 }
 
 /* --- iOS-style bottom tab bar (Audit / Settings / About) ------------ */
@@ -646,42 +615,6 @@ html.platform-mac body.native-chrome {
   color: var(--ink-faint);
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
-}
-
-/* Compact brand lockup — logo left, title + subtitle stacked. */
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.brand-mark {
-  width: 2.5rem;
-  height: 2.5rem;
-  flex: 0 0 auto;
-  filter: drop-shadow(0 3px 8px rgba(20, 15, 5, 0.18));
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-}
-
-.brand-title {
-  margin: 0;
-  font-size: var(--text-ui-lg);
-  line-height: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--ink-strong);
-}
-
-.brand-sub {
-  margin: 0;
-  font-size: var(--text-ui-xs);
-  line-height: 1.25rem;
-  color: var(--ink-soft);
 }
 
 /* Status banner inside About (the demoted "turn Movar on" step). */

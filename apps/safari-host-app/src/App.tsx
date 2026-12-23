@@ -117,6 +117,7 @@ export function App({ messages, locale }: Readonly<AppProps>): JSX.Element {
   return (
     <HostLayout
       messages={messages}
+      locale={locale}
       tabs={TABS}
       active={active}
       onSelect={setWebActive}

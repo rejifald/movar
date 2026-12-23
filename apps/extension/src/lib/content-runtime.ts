@@ -186,13 +186,13 @@ function isSwitchSuppressed(): boolean {
 }
 
 /** The concealment signature last pushed to the background — the four hidden
- *  counts, the only inputs the toolbar icon + count badge derive from (page
+ *  counts, the only inputs the toolbar icon derives from (page
  *  language doesn't change the icon: served/clean/blocked all read as "on").
  *  Lets {@link notifyHiddenChanged} skip a push when nothing icon-relevant moved. */
 let lastHiddenPushSig = '';
 
 /** Push this tab's concealment to the background so it flips the toolbar icon to
- *  `blocking` and sets the "N hidden" count badge the moment concealment settles
+ *  `blocking` the moment concealment settles
  *  — the background's `getHidden` pull on tab events can fire before the content
  *  script has finished concealing. Fire-and-forget + deduped, so a feed's
  *  repeated apply ticks don't spam the worker. */
@@ -227,7 +227,7 @@ function restoreAll(): void {
   }
   revokePresenter();
   // Reveal dropped the concealment to zero — tell the background so the toolbar
-  // leaves `blocking` and clears the count badge.
+  // leaves `blocking`.
   notifyHiddenChanged();
 }
 
@@ -619,7 +619,7 @@ async function applyOnce(settings: MovarSettings): Promise<boolean> {
     applyingInFlight = false;
     currentDetectionEngine = null;
     // Concealment for this tick has settled — push the current summary so the
-    // toolbar icon + count badge track it (deduped; a no-op when unchanged).
+    // toolbar icon tracks it (deduped; a no-op when unchanged).
     notifyHiddenChanged();
     // A call landed while this tick was in flight and got dropped above —
     // re-drive it now that the guard is clear, so it runs for real instead of
@@ -1261,6 +1261,52 @@ function isTopFrame(): boolean {
   }
 }
 
+/** Everything `main` reads from storage before it decides what this tab does. */
+interface BootState {
+  settings: MovarSettings;
+  isDisabledUntilUpdate: boolean;
+  isPaused: boolean;
+  isSnoozed: boolean;
+}
+
+/**
+ * Read the stored state the bootstrap starts from, and read it again if storage
+ * changed meanwhile. The live listeners go up only after these reads, so without
+ * the re-read a change landing between them reached neither: the tab kept the old
+ * settings until a reload. Safari hits that window on the first page opened after
+ * a host-app change, because that page's load is also what wakes the worker that
+ * folds the change into `storage.sync` (native-settings.ts).
+ */
+async function readBootState(host: string): Promise<BootState> {
+  let changeCount = 0;
+  const countChange = (): void => {
+    changeCount += 1;
+  };
+  browser.storage.onChanged.addListener(countChange);
+  try {
+    let state: BootState;
+    let countBeforeRead: number;
+    do {
+      countBeforeRead = changeCount;
+      const [settings, isDisabledUntilUpdate, paused, snoozedUntil] = await Promise.all([
+        getSettings(),
+        isHostDisabledUntilUpdate(host),
+        isPaused(),
+        isHostSnoozed(host),
+      ]);
+      state = {
+        settings,
+        isDisabledUntilUpdate,
+        isPaused: paused,
+        isSnoozed: snoozedUntil != null,
+      };
+    } while (changeCount !== countBeforeRead);
+    return state;
+  } finally {
+    browser.storage.onChanged.removeListener(countChange);
+  }
+}
+
 // Content-script bootstrap: settings load → enabled/allowlist guards → pause
 // seed → watcher/listeners/bridge install → first apply → observer. Each step
 // is sequential and reads top-to-bottom. The remaining branching is the
@@ -1274,19 +1320,21 @@ async function main(ctx?: ContentScriptContext): Promise<void> {
   if (!isSupportedProtocol(location.protocol)) return;
   if (!isTopFrame()) return;
 
-  const live: LiveSettings = { current: await getSettings() };
-  if (!live.current.enabled) return;
-  if (hostMatchesAllowlist(location.hostname, live.current.allowlist)) return;
+  const boot = await readBootState(location.hostname);
+  if (!boot.settings.enabled) return;
+  if (hostMatchesAllowlist(location.hostname, boot.settings.allowlist)) return;
   // Turned off from the popup's crash screen — same bootstrap-only guard as
   // the allowlist above (cleared on the next Movar update, not reactively;
   // re-enabling needs a reload either way, same as un-exempting).
-  if (await isHostDisabledUntilUpdate(location.hostname)) return;
+  if (boot.isDisabledUntilUpdate) return;
+  const live: LiveSettings = { current: boot.settings };
   // Seed the pause + snooze flags instead of early-returning: a tab that loads
   // while paused or while its host is snoozed stays inert (applyOnce is a no-op)
   // but still installs the listeners below, so an explicit resume / the snooze
-  // expiring re-arms it without a reload.
-  pausedActive = await isPaused();
-  snoozedActive = (await isHostSnoozed(location.hostname)) != null;
+  // expiring re-arms it without a reload. No `await` may come between
+  // readBootState and those listeners: a change landing there would be lost.
+  pausedActive = boot.isPaused;
+  snoozedActive = boot.isSnoozed;
 
   // Wake the background worker and warm franc's tables now (fire-and-forget):
   // tier-7 and the content filter both reach franc by message, and warming it

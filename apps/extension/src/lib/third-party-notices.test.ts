@@ -48,7 +48,13 @@ describe('THIRD-PARTY-NOTICES (shipped attribution)', () => {
   });
 
   it('attributes the bundled popup/options UI runtime', () => {
-    for (const name of ['react', 'react-dom', 'lucide', 'lucide-react', '@fontsource/manrope']) {
+    for (const name of [
+      'react',
+      'react-dom',
+      'lucide',
+      'lucide-react',
+      '@fontsource/ibm-plex-mono',
+    ]) {
       expect(text).toContain(`## ${name}@`);
     }
   });
@@ -68,7 +74,7 @@ describe('THIRD-PARTY-NOTICES (shipped attribution)', () => {
   });
 
   it('reproduces the OFL-1.1 font license verbatim, reserved-font-name clause included', () => {
-    expect(text).toContain('## @fontsource/manrope@');
+    expect(text).toContain('## @fontsource/ibm-plex-mono@');
     expect(text).toContain('_License: OFL-1.1_');
     expect(text).toContain('SIL Open Font License');
     // The substantive OFL clause — proves we shipped the real file, not a synthesized stub.

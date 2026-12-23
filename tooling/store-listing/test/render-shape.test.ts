@@ -1,3 +1,5 @@
+import { Children } from 'react';
+import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   ANDROID_GENERIC,
@@ -10,6 +12,9 @@ import {
   resolveDevice,
   unknownDevice,
 } from '../src/render/index.js';
+import { placeLogo } from '../src/render/layout-shared.js';
+import { LogoRow } from '../src/render/pieces.js';
+import { loadHeadUri } from '../src/render/render.js';
 import { colorDarkOverrides, colorLight } from '../../../packages/theme/src/tokens.js';
 import { PALETTE, ACCENT, ACCENT_ON_DARK } from '../src/render/palette.js';
 import sharp from 'sharp';
@@ -106,6 +111,8 @@ describe('palette', () => {
     expect(PALETTE.dark.ground).toBe(colorDarkOverrides.surface);
     expect(PALETTE.light.ink).toBe(colorLight['ink-strong']);
     expect(PALETTE.dark.ink).toBe(colorDarkOverrides['ink-strong']);
+    expect(PALETTE.light.brandInk).toBe(colorLight['brand-ink']);
+    expect(PALETTE.dark.brandInk).toBe(colorDarkOverrides['brand-ink']);
     expect(PALETTE.light.captionDot).toBe(colorLight['ink-soft']);
     expect(PALETTE.dark.captionDot).toBe(colorDarkOverrides['ink-soft']);
     expect(ACCENT).toBe(colorLight.accent);
@@ -115,5 +122,63 @@ describe('palette', () => {
     expect(PALETTE.dark.captionAccent).toBe(ACCENT_ON_DARK);
     expect(PALETTE.light.ctaChip).toBe(ACCENT_ON_DARK);
     expect(PALETTE.dark.ctaChip).toBe(ACCENT);
+  });
+});
+
+describe('LogoRow', () => {
+  const layout = { logo: { x: 10, y: 20, markSize: 84, fontSize: 52 } };
+  const headUri = 'data:image/svg+xml;base64,PHN2Zy8+';
+  interface Piece {
+    type: string;
+    props: {
+      src?: string;
+      width?: number;
+      height?: number;
+      style: Record<string, unknown>;
+      children?: unknown;
+    };
+  }
+  const row = LogoRow({ layout, tone: 'light', headUri });
+  const pieces = Children.toArray(
+    (row.props as { children: ReactElement[] }).children,
+  ) as unknown as Piece[];
+  const [head, name] = pieces;
+
+  function colourOf(tone: 'light' | 'dark'): unknown {
+    const toned = LogoRow({ layout, tone, headUri });
+    const [, toneName] = Children.toArray(
+      (toned.props as { children: ReactElement[] }).children,
+    ) as unknown as Piece[];
+    return toneName?.props.style['color'];
+  }
+
+  it('holds one image: the head file, markSize square', () => {
+    expect(pieces.filter((piece) => piece.type === 'img')).toHaveLength(1);
+    expect(head?.props.src).toBe(headUri);
+    expect(head?.props.width).toBe(84);
+    expect(head?.props.height).toBe(84);
+  });
+
+  it('puts a quarter of the head between it and the name, tracked at -0.02em', () => {
+    expect(name?.props.style['marginLeft']).toBe(84 * 0.25);
+    expect(name?.props.style['letterSpacing']).toBe('-0.02em');
+    expect(name?.props.children).toBe('Мовар');
+  });
+
+  it('sets the name at 0.62 of the head, as placeLogo lays it out', () => {
+    const placed = placeLogo((value) => value, 0, 0, 84);
+    expect(placed.fontSize).toBe(Math.round(84 * 0.62));
+    expect(name?.props.style['fontSize']).toBe(layout.logo.fontSize);
+  });
+
+  it('colours the name near black on light and near white on dark', () => {
+    expect(colourOf('light')).toBe('#1c1917');
+    expect(colourOf('dark')).toBe('#fafaf9');
+  });
+
+  it('reads the head from @movar/logo', async () => {
+    const uri = await loadHeadUri();
+    expect(uri.startsWith('data:image/svg+xml;base64,')).toBe(true);
+    expect(Buffer.from(uri.split(',')[1] ?? '', 'base64').toString()).toContain('<svg');
   });
 });

@@ -136,6 +136,29 @@ describe('dynamic capability loading', () => {
     }
   });
 
+  it('sends "Hide all" to the worker as a change of the conceal mode alone (#629)', async () => {
+    const send = vi.spyOn(browser.runtime, 'sendMessage').mockResolvedValue({ ok: true } as never);
+    const set = vi.spyOn(browser.storage.sync, 'set');
+    const apply = vi.fn<ConcealMod['applyContentModification']>(async (ctx) => {
+      ctx.onHideAll?.();
+      await Promise.resolve();
+      return [];
+    });
+    installFakeChunks({
+      'features/conceal.js': { ...fakeConcealModule(), applyContentModification: apply },
+    });
+
+    await runtime.applyOnce({ ...defaultSettings, contentModification: true });
+
+    expect(send).toHaveBeenCalledWith({
+      type: 'movar:updateSettings',
+      change: { concealMode: 'hide' },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The worker confirmed the change, so the page writes nothing itself.
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('passes a hide-all callback that persists hide mode from a curtain action', async () => {
     const apply = vi.fn<ConcealMod['applyContentModification']>(async (ctx) => {
       ctx.onHideAll?.();

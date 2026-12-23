@@ -1,0 +1,5 @@
+{
+  "vulnerability-alerts": { "enabled": false },
+  "private-vulnerability-reporting": { "enabled": false },
+  "immutable-releases": { "enabled": false }
+}

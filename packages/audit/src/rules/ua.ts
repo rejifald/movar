@@ -711,7 +711,7 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
  * nothing silence a statutory check.
  *
  * Where it does parse, the absence is a fact about the crawl — a budget, a
- * sitemap cap, a `--follow` that was not passed — and the site's own markup
+ * `--follow` that was not passed — and the site's own markup
  * asserts the version exists. Probing the href to check is precisely what this
  * pack may not do, so the claim is credited rather than counted against the
  * site. Deliberately narrower than {@link declaresUkrainianVersion}: an

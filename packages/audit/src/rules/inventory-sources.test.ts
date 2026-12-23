@@ -231,7 +231,7 @@ describe('core/inventory-undetermined', () => {
 describe('core/picker-option-undeclared', () => {
   const RULE = 'core/picker-option-undeclared';
 
-  it('fires on a picker language nothing else declares', () => {
+  it('warns on a picker language nothing else declares, saying sitemaps are not read', () => {
     const page = makePage({
       document: makeDocument({
         alternates: [alternate('uk')],
@@ -239,9 +239,12 @@ describe('core/picker-option-undeclared', () => {
       }),
     });
     const result = onPage(RULE, page);
-    expect(result.verdict).toBe('fail');
+    expect(result.verdict).toBe('warn');
     expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.verdict).toBe('warn');
     expect(result.findings[0]?.subject.node).toBe('nav > a[data-lang="ru"]');
+    expect(result.findings[0]?.summary).toContain('Sitemaps are not read');
+    expect(result.findings[0]?.summary).not.toMatch(/header, or sitemap/);
   });
 
   it('passes when every picker language is declared elsewhere', () => {
@@ -265,7 +268,7 @@ describe('core/picker-option-undeclared', () => {
     });
     const result = onPage(RULE, page);
     expect(result.verdict).toBe('not-applicable');
-    expect(result.notApplicableReason).toMatch(/hreflang/);
+    expect(result.notApplicableReason).toMatch(/hreflang.*\(sitemaps are not read\)/);
   });
 });
 

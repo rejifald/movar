@@ -10,10 +10,10 @@
  * Two properties are load-bearing:
  *
  * 1. **Declared only, never inferred.** The union comes from hreflang
- *    alternates, `<link rel="alternate">`, sitemap alternates, picker options
- *    and `og:locale:alternate`. Probing `/uk/` or `uk.` to guess at an
- *    undeclared translation is
- *    forbidden — a false accusation is the one failure mode that kills this
+ *    alternates, `<link rel="alternate">`, `Link` headers, picker options and
+ *    `og:locale:alternate` (sitemap alternates have a source name, but no
+ *    collector reads sitemaps yet). Probing `/uk/` or `uk.` to guess at an
+ *    undeclared translation is forbidden — a false accusation is the one failure mode that kills this
  *    product, and a 200 on an SPA catch-all is not evidence of anything.
  *    `<html lang>` is deliberately **not** a source: it declares what *this*
  *    page is, not what the site offers.

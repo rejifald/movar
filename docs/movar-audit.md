@@ -80,7 +80,8 @@ The pack yields two rule shapes the core structurally cannot produce:
   an undeclared, unreachable Ukrainian version fails it too. So there is no inference and
   no false-accusation exposure.
 - **Version parity.** `uk` has 40 pages in the sitemap, `ru` has 120. Objective,
-  evidence-rich, statutory, and entirely independent of the classifier.
+  evidence-rich, statutory, and entirely independent of the classifier. _As built: no collector
+  reads sitemaps yet, so the counts come from the collected pages only._
 
 A pack applies only when the site **declares** its market (`.ua` TLD, UAH pricing, ЄДРПОУ
 code, Ukrainian legal entity, `uk-UA` hreflang). Undeterminable market → `not-applicable`,
@@ -159,7 +160,8 @@ failure mode that kills this product, and `/ua/` returning 200 on an SPA catch-a
 evidence of anything. Inventory **discovery is itself a rule family** — hreflang declaring
 `{uk, ru, en}` while the picker offers `{ru, en}`, or `<html lang="ru">` on a `/uk/` URL —
 and the report leads with the discovered inventory so a reader can immediately see whether
-the tool understood their site.
+the tool understood their site. _As built: no collector reads sitemaps yet, so sitemap
+alternates are not part of the collected union._
 
 **The effective default language is always reported**, declared or inferred, with the
 method stated. It is the context every other finding reads against.
@@ -181,7 +183,8 @@ standing claim that Movar works via common mechanisms rather than a list of site
 unconditionally. `network` + root → the **sitemap**, capped, falling back to page scope
 (and saying so) when there is none. Non-root → that page plus its declared targets.
 `--scope` overrides. **The inference lives in the CLI and the app, not the library** — the
-library takes an explicit scope and holds no UX policy.
+library takes an explicit scope and holds no UX policy. _As built: there is no sitemap scope
+and no `--scope` flag, and no collector reads sitemaps._
 
 **Blocked collection is a first-class outcome.** A Cloudflare or DDoS-Guard interstitial
 returns **HTTP 200** with its own `<html lang>` and its own body text, often English or
@@ -277,7 +280,7 @@ Wording it as an absolute today would mean retracting it later in front of
   the tool and linking to what it does.
 - **No crawling, ever.** Only the URL the user typed and targets that URL's own markup
   declares. Sitemap expansion is opt-in and capped — the site declares those URLs itself,
-  so reading them is not discovery.
+  so reading them is not discovery. _As built: sitemap expansion does not exist yet._
 - **`robots.txt`**: ignored for the single URL the user typed (that is a page view);
   **honoured for site-scope expansion** (that is automated multi-page access);
   `--ignore-robots` for audits of a site you own.

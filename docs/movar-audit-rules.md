@@ -37,7 +37,7 @@ classifier that is wrong sometimes cannot produce a build-breaking accusation.
 
 | Grounding    | Source of truth                                                           | May fail? |
 | ------------ | ------------------------------------------------------------------------- | --------- |
-| `declared`   | The site's own markup, headers, sitemap — the site is the witness         | yes       |
+| `declared`   | The site's own markup and headers — the site is the witness               | yes       |
 | `observed`   | HTTP facts: byte identity, status codes, redirect chains, header presence | yes       |
 | `classified` | `@movar/lang-detect` on page text                                         | **never** |
 
@@ -68,7 +68,7 @@ Each rule declares what a collector must have produced. Absent capability →
 | `traversal`     | Permission to follow declared targets — fetched over HTTP, or read from the build |
 | `multi-vantage` | ≥2 [vantages](./glossary.md#vantage)                                              |
 | `browser`       | Rendered tier — a live DOM                                                        |
-| `site`          | A page set (filesystem build, or capped sitemap expansion)                        |
+| `site`          | A page set: two or more pages (a filesystem build, or followed declared targets)  |
 
 ### Finding shape
 
@@ -191,8 +191,9 @@ The classifier only points at where to look, so:
 ## B. Inventory
 
 The [language inventory](./glossary.md#language-inventory) is the union of what the site
-declares: hreflang alternates, picker options, `<link rel="alternate">`, sitemap
-alternates, and `og:locale:alternate`. Never inferred by probing. **Disagreement between the sources is itself the
+declares: hreflang alternates, picker options, `<link rel="alternate">`, `Link` headers, and
+`og:locale:alternate`. Sitemap alternates belong to it too, but are not read yet: no collector
+fetches a sitemap. Never inferred by probing. **Disagreement between the sources is itself the
 finding** — this family is where most real-world defects live, and all of it works on a
 static build.
 
@@ -212,10 +213,14 @@ tool understood their site.
 | `core/hreflang-x-default-missing`     | Multi-language site declares no `x-default`                               | warn  | `static`                |
 | `core/hreflang-target-unresolvable`   | Declared target 404s, or is absent from the build                         | fail  | `static` \| `traversal` |
 | `core/hreflang-target-wrong-language` | Target resolves but serves a language other than declared (**hybrid**)    | fail  | `static` \| `traversal` |
-| `core/picker-option-undeclared`       | Picker offers a language nothing else declares                            | fail  | `static`                |
+| `core/picker-option-undeclared`       | Picker offers a language nothing else declares                            | warn  | `static`                |
 | `core/picker-omits-declared-language` | A declared language is absent from the picker                             | warn  | `static`                |
 | `core/picker-no-navigable-target`     | Picker entry exposes no URL — no `href`, no hreflang, no navigable target | fail  | `static`                |
 | `core/picker-target-unresolvable`     | Picker target 404s, or is absent from the build                           | fail  | `static` \| `traversal` |
+
+The title of `core/inventory-sources-disagree` names the sitemap, a source that is not collected
+yet: no sitemap is compared. `core/picker-option-undeclared` is a `warn` for the same reason: a
+site may declare the language only in its sitemap.
 
 **`core/hreflang-not-reciprocal`** and **`core/inventory-varies-across-pages`** are the
 strongest arguments for auditing a built `dist/` rather than a live URL: the whole page set
@@ -223,8 +228,8 @@ is available at once, offline, deterministically, before anything ships. A site 
 `uk` on the homepage and not on product pages is common and invisible from a single page.
 
 **`og:locale:alternate` gets no rule ID of its own.** It is a fourth declaration of the
-language inventory, so it feeds `core/inventory-sources-disagree` alongside hreflang, the
-picker and the sitemap — a site advertising `uk_UA` to social scrapers while declaring no
+language inventory, so it feeds `core/inventory-sources-disagree` alongside hreflang and the
+picker — a site advertising `uk_UA` to social scrapers while declaring no
 `uk` hreflang is exactly the disagreement that rule exists to report. Adding a source is an
 evidence change, not a catalogue change; a separate `core/og-locale-alternate-undeclared`
 would split one finding into two and give a reader two places to look for one defect.
@@ -431,10 +436,13 @@ No inference, no false-accusation exposure.
 
 **`ua/state-language-version-lesser` is the pack's strongest rule** and has nothing to do
 with the classifier. The statute requires the state-language version to be no lesser in
-volume and content. Compare declared page counts per language in the sitemap, and per-page
-content volume across hreflang pairs: _`uk` 40 pages, `ru` 120_ is objective, statutory,
-and impossible to argue with. It needs `site` scope, so it is `not-collected` on a
-single-page audit. Its volume half compares **sampled** text, so it refuses the comparison
+volume and content. Compare how many collected versions each other language has against the
+Ukrainian side, and per-page content volume across hreflang pairs: _`uk` 40, `ru` 120_ is
+objective, statutory, and impossible to argue with. Other languages are counted by **version**
+(collected pages grouped by normalized location and by the hreflang alternates they declare).
+Ukrainian is counted by **collected page**, plus pages that name a Ukrainian counterpart which
+was not collected. No page totals come from a sitemap: no collector reads one yet. It needs
+`site` scope, so it is `not-collected` on a single-page audit. Its volume half compares **sampled** text, so it refuses the comparison
 when either side's sample was truncated by the collector's node cap
 (`textSampling.cappedAt`) and emits an `info` "content volume was not measured" finding for
 that pair instead — above the cap every page measures the same, and a parity or a deficit

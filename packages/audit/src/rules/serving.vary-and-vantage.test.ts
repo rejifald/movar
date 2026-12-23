@@ -12,6 +12,9 @@ import {
   alwaysClassifies,
   resultFor,
   SAMPLES,
+  BE_SENTENCE,
+  RU_SENTENCE,
+  undeclaredEnglishResponse,
   response,
   probeFor,
   partiallyHonoured,
@@ -76,6 +79,21 @@ function quotedDeclarations(summary: string): readonly string[] {
 
 describe('core/serving-declared-never-served', () => {
   const RULE = 'core/serving-declared-never-served';
+
+  it('names the undeclared language a uk/en site served instead, as an observation', () => {
+    const result = resultFor(RULE, undeclaredEnglishResponse(BE_SENTENCE));
+    expect(result.verdict).toBe('pass');
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.verdict).toBe('observation');
+    expect(result.findings[0]?.summary).toMatch(
+      /never served en under any header tested: .* answered in uk, be/,
+    );
+  });
+
+  it('never reads Russian on an undeclared response of a uk/en site as Ukrainian', () => {
+    const result = resultFor(RULE, undeclaredEnglishResponse(RU_SENTENCE));
+    expect(result.findings).toEqual([]);
+  });
 
   it('fails naming the declared language that never came back', () => {
     const result = resultFor(RULE, partiallyHonoured('uk', []));

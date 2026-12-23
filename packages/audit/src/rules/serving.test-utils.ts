@@ -65,6 +65,38 @@ export const SAMPLES: readonly TextNodeSample[] = [
   },
 ];
 
+/** A site that declares Ukrainian and English, and no Cyrillic language but `uk`. */
+export const UK_EN_ALTERNATES: readonly AlternateLink[] = [
+  { hreflang: 'uk', href: 'https://example.com.ua/uk/', source: 'link' },
+  { hreflang: 'en', href: 'https://example.com.ua/en/', source: 'link' },
+];
+
+export const BE_SENTENCE = 'Дастаўка па ўсёй краіне за тры працоўныя дні, аплата пры атрыманні';
+export const RU_SENTENCE = 'Доставка по всей стране за три рабочих дня, оплата при получении';
+
+/** One page of a uk/en site. */
+function ukEnPage(
+  id: string,
+  htmlLang: string | null,
+  textNodes: readonly TextNodeSample[],
+): PageEvidence {
+  return makePage({
+    id,
+    document: makeDocument({ htmlLang, alternates: UK_EN_ALTERNATES, textNodes }),
+  });
+}
+
+/** `uk` answered as declared; `en` answered with `text` and no `<html lang>`. */
+export function undeclaredEnglishResponse(text: string): Evidence {
+  return networkEvidence(
+    [
+      ukEnPage('page-uk', 'uk', []),
+      ukEnPage('page-en', null, [{ nodePath: 'main > p', text, inheritedLang: null }]),
+    ],
+    [probeFor('probe-uk', 'uk', 'page-uk'), probeFor('probe-en', 'en', 'page-en')],
+  );
+}
+
 /** One response, digested as the page a probe produced. */
 export function response(
   id: string,

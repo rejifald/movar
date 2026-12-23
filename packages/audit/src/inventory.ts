@@ -37,7 +37,6 @@ import type { AlternateLink, PageEvidence } from './evidence';
 import { declaredLanguageOf } from './bcp47';
 import { headDeclarationLanguages, headDeclarationsOf } from './head-declaration';
 import { normalizeLanguageCode } from '@movar/lang-detect';
-import type { LanguageCode } from '@movar/lang-detect';
 
 /** The `hreflang` value meaning "the fallback for unmatched locales". */
 export const X_DEFAULT = 'x-default';
@@ -151,20 +150,4 @@ export function pageInventory(page: PageEvidence): LanguageInventory {
 /** What the whole collected page set declares, unioned. */
 export function siteInventory(pages: readonly PageEvidence[]): LanguageInventory {
   return assemble(collect(pages));
-}
-
-/**
- * The inventory narrowed to codes the classifier ships a profile for.
- *
- * Only for rules that must ask "what language is this response?" — never for
- * reporting the inventory itself, which states what the site declared even when
- * Movar cannot classify it.
- */
-export function inventoryCandidates(inventory: LanguageInventory): readonly LanguageCode[] {
-  const codes = new Set<LanguageCode>();
-  for (const language of inventory.languages) {
-    const code = normalizeLanguageCode(language);
-    if (code !== null) codes.add(code);
-  }
-  return [...codes];
 }

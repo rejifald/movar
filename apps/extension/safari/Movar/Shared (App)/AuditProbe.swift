@@ -527,6 +527,9 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
         guard cfEncoding != kCFStringEncodingInvalidId else { return nil }
         let encoding = String.Encoding(
             rawValue: CFStringConvertEncodingToNSStringEncoding(cfEncoding))
+        // The label alone means little-endian, as TextDecoder reads it; a
+        // byte-order mark is handled before this.
+        if encoding == .utf16 { return .utf16LittleEndian }
         // Every browser reads both labels as windows-1252.
         return encoding == .isoLatin1 || encoding == .ascii ? .windowsCP1252 : encoding
     }

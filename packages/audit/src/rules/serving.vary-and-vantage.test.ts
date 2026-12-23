@@ -80,13 +80,14 @@ function quotedDeclarations(summary: string): readonly string[] {
 describe('core/serving-declared-never-served', () => {
   const RULE = 'core/serving-declared-never-served';
 
-  it('names the undeclared language a uk/en site served instead, as an observation', () => {
+  it('names only the undeclared language the asker was served, as an observation', () => {
     const result = resultFor(RULE, undeclaredEnglishResponse(BE_SENTENCE));
     expect(result.verdict).toBe('pass');
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]?.verdict).toBe('observation');
+    // The `uk` response answered another request, so this finding leaves it out.
     expect(result.findings[0]?.summary).toMatch(
-      /never served en under any header tested: .* answered in uk, be/,
+      /never served en under any header tested: .* answered in be \(/,
     );
   });
 

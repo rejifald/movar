@@ -436,16 +436,18 @@ function neverServedFinding(
   leg: readonly ProbeEvidence[],
   language: string,
   askers: readonly ProbeReading[],
-  servedLanguages: readonly string[],
 ): FindingDraft {
   const determinations = determinationsOf(askers);
+  // What the askers got, not what the whole leg served: a language only another
+  // request was answered in is not part of this accusation.
+  const answers = distinct(determinations.map((determination) => determination.language));
   return hybridDraft(
     {
       verdict: FAIL,
       scope: PAGE_SCOPE,
       subject: { url: legUrl(leg) },
       evidence: readingRefs(askers),
-      summary: `The site declares a ${language} version, but ${legUrl(leg)} never served ${language} under any header tested: the ${askers.length} request(s) that asked for it were answered in ${distinct(servedLanguages).join(', ')}${viaNote(weakestVia(determinations))}.`,
+      summary: `The site declares a ${language} version, but ${legUrl(leg)} never served ${language} under any header tested: the ${askers.length} request(s) that asked for it were answered in ${answers.join(', ')}${viaNote(weakestVia(determinations))}.`,
     },
     determinations,
   );
@@ -476,12 +478,11 @@ const servingDeclaredNeverServed: CoreRule<'site'> = {
       (leg, readings, inventory) => {
         const answered = readings.filter((reading) => reading.served !== null);
         if (answered.length === 0) return null;
-        const servedLanguages = answered.map((reading) => reading.served?.language ?? '');
         const legDrafts: FindingDraft[] = [];
         for (const language of neverServedLanguages(readings, inventory)) {
           const askers = answered.filter((reading) => reading.requested === language);
           if (askers.length === 0) continue;
-          legDrafts.push(neverServedFinding(leg, language, askers, servedLanguages));
+          legDrafts.push(neverServedFinding(leg, language, askers));
         }
         return legDrafts;
       },

@@ -85,12 +85,12 @@ describe('getSettings', () => {
     await fakeBrowser.storage.sync.set({
       [SETTINGS_KEY]: {
         ...defaultSettings,
-        allowlist: ['HTTPS://www.Example.com/path', 'example.com', 'localhost', 'news.example.com'],
+        allowlist: ['HTTPS://www.Example.com/path', 'example.com', 'intranet', 'news.example.com'],
       },
     });
     const settings = await getSettings();
     // www/scheme/path/case reduce to the bare domain; the duplicate collapses;
-    // the bare-label `localhost` (no dot) is dropped; a real subdomain is kept.
+    // the bare-label `intranet` (no dot) is dropped; a real subdomain is kept.
     expect(settings.allowlist).toEqual(['example.com', 'news.example.com']);
   });
 

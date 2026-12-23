@@ -200,14 +200,16 @@ extension HostSettings {
         return domain
     }
 
-    /// `@movar/settings`' `DOMAIN_PATTERN`: dot-separated alphanumeric-and-hyphen
-    /// labels, at least one dot, no leading or trailing hyphen in a label.
-    /// Rejects wildcards, schemes, paths, ports and bare single labels —
-    /// matching is exact-domain-plus-subdomains with no public-suffix support
-    /// (`docs/exempt-sites.md`). Applied to the already-lowercased output of
+    /// `@movar/settings`' `DOMAIN_PATTERN`: the literal `localhost`, or
+    /// dot-separated alphanumeric-and-hyphen labels, at least one dot, no leading
+    /// or trailing hyphen in a label. Rejects wildcards, schemes, paths, ports
+    /// and every other bare single label — matching is
+    /// exact-domain-plus-subdomains with no public-suffix support, so a stored
+    /// `ua` would skip every `.ua` site (`docs/exempt-sites.md`). A test in
+    /// `apps/extension/src/lib` holds the two patterns equal. Applied to the already-lowercased output of
     /// {@link normaliseDomain}, so it needs no case-insensitive flag.
     private static let domainPattern =
-        "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+        "^(localhost|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)$"
 
     /// Whether `domain` is a storable exempt-site entry. Expects the normalised
     /// form — `@movar/settings`' `isStorableDomain` is the two composed.

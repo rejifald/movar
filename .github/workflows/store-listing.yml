@@ -477,13 +477,15 @@ jobs:
           LEFTHOOK: '0'
         run: |
           set -euo pipefail
-          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+          # Stage first and test the index: the downloaded `framed/` folder is
+          # untracked and no .gitignore covers it, so the working tree is never clean.
+          git add apps/extension/store-assets/screenshots apps/marketing/public/listing
+          if git diff --cached --quiet; then
             echo "Nothing changed: the captures match what is committed."; exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$BRANCH"
-          git add apps/extension/store-assets/screenshots apps/marketing/public/listing
           git commit -m "chore(listing): refresh store screenshots from run $GITHUB_RUN_ID"
           git push origin "$BRANCH"
 

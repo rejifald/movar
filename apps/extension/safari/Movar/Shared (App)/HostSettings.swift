@@ -206,8 +206,9 @@ extension HostSettings {
     /// and every other bare single label — matching is
     /// exact-domain-plus-subdomains with no public-suffix support, so a stored
     /// `ua` would skip every `.ua` site (`docs/exempt-sites.md`). A test in
-    /// `apps/extension/src/lib` holds the two patterns equal. Applied to the already-lowercased output of
-    /// {@link normaliseDomain}, so it needs no case-insensitive flag.
+    /// `apps/extension/src/lib` holds the two patterns equal. Applied to the
+    /// already-lowercased output of {@link normaliseDomain}, so it needs no
+    /// case-insensitive flag.
     private static let domainPattern =
         "^(localhost|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)$"
 

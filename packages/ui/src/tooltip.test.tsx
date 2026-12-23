@@ -1,4 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
+import type { Ref } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Tooltip } from './tooltip';
@@ -40,6 +42,13 @@ const wait = (milliseconds: number): void => {
 const focusAnchor = (): void => {
   act(() => {
     anchor().focus();
+  });
+};
+
+const SHOW_IT = { label: 'Show it', onClick: () => {} };
+const focusAction = (): void => {
+  act(() => {
+    screen.getByRole('button', { name: 'Show it' }).focus();
   });
 };
 
@@ -101,6 +110,46 @@ describe('Tooltip hover', () => {
 
     expect(tooltip()).toBeNull();
   });
+
+  // Pressing the surface takes focus off the anchor, or off the action.
+  it.each([
+    ['anchor', focusAnchor],
+    ['action', focusAction],
+  ])('stays open under the pointer when a press blurs the %s', (_name, focusFirst) => {
+    renderTooltip({ action: SHOW_IT });
+    focusAnchor();
+    focusFirst();
+    fireEvent.mouseEnter(screen.getByRole('tooltip'));
+
+    act(() => {
+      (document.activeElement as HTMLElement).blur();
+    });
+    wait(500);
+    expect(tooltip()).not.toBeNull();
+    fireEvent.mouseLeave(screen.getByRole('tooltip'));
+    wait(150);
+
+    expect(tooltip()).toBeNull();
+  });
+
+  it('closes after blur again once Escape closed it under the pointer', () => {
+    renderTooltip();
+    focusAnchor();
+    fireEvent.mouseEnter(screen.getByRole('tooltip'));
+    fireEvent.keyDown(anchor(), { key: 'Escape' });
+    act(() => {
+      anchor().blur();
+    });
+    focusAnchor();
+    expect(tooltip()).not.toBeNull();
+
+    act(() => {
+      anchor().blur();
+    });
+    wait(150);
+
+    expect(tooltip()).toBeNull();
+  });
 });
 
 describe('Tooltip keyboard', () => {
@@ -158,8 +207,51 @@ describe('Tooltip keyboard', () => {
 
     fireEvent.keyDown(document.body, { key: 'Escape' });
 
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
     expect(document.activeElement).toBe(anchor());
+  });
+
+  it('stays closed when Escape dismisses it while focus is elsewhere', () => {
+    render(<input aria-label="Search" />);
+    renderTooltip();
+    act(() => {
+      screen.getByRole('textbox').focus();
+    });
+    fireEvent.mouseEnter(anchor());
+    wait(200);
+    expect(tooltip()).not.toBeNull();
+
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    wait(500);
+
+    expect(tooltip()).toBeNull();
+  });
+
+  it('stays closed when Escape dismisses it from its action, and focuses the anchor', () => {
+    renderTooltip({ action: SHOW_IT });
+    focusAnchor();
+    focusAction();
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Show it' }), { key: 'Escape' });
+    wait(500);
+
+    expect(tooltip()).toBeNull();
+    expect(document.activeElement).toBe(anchor());
+  });
+
+  it('stays open while focus is on its action, then closes', () => {
+    renderTooltip({ action: SHOW_IT });
+    focusAnchor();
+
+    focusAction();
+    wait(500);
+    expect(tooltip()).not.toBeNull();
+    act(() => {
+      screen.getByRole('button', { name: 'Show it' }).blur();
+    });
+    wait(150);
+
+    expect(tooltip()).toBeNull();
   });
 });
 
@@ -230,6 +322,49 @@ describe('Tooltip anchor', () => {
     expect(anchor().getAttribute('aria-describedby')).toBe(
       expected(screen.getByRole('tooltip').id),
     );
+  });
+
+  const renderWithRef = (ref: Ref<HTMLButtonElement>) =>
+    render(
+      <Tooltip body="Help">
+        <button type="button" ref={ref}>
+          Why?
+        </button>
+      </Tooltip>,
+    );
+
+  it("fills the anchor's own ref object", () => {
+    const ref = createRef<HTMLButtonElement>();
+
+    const { unmount } = renderWithRef(ref);
+    expect(ref.current).toBe(anchor());
+    unmount();
+
+    expect(ref.current).toBeNull();
+  });
+
+  it("calls the anchor's own ref callback on mount and unmount, not on open", () => {
+    const ref = vi.fn();
+
+    const { unmount } = renderWithRef(ref);
+    const element = anchor();
+    focusAnchor();
+    expect(ref.mock.calls).toEqual([[element]]);
+    unmount();
+
+    expect(ref.mock.calls).toEqual([[element], [null]]);
+  });
+
+  it("runs the cleanup the anchor's own ref callback returns", () => {
+    const cleanup = vi.fn();
+    const ref = vi.fn(() => cleanup);
+
+    const { unmount } = renderWithRef(ref);
+    expect(cleanup).not.toHaveBeenCalled();
+    unmount();
+
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(ref).toHaveBeenCalledTimes(1);
   });
 
   it('rejects children that are not a single element', () => {

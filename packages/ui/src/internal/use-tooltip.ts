@@ -1,5 +1,14 @@
 import { cloneElement, useCallback, useEffect, useRef, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, MouseEvent, ReactElement } from 'react';
+import type {
+  DOMAttributes,
+  FocusEvent,
+  KeyboardEvent,
+  MouseEvent,
+  ReactElement,
+  Ref,
+  RefCallback,
+  RefObject,
+} from 'react';
 
 import { isTouchEnvironment } from './is-touch';
 
@@ -108,11 +117,59 @@ export function useTooltipDisclosure(
   return { open, anchorRef, cancelTimers, scheduleOpen, scheduleClose, openNow, closeNow };
 }
 
+/** The listeners the tooltip's own surface needs. */
+export type SurfaceHandlers = Pick<
+  DOMAttributes<HTMLDivElement>,
+  'onMouseEnter' | 'onMouseLeave' | 'onFocus' | 'onBlur'
+>;
+
 /**
- * Dismiss on Escape while `open`, then return focus to `focusOnDismiss`. A
+ * Keep the tooltip open while the pointer or keyboard focus is on its surface.
+ *
+ * A press on the surface blurs the anchor, or the action, when the pointer is
+ * already inside, so no `mouseenter` is left to cancel the close that a blur
+ * starts. `closeOnBlur` therefore leaves closing to the pointer while it is there.
+ */
+export function useSurfaceHandlers({
+  open,
+  cancelTimers,
+  scheduleClose,
+}: Pick<TooltipDisclosure, 'open' | 'cancelTimers' | 'scheduleClose'>): {
+  surfaceHandlers: SurfaceHandlers;
+  closeOnBlur: () => void;
+} {
+  const isPointerOnSurface = useRef(false);
+  // A surface that closes under the pointer never gets its `mouseleave`.
+  useEffect(() => {
+    if (!open) isPointerOnSurface.current = false;
+  }, [open]);
+
+  const closeOnBlur = useCallback(() => {
+    if (!isPointerOnSurface.current) scheduleClose();
+  }, [scheduleClose]);
+  const onMouseEnter = useCallback(() => {
+    isPointerOnSurface.current = true;
+    cancelTimers();
+  }, [cancelTimers]);
+  const onMouseLeave = useCallback(() => {
+    isPointerOnSurface.current = false;
+    scheduleClose();
+  }, [scheduleClose]);
+
+  return {
+    surfaceHandlers: { onMouseEnter, onMouseLeave, onFocus: cancelTimers, onBlur: closeOnBlur },
+    closeOnBlur,
+  };
+}
+
+/**
+ * Dismiss on Escape while `open`, returning focus to `focusOnDismiss`. A
  * global `keydown` listener (only attached while open) so the key works no
  * matter where focus sits — anchor, the tooltip's action button, or elsewhere.
  * Stops propagation so a tooltip ESC doesn't also close an enclosing dialog.
+ *
+ * Focus moves first because the anchor opens the tooltip on focus: dismissing
+ * last is what keeps it closed.
  */
 export function useDismissOnEscape(
   open: boolean,
@@ -124,8 +181,8 @@ export function useDismissOnEscape(
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      onDismiss();
       focusOnDismiss.current?.focus();
+      onDismiss();
     };
     globalThis.addEventListener('keydown', onKey);
     return () => {
@@ -134,14 +191,51 @@ export function useDismissOnEscape(
   }, [open, onDismiss, focusOnDismiss]);
 }
 
+/** Give `element` to `ref`, an object or a callback. Returns the matching
+ *  detach: the callback's own cleanup when it returned one, else a null. */
+function attachRef<T>(ref: Ref<T> | undefined, element: T | null): () => void {
+  if (typeof ref === 'function') {
+    const cleanup = ref(element);
+    return typeof cleanup === 'function' ? cleanup : () => ref(null);
+  }
+  if (ref) ref.current = element;
+  return () => {
+    if (ref) ref.current = null;
+  };
+}
+
+/**
+ * One ref for the anchor that fills both the tooltip's `anchorRef` and the ref
+ * the consumer put on the element, which `cloneElement` would otherwise replace.
+ * Stable while both are, so opening or closing never detaches the consumer's.
+ */
+export function useAnchorRef(
+  anchorRef: RefObject<HTMLElement | null>,
+  consumerRef: Ref<HTMLElement> | undefined,
+): RefCallback<HTMLElement> {
+  return useCallback(
+    (element: HTMLElement | null) => {
+      const detachOwn = attachRef(anchorRef, element);
+      const detachConsumer = attachRef(consumerRef, element);
+      return () => {
+        detachOwn();
+        detachConsumer();
+      };
+    },
+    [anchorRef, consumerRef],
+  );
+}
+
 /** The disclosure handlers the anchor needs, plus the open state and the id to
  *  wire via `aria-describedby`. */
 export interface AnchorWiring {
   open: boolean;
   tooltipId: string;
-  anchorRef: React.RefObject<HTMLElement | null>;
+  /** From `useAnchorRef`, so the consumer's own ref is filled too. */
+  ref: RefCallback<HTMLElement>;
   scheduleOpen: () => void;
   scheduleClose: () => void;
+  closeOnBlur: () => void;
   openNow: () => void;
   closeNow: () => void;
 }
@@ -163,29 +257,31 @@ function merge<E>(prior: ((e: E) => void) | undefined, own: (e: E) => void): (e:
 /**
  * Clone the anchor element and attach the tooltip's listeners, each merged with
  * any handler the consumer already passed (so wiring a tooltip never clobbers an
- * existing `onFocus`/`onClick`). Works for anything focusable — `<button>`,
- * `<a>`, `<span tabIndex={0}>`, custom forwardRef components — since all it needs
- * is that the child accepts event handlers and `aria-describedby`.
+ * existing `onFocus`/`onClick`). Its ref is merged too, in `useAnchorRef`. Works
+ * for anything focusable — `<button>`, `<a>`, `<span tabIndex={0}>`, custom
+ * forwardRef components — since all it needs is that the child accepts event
+ * handlers and `aria-describedby`.
  */
 export function enhanceAnchor(
   childEl: ReactElement<Record<string, unknown>>,
   wiring: AnchorWiring,
 ): ReactElement {
-  const { open, tooltipId, anchorRef, scheduleOpen, scheduleClose, openNow, closeNow } = wiring;
+  const { open, tooltipId, ref, scheduleOpen, scheduleClose, closeOnBlur, openNow, closeNow } =
+    wiring;
   // Bracket access throughout — the props are typed as Record<string, unknown>
   // so the `noPropertyAccessFromIndexSignature` rule fires on dot-access.
   type Handler<E> = ((e: E) => void) | undefined;
   const p = childEl.props;
   const priorAria = p['aria-describedby'] as string | undefined;
   return cloneElement<Record<string, unknown>>(childEl, {
-    ref: anchorRef,
+    ref,
     'aria-describedby': open ? mergeIds(priorAria, tooltipId) : priorAria,
     onMouseEnter: merge(p['onMouseEnter'] as Handler<MouseEvent<HTMLElement>>, scheduleOpen),
     // Defer the close so focus can move to the tooltip's action button without
     // closing the tooltip mid-hop.
     onMouseLeave: merge(p['onMouseLeave'] as Handler<MouseEvent<HTMLElement>>, scheduleClose),
     onFocus: merge(p['onFocus'] as Handler<FocusEvent<HTMLElement>>, openNow),
-    onBlur: merge(p['onBlur'] as Handler<FocusEvent<HTMLElement>>, scheduleClose),
+    onBlur: merge(p['onBlur'] as Handler<FocusEvent<HTMLElement>>, closeOnBlur),
     onKeyDown: merge(p['onKeyDown'] as Handler<KeyboardEvent<HTMLElement>>, (e) => {
       if (e.key === 'Escape' && open) {
         e.stopPropagation();

@@ -1,10 +1,17 @@
 import { isValidElement, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, Ref } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from './button';
 import { cn } from './internal/cn';
-import { enhanceAnchor, useDismissOnEscape, useTooltipDisclosure } from './internal/use-tooltip';
+import {
+  enhanceAnchor,
+  useAnchorRef,
+  useDismissOnEscape,
+  useSurfaceHandlers,
+  useTooltipDisclosure,
+} from './internal/use-tooltip';
+import type { SurfaceHandlers } from './internal/use-tooltip';
 import { computeTooltipPosition } from './tooltip-position';
 import type {
   TooltipPlacement as SharedTooltipPlacement,
@@ -23,8 +30,9 @@ import type {
  *
  * **Triggers.** Mouse hover (200ms dwell to open, 150ms to close so the
  * cursor can move from anchor → tooltip without dismissing). Keyboard
- * focus (open immediately, close on blur or ESC). Touch (tap toggles —
- * native `title` is unreachable on mobile, so this is a real upgrade).
+ * focus (open immediately, close on ESC or once focus leaves both anchor and
+ * action). Touch (tap toggles — native `title` is unreachable on mobile, so
+ * this is a real upgrade).
  *
  * **Positioning.** Renders into a `document.body` portal so `overflow:
  * hidden` containers can't crop it. Calculates position from the anchor's
@@ -38,7 +46,9 @@ import type {
  * **Accessibility.** Wires `aria-describedby={tooltipId}` onto the anchor
  * via `cloneElement`, so screen readers announce the tooltip's content
  * inline with the anchor's name. ESC dismisses and returns focus to the
- * anchor. Action button gets the standard accent focus ring.
+ * anchor. Action button gets the standard accent focus ring, but the portal
+ * puts it last in the tab order: Tab goes from the anchor straight to it only
+ * when nothing focusable follows the anchor on the page.
  *
  * **Controlled mode.** Pair `open` + `onOpenChange` to drive the tooltip
  * from external state (multi-step tutorials, tests). Uncontrolled mode
@@ -94,24 +104,33 @@ export function Tooltip({
   onOpenChange,
   children,
 }: Readonly<TooltipProps>): React.JSX.Element {
-  const tooltipId = useId();
-  const tooltipRef = useRef<HTMLDivElement | null>(null);
-  const { open, anchorRef, cancelTimers, scheduleOpen, scheduleClose, openNow, closeNow } =
-    useTooltipDisclosure(controlledOpen, onOpenChange);
-  useDismissOnEscape(open, closeNow, anchorRef);
-
   // Anchor wiring via cloneElement. The child must accept event handlers
   // and aria-describedby — anything focusable does, so this works for
   // <button>, <a>, <span tabIndex={0}>, custom forwardRef components, etc.
   if (!isValidElement(children)) {
     throw new Error('Tooltip: `children` must be a single React element (the anchor).');
   }
-  const enhancedAnchor = enhanceAnchor(children as ReactElement<Record<string, unknown>>, {
+  const child = children as ReactElement<Record<string, unknown>>;
+
+  const tooltipId = useId();
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const { open, anchorRef, cancelTimers, scheduleOpen, scheduleClose, openNow, closeNow } =
+    useTooltipDisclosure(controlledOpen, onOpenChange);
+  const { surfaceHandlers, closeOnBlur } = useSurfaceHandlers({
+    open,
+    cancelTimers,
+    scheduleClose,
+  });
+  useDismissOnEscape(open, closeNow, anchorRef);
+  const ref = useAnchorRef(anchorRef, child.props['ref'] as Ref<HTMLElement> | undefined);
+
+  const enhancedAnchor = enhanceAnchor(child, {
     open,
     tooltipId,
-    anchorRef,
+    ref,
     scheduleOpen,
     scheduleClose,
+    closeOnBlur,
     openNow,
     closeNow,
   });
@@ -129,8 +148,7 @@ export function Tooltip({
           title={title}
           body={body}
           action={action}
-          onMouseEnter={cancelTimers}
-          onMouseLeave={scheduleClose}
+          handlers={surfaceHandlers}
         />
       ) : null}
     </>
@@ -148,8 +166,7 @@ interface TooltipPortalProps {
   title: string | undefined;
   body: ReactNode | undefined;
   action: TooltipAction | undefined;
-  onMouseEnter: () => void;
-  onMouseLeave: () => void;
+  handlers: SurfaceHandlers;
 }
 
 function useTooltipPosition(
@@ -231,8 +248,7 @@ function TooltipPortal({
   title,
   body,
   action,
-  onMouseEnter,
-  onMouseLeave,
+  handlers,
 }: TooltipPortalProps) {
   const localRef = useRef<HTMLDivElement | null>(null);
   const position = useTooltipPosition(anchorRef, localRef, preferredPlacement);
@@ -256,8 +272,7 @@ function TooltipPortal({
       role="tooltip"
       data-tone={tone}
       data-placement={placement}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
+      {...handlers}
       style={{
         position: 'fixed',
         top: position?.top ?? OFFSCREEN_PX,

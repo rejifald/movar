@@ -8,10 +8,9 @@ import {
   mergedDenominator,
   servedLanguage,
 } from './served-language';
+import { CLASSIFIER_CANDIDATES } from './text-samples';
 import { makeDocument, makePage } from '../test/fixtures';
 import type { LanguageCode } from '@movar/lang-detect';
-
-const CANDIDATES: readonly LanguageCode[] = ['uk', 'ru'];
 
 /** The classifier seam, stubbed: the kernel's arithmetic is what is under test. */
 function alwaysClassifies(language: LanguageCode): Classifier {
@@ -52,24 +51,25 @@ function pageWith(
 }
 
 describe('classifiedPageLanguage', () => {
-  it('refuses to answer with fewer than two candidates', () => {
-    expect(classifiedPageLanguage(pageWith(SAMPLES), alwaysClassifies('ru'), ['ru'])).toBeNull();
+  it('offers the classifier every profiled language', () => {
+    let offered: readonly LanguageCode[] = [];
+    classifiedPageLanguage(pageWith(SAMPLES), (_text, candidates) => {
+      offered = candidates;
+      return null;
+    });
+    expect(offered).toEqual(CLASSIFIER_CANDIDATES);
   });
 
   it('is null when no text was sampled at all', () => {
-    expect(classifiedPageLanguage(pageWith([]), alwaysClassifies('ru'), CANDIDATES)).toBeNull();
+    expect(classifiedPageLanguage(pageWith([]), alwaysClassifies('ru'))).toBeNull();
   });
 
   it('is null when the classifier had no confident answer for any sample', () => {
-    expect(classifiedPageLanguage(pageWith(SAMPLES), () => null, CANDIDATES)).toBeNull();
+    expect(classifiedPageLanguage(pageWith(SAMPLES), () => null)).toBeNull();
   });
 
   it('reports the dominant language as a classified determination', () => {
-    const determination = classifiedPageLanguage(
-      pageWith(SAMPLES),
-      alwaysClassifies('ru'),
-      CANDIDATES,
-    );
+    const determination = classifiedPageLanguage(pageWith(SAMPLES), alwaysClassifies('ru'));
     expect(determination?.language).toBe('ru');
     expect(determination?.via).toBe('classified');
   });
@@ -84,7 +84,7 @@ describe('classifiedPageLanguage', () => {
   describe('the denominator', () => {
     it('counts the population the collector examined, not the truncated sample', () => {
       const page = pageWith(SAMPLES, { examined: 4000, sampled: 2, cappedAt: 2 });
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'), CANDIDATES);
+      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
       expect(determination?.denominator).toEqual({ examined: 4000, matched: 2 });
     });
 
@@ -97,14 +97,14 @@ describe('classifiedPageLanguage', () => {
     it('falls back to the sample length on a bundle stored before schemaVersion 3', () => {
       const page = pageWith(SAMPLES);
       expect(page.document.textSampling).toBeUndefined();
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'), CANDIDATES);
+      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
       expect(determination?.denominator).toEqual({ examined: 2, matched: 2 });
     });
 
     /** An uncapped page: population and sample agree, so nothing moves. */
     it('agrees with the sample length when the cap never bit', () => {
       const page = pageWith(SAMPLES, { examined: 2, sampled: 2 });
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'), CANDIDATES);
+      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
       expect(determination?.denominator).toEqual({ examined: 2, matched: 2 });
     });
 
@@ -123,7 +123,7 @@ describe('classifiedPageLanguage', () => {
         },
       ];
       const page = pageWith(mixed, { examined: 9000, sampled: 3, cappedAt: 3 });
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'), CANDIDATES);
+      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
       expect(determination?.denominator).toEqual({ examined: 9000, matched: 3 });
     });
   });
@@ -150,8 +150,8 @@ describe('classifiedPageLanguage', () => {
         { nodePath: 'main > p.b', text: 'Це', inheritedLang: null },
         { nodePath: 'main > pre > code', text: SAMPLES[0]?.text ?? '', inheritedLang: null },
       ]);
-      expect(classifiedPageLanguage(page, alwaysClassifies('uk'), CANDIDATES)).toBeNull();
-      expect(servedLanguage(page, alwaysClassifies('uk'), CANDIDATES)).toBeNull();
+      expect(classifiedPageLanguage(page, alwaysClassifies('uk'))).toBeNull();
+      expect(servedLanguage(page, alwaysClassifies('uk'))).toBeNull();
     });
 
     it('drops a passage under the minimum length from the vote and keeps the denominator whole', () => {
@@ -159,7 +159,7 @@ describe('classifiedPageLanguage', () => {
         [...SAMPLES, { nodePath: 'main > p.short', text: 'Ні', inheritedLang: null }],
         { examined: 3, sampled: 3 },
       );
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'), CANDIDATES);
+      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
       expect(determination?.denominator).toEqual({ examined: 3, matched: 2 });
     });
 
@@ -171,7 +171,7 @@ describe('classifiedPageLanguage', () => {
           inheritedLang: null,
         },
       ]);
-      expect(classifiedPageLanguage(page, alwaysClassifies('uk'), CANDIDATES)).toBeNull();
+      expect(classifiedPageLanguage(page, alwaysClassifies('uk'))).toBeNull();
     });
 
     it('drops a code element even when its text would otherwise classify', () => {
@@ -179,7 +179,7 @@ describe('classifiedPageLanguage', () => {
         { nodePath: 'main > pre > code', text: SAMPLES[0]?.text ?? '', inheritedLang: null },
         { nodePath: 'main > samp', text: SAMPLES[1]?.text ?? '', inheritedLang: null },
       ]);
-      expect(classifiedPageLanguage(page, alwaysClassifies('ru'), CANDIDATES)).toBeNull();
+      expect(classifiedPageLanguage(page, alwaysClassifies('ru'))).toBeNull();
     });
   });
 });
@@ -187,7 +187,7 @@ describe('classifiedPageLanguage', () => {
 describe('servedLanguage', () => {
   it('prefers the response’s own declaration over the classifier', () => {
     const page = makePage({ document: makeDocument({ htmlLang: 'uk', textNodes: SAMPLES }) });
-    const determination = servedLanguage(page, alwaysClassifies('ru'), CANDIDATES);
+    const determination = servedLanguage(page, alwaysClassifies('ru'));
     expect(determination).toEqual({ language: 'uk', via: 'declared' });
   });
 
@@ -200,12 +200,12 @@ describe('servedLanguage', () => {
         textSampling: { examined: 4000, sampled: 2, cappedAt: 2 },
       }),
     });
-    expect(servedLanguage(page, alwaysClassifies('ru'), CANDIDATES)?.denominator).toBeUndefined();
+    expect(servedLanguage(page, alwaysClassifies('ru'))?.denominator).toBeUndefined();
   });
 
   it('falls back to the classifier, population denominator and all, when nothing is declared', () => {
     const page = pageWith(SAMPLES, { examined: 4000, sampled: 2, cappedAt: 2 });
-    expect(servedLanguage(page, alwaysClassifies('ru'), CANDIDATES)).toEqual({
+    expect(servedLanguage(page, alwaysClassifies('ru'))).toEqual({
       language: 'ru',
       via: 'classified',
       denominator: { examined: 4000, matched: 2 },
@@ -213,7 +213,7 @@ describe('servedLanguage', () => {
   });
 
   it('is null when there is no page to read', () => {
-    expect(servedLanguage(null, alwaysClassifies('ru'), CANDIDATES)).toBeNull();
+    expect(servedLanguage(null, alwaysClassifies('ru'))).toBeNull();
   });
 });
 
@@ -230,7 +230,7 @@ describe('mergedDenominator', () => {
       pageWith(SAMPLES, { examined: 4000, sampled: 2, cappedAt: 2 }),
       pageWith(SAMPLES, { examined: 4000, sampled: 2, cappedAt: 2 }),
     ].flatMap((page) => {
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'), CANDIDATES);
+      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
       return determination === null ? [] : [determination];
     });
 

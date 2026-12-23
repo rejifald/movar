@@ -19,7 +19,6 @@ import type { Classifier } from './classifier';
 import type { PageEvidence } from './evidence';
 import type { Denominator, Via } from './finding';
 import { dominantSampleLanguage } from './text-samples';
-import type { LanguageCode } from '@movar/lang-detect';
 
 const CLASSIFIED = 'classified' as const;
 const DECLARED = 'declared' as const;
@@ -56,9 +55,8 @@ export function declaredPageLanguage(page: PageEvidence): string | null {
 export function classifiedPageLanguage(
   page: PageEvidence,
   classify: Classifier,
-  candidates: readonly LanguageCode[],
 ): Determination | null {
-  const dominant = dominantSampleLanguage(classify, page, candidates);
+  const dominant = dominantSampleLanguage(classify, page);
   if (dominant === null) return null;
   return { language: dominant.language, via: CLASSIFIED, denominator: dominant.denominator };
 }
@@ -70,12 +68,11 @@ export function classifiedPageLanguage(
 export function servedLanguage(
   page: PageEvidence | null,
   classify: Classifier,
-  candidates: readonly LanguageCode[],
 ): Determination | null {
   if (page === null) return null;
   const declared = declaredPageLanguage(page);
   if (declared !== null) return { language: declared, via: DECLARED };
-  return classifiedPageLanguage(page, classify, candidates);
+  return classifiedPageLanguage(page, classify);
 }
 
 /** A finding is only as strong as its weakest determination. */

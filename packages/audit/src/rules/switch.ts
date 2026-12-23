@@ -65,7 +65,6 @@ import type { CoreRule, RuleContext, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import { urlLanguageMarker } from '../url-language';
 import { normalizeLanguageCode } from '@movar/lang-detect';
-import type { LanguageCode } from '@movar/lang-detect';
 
 /** `core/switch-bounces` reads "`http` + `traversal`" — a genuine AND. */
 const HTTP_AND_TRAVERSAL: readonly Capability[] = ['http', 'traversal'];
@@ -205,16 +204,6 @@ function sourceOrigin(
   return { language, locator };
 }
 
-/** What the classifier is allowed to choose between: the languages in play. */
-function candidatesOf(source: string, targets: readonly SwitchTarget[]): readonly LanguageCode[] {
-  const codes = new Set<LanguageCode>();
-  for (const language of [source, ...targets.map((target) => target.language)]) {
-    const code = normalizeLanguageCode(language);
-    if (code !== null) codes.add(code);
-  }
-  return [...codes];
-}
-
 /* -------------------------------------------------------------------------- */
 /* The hybrid seam: what language did the target actually serve?               */
 /* -------------------------------------------------------------------------- */
@@ -257,12 +246,11 @@ function noEffectSummary(
 function noEffectFindingForTarget(
   ctx: RuleContext<'page'>,
   source: string,
-  candidates: readonly LanguageCode[],
   target: SwitchTarget,
 ): { readonly resolved: boolean; readonly draft: FindingDraft | null } {
   const page = resolveTargetPage(ctx.pages, ctx.page, target.href);
   if (page === null) return { resolved: false, draft: null };
-  const served = servedLanguage(page, ctx.classify, candidates);
+  const served = servedLanguage(page, ctx.classify);
   if (served?.language !== source) return { resolved: true, draft: null };
   return {
     resolved: true,
@@ -328,10 +316,7 @@ const switchNoEffect: CoreRule<'page'> = {
     const targets = crossLanguageTargets(ctx.page, source);
     if (targets.length === 0) return notApplicable(NO_CROSS_LANGUAGE_TARGET);
 
-    const candidates = candidatesOf(source, targets);
-    return targetsResolution(targets, (target) =>
-      noEffectFindingForTarget(ctx, source, candidates, target),
-    );
+    return targetsResolution(targets, (target) => noEffectFindingForTarget(ctx, source, target));
   },
 };
 

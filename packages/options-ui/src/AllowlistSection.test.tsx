@@ -56,6 +56,24 @@ describe('AllowlistSection', () => {
     expect(onChange.mock.calls[0]![0].allowlist).toEqual(['example.com']);
   });
 
+  it('adds localhost, dropping the port', async () => {
+    const onChange = vi.fn();
+    render(<AllowlistSection settings={withAllowlist([])} onChange={onChange} />);
+    await userEvent.type(screen.getByRole('textbox', { name: t.inputLabel }), 'localhost:3000');
+    await userEvent.click(screen.getByRole('button', { name: t.addButton }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]![0].allowlist).toEqual(['localhost']);
+  });
+
+  it('rejects any other dotless name with the inline error', async () => {
+    const onChange = vi.fn();
+    render(<AllowlistSection settings={withAllowlist([])} onChange={onChange} />);
+    await userEvent.type(screen.getByRole('textbox', { name: t.inputLabel }), 'intranet');
+    await userEvent.click(screen.getByRole('button', { name: t.addButton }));
+    expect(screen.getByText(t.errorBadDomain)).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('rejects a malformed domain with an inline error and does not call onChange', async () => {
     const onChange = vi.fn();
     render(<AllowlistSection settings={withAllowlist([])} onChange={onChange} />);

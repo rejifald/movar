@@ -74,12 +74,20 @@ inherently-untestable glue). To merge anyway, a **maintainer** adds the
 `accept-metrics-regression` label to the PR. The `labeled` event re-runs the
 gate, which now passes with the regression logged in the check output.
 
-**Only a human maintainer may apply it.**
-[`metrics-override-guard.yml`](../.github/workflows/metrics-override-guard.yml)
-watches for the label and removes it (with an explanatory comment) when the
-account that applied it is a bot or isn't on the `MAINTAINERS` allowlist in that
-workflow. So `github-actions[bot]`, any GitHub App, and any non-maintainer
-account are hard-blocked from waving a regression through.
+**Only a human maintainer may apply it.** The `override-guard` job in
+[`metrics-gate.yml`](../.github/workflows/metrics-gate.yml) looks up which
+account applied the label, on every run of a PR that carries it. The gate honors
+the label only when that account is on the job's `MAINTAINERS` allowlist and is
+not a bot; if the job fails, the label does not count. So `github-actions[bot]`,
+any GitHub App, and any non-maintainer account are hard-blocked from waving a
+regression through. The job also removes a rejected label and comments why. On a
+fork PR its token is read-only, so there the label stays on but is ignored.
+
+The guard was its own `pull_request_target` workflow until 2026-12. GitHub
+[blocks that event in public repositories by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)
+since 2026-12-02, so it could not start.
+[`scripts/metrics-override-guard.test.mts`](../scripts/metrics-override-guard.test.mts)
+runs the job's real script and fails on any workflow that uses the event.
 
 > [!IMPORTANT]
 > GitHub gates on **identity**, not intent. The guard hard-blocks other

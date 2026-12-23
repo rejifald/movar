@@ -142,9 +142,10 @@ reports on sites from the outside rather than fixing them for one user. See
   `relay` (declared in the schema, unimplemented).
 - <a id="language-inventory"></a>**Language inventory** — The set of languages a site
   **declares** it offers: the union of hreflang alternates, picker options,
-  `<link rel="alternate">`, and sitemap alternates. Never inferred by probing `/uk/` or
-  `uk.` — guessing at undeclared translations manufactures false accusations. Disagreement
-  between the declaration sources is itself a rule family.
+  `<link rel="alternate">`, and sitemap alternates (not read yet: no collector fetches a
+  sitemap). Never inferred by probing `/uk/` or `uk.` — guessing at undeclared translations
+  manufactures false accusations. Disagreement between the declaration sources is itself a
+  rule family.
 - <a id="jurisdiction-pack"></a>**Jurisdiction pack** — An opt-in rule set carrying
   statutory obligations, each rule citing its source; applies only when the site declares
   the relevant market. The first is `ua` (Ukraine's Law 2704-VIII Art. 27 §6 — the

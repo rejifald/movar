@@ -357,7 +357,7 @@ describe('core/switch-no-effect', () => {
     expect(result.notApplicableReason).toMatch(/no declared target resolved/);
   });
 
-  it('never asks the classifier to rubber-stamp a single-candidate guess', () => {
+  it('classifies the target against the widest set, not the languages the switch names', () => {
     const svTarget: AlternateLink = { hreflang: 'sv', href: `${SHOP}/sv/drill`, source: 'link' };
     const page = makePage({
       id: 'page-ru',
@@ -370,10 +370,38 @@ describe('core/switch-no-effect', () => {
       reach: 'declared-target',
       document: makeDocument({ htmlLang: null, textNodes: SAMPLES }),
     });
-    // Movar has no classifier profile for Swedish, so the candidate pool never
-    // grows past 'ru' — a single candidate cannot be adjudicated by the classifier.
+    // Movar has no classifier profile for Swedish, which leaves `ru` as the only
+    // language the switch names. The target is read all the same.
     const result = resultFor(RULE, networkEvidence([page, target]));
     expect(result.verdict).toBe('pass');
+    expect(result.findings[0]?.verdict).toBe('observation');
+    expect(result.findings[0]?.summary).toMatch(/classify as ru/);
+  });
+
+  it.each([
+    ['Belarusian', 'Дастаўка па ўсёй краіне за тры працоўныя дні, аплата пры атрыманні'],
+    ['Russian', 'Доставка по всей стране за три рабочих дня, оплата при получении'],
+  ])('never reads a %s target of a uk/en site as Ukrainian', (_name, text) => {
+    const page = makePage({
+      id: 'page-source',
+      url: UK_PRODUCT,
+      document: makeDocument({
+        htmlLang: 'uk',
+        alternates: [{ hreflang: 'en', href: `${SHOP}/en/drill`, source: 'link' }],
+      }),
+    });
+    const target = makePage({
+      id: 'page-en',
+      url: `${SHOP}/en/drill`,
+      reach: 'declared-target',
+      document: makeDocument({
+        htmlLang: null,
+        textNodes: [{ nodePath: 'main > p', text, inheritedLang: null }],
+      }),
+    });
+    const result = resultFor(RULE, networkEvidence([page, target]));
+    expect(result.verdict).toBe('pass');
+    expect(result.findings).toEqual([]);
   });
 
   it('breaks a classifier tie by keeping the first language seen, not the last', () => {

@@ -317,7 +317,10 @@ export interface LangAttribute {
   readonly value: string;
 }
 
-/** A declared alternate: `<link rel="alternate" hreflang>` or a sitemap entry. */
+/**
+ * A declared alternate: `<link rel="alternate" hreflang>` or a `Link` header.
+ * `'sitemap'` is part of the format, but no collector reads sitemaps yet.
+ */
 export interface AlternateLink {
   /** The `hreflang` value verbatim, or `'x-default'`. */
   readonly hreflang: string;

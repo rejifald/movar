@@ -57,7 +57,7 @@
 //   SCREENSHOTS        set to 0 to leave the App Store screenshots untouched
 //   SCREENSHOTS_PATH   default apps/extension/store-assets/screenshots/app-store
 
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clientFromEnv, request, requireOk } from './lib/asc-api.mjs';
@@ -692,6 +692,12 @@ async function main() {
           ? 'prepared, not submitted'
           : `skipped (${r.skipped})`;
     log(`  ${r.platform}: ${what}`);
+  }
+
+  // For release.yml's summary table: exit 0 alone does not mean "submitted".
+  // Written before the failure exit below, so a partial run still reports.
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `results=${JSON.stringify(results)}\n`);
   }
 
   const failures = results.filter((r) => r.error);

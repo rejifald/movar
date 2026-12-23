@@ -26,7 +26,7 @@ pre-commit:
       # a reformat breaks it without touching scripts/). The promises test also
       # reads the live source tree — that breadth rides the CI backstop, which
       # runs this unconditionally, rather than widening this glob to every file.
-      glob: '{scripts/**,RELEASE-NOTES.md}'
+      glob: '{scripts/**,RELEASE-NOTES.md,.github/workflows/release.yml}'
       run: pnpm test:scripts
     readme-parity:
       # Keep README.md honest about the tagline (vs the marketing hero), the

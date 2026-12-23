@@ -2,8 +2,10 @@
 //
 // What reached each store, worked out from release.yml's `needs` context. A
 // store job finishes green when it skips for missing credentials, so only
-// positive evidence reads as "submitted": the job succeeded AND says it
-// submitted. Zero dependencies: a release job runs this under bare `node`.
+// positive evidence reads as "submitted": a store job succeeded AND says it
+// submitted. Safari's evidence is per platform: submit-safari records each
+// platform's result even when another one fails the job. Zero dependencies: a
+// release job runs this under bare `node`.
 
 /** Stores whose job both uploads and submits: the job id and the table label. */
 export const STORES = [
@@ -75,13 +77,17 @@ function safariRow({ id, label }, upload, submit) {
     return row(label, SKIPPED, reason || 'no build was uploaded for this platform');
   }
 
+  // The platform's own result outranks the job's: one failing platform fails
+  // the job, and the other may already be submitted.
+  const result = parseResults(submit?.outputs?.results).find((r) => r.platform === id);
+  if (result?.submitted) return row(label, SUBMITTED);
+  if (result?.error) return row(label, FAILED, `uploaded to App Store Connect; ${result.error}`);
+  if (result?.skipped) return row(label, SKIPPED, `uploaded; not submitted now: ${result.skipped}`);
+
   const unsubmitted = unfinished(label, SAFARI.submit, submit);
   if (unsubmitted) {
     return { ...unsubmitted, detail: `uploaded to App Store Connect; ${unsubmitted.detail}` };
   }
-  const result = parseResults(submit.outputs?.results).find((r) => r.platform === id);
-  if (result?.submitted) return row(label, SUBMITTED);
-  if (result?.skipped) return row(label, SKIPPED, `uploaded; not submitted now: ${result.skipped}`);
   return row(label, UNCONFIRMED, `\`${SAFARI.submit}\` passed without saying it submitted`);
 }
 

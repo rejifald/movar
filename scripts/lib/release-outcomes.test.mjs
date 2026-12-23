@@ -99,6 +99,29 @@ for (const [label, submit] of [
   );
 }
 
+// One platform failing fails submit-safari, after it has recorded both results.
+const partial = {
+  ...allSubmitted,
+  'submit-safari': {
+    result: 'failure',
+    outputs: {
+      results: JSON.stringify([
+        { platform: 'IOS', submitted: true },
+        { platform: 'MAC_OS', error: '409' },
+      ]),
+    },
+  },
+};
+const macRow = storeOutcomes(partial).find((r) => r.store === 'App Store (macOS)');
+check(
+  'a submitted platform reads submitted though the job failed',
+  submittedRows(partial).includes('App Store (iOS)'),
+);
+check(
+  'the failed platform reads failed, with its error',
+  macRow.outcome.startsWith('❌') && macRow.detail.includes('409'),
+);
+
 console.log('Release store outcomes: release.yml wiring');
 
 const workflow = readFileSync(nodePath.resolve(repoRoot, '.github/workflows/release.yml'), 'utf8');

@@ -1,7 +1,9 @@
 /** Content-script messaging protocols: popup/options ↔ content, and
  *  content → background (the background hosts franc — see lang-detect-bridge). */
 
+import { browser } from 'wxt/browser';
 import type { LanguageCode, SnippetItem } from '@movar/lang-detect';
+import type { MovarSettings } from '@movar/settings';
 import type { ResolvedLocale } from '@movar/i18n/resolve';
 import type { CorrectionEvent } from '@movar/events';
 
@@ -129,11 +131,47 @@ export interface LogCorrectionsMessage {
   events: CorrectionEvent[];
 }
 
+/** What one click changes in the settings: only the fields it stands for, so
+ *  applying it leaves everything else at its latest stored value. `blocked` is
+ *  derived from `priority` and `schemaVersion` is managed, so neither is here.
+ *  Applying the same change twice gives the same result. */
+export interface SettingsChange extends Partial<
+  Pick<MovarSettings, 'enabled' | 'priority' | 'contentModification' | 'concealMode' | 'uiLanguage'>
+> {
+  /** Entries rather than the whole list, so one added elsewhere survives. */
+  allowlist?: { add: string[]; remove: string[] };
+}
+
+/** Popup/options/content → background: apply one settings change on the
+ *  worker's settings queue (settings-bootstrap.ts `updateSettings`). A page
+ *  can't join that queue, and writing the object it read earlier would revert
+ *  whatever landed since (#629). Response: {@link WriteReply}. */
+export interface UpdateSettingsMessage {
+  type: 'movar:updateSettings';
+  change: SettingsChange;
+}
+
+/** Popup → background: snooze `host` until an epoch-ms time, or end its snooze
+ *  (`null`), on the queue the worker's expiry sweep uses (pause.ts). An absolute
+ *  time, so storing it twice is harmless. Response: {@link WriteReply}. */
+export interface SetSnoozeMessage {
+  type: 'movar:setSnooze';
+  host: string;
+  until: number | null;
+}
+
+/** The worker's answer to a write request. Anything other than `ok: true`
+ *  means the change is not known to be stored. */
+export interface WriteReply {
+  ok: boolean;
+}
+
 /** Message protocol across the content script, popup/options, and background.
  *  getHidden/restoreHidden/retrySwitch are popup→content (tabs.sendMessage);
  *  detectText/classifySnippets/warmFranc/contentStrings/logCorrections are
- *  content→background (runtime.sendMessage). Each listener ignores the types it
- *  doesn't own. */
+ *  content→background (runtime.sendMessage); updateSettings and setSnooze go to
+ *  the background from any page. Each listener ignores the types it doesn't
+ *  own. */
 export type MovarMessage =
   | { type: 'movar:getHidden' }
   | { type: 'movar:restoreHidden' }
@@ -144,4 +182,43 @@ export type MovarMessage =
   | ContentStringsMessage
   | SuspendGoogleRedirectMessage
   | HiddenChangedMessage
-  | LogCorrectionsMessage;
+  | LogCorrectionsMessage
+  | UpdateSettingsMessage
+  | SetSnoozeMessage;
+
+/** How long a page waits for the worker to store a change before it writes the
+ *  change itself. Long enough for a cold worker start, short enough that a click
+ *  that ends in a tab reload doesn't feel stuck. */
+const WRITE_REPLY_TIMEOUT_MS = 2000;
+
+/**
+ * Ask the worker to store something. Resolves true only on a success reply;
+ * false when the message is rejected, answered with anything else, or not
+ * answered in time, and the caller then writes directly. The worker may still
+ * store a request that timed out, so what is sent must be safe to apply twice.
+ *
+ * The message is posted before this returns, so a popup that closes right after
+ * a click has already handed the change over.
+ */
+export async function requestWorkerWrite(
+  message: UpdateSettingsMessage | SetSnoozeMessage,
+): Promise<boolean> {
+  const send = async (): Promise<boolean> => {
+    const reply: unknown = await browser.runtime.sendMessage(message);
+    return (reply as WriteReply | null | undefined)?.ok === true;
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(false);
+    }, WRITE_REPLY_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([send(), timeout]);
+  } catch {
+    // No receiver, or this page's extension context is gone.
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}

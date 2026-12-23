@@ -767,3 +767,223 @@ describe('site access', () => {
     expect(await fakeBrowser.storage.local.get('movar:accessPromptDeclined')).toEqual({});
   });
 });
+
+/** Change one stored setting the way another device or page would. */
+async function changeElsewhere(change: Partial<MovarSettings>): Promise<void> {
+  await fakeBrowser.storage.sync.set({ settings: { ...(await storedSettings()), ...change } });
+}
+
+describe('settings changed elsewhere while the popup is open (#629)', () => {
+  it('a toggle keeps another setting that changed since the popup opened', async () => {
+    const { result } = await mount({ priority: ['en'] });
+
+    await act(async () => {
+      await changeElsewhere({ allowlist: ['example.com'] });
+    });
+    result.current.onToggleContentModification(true);
+    await flushEffects();
+
+    await waitFor(async () => {
+      expect((await storedSettings()).contentModification).toBe(true);
+    });
+    expect((await storedSettings()).allowlist).toEqual(['example.com']);
+  });
+
+  it('a toggle made before the first settings read changes only its own setting', async () => {
+    await fakeBrowser.storage.sync.set({
+      settings: { ...defaultSettings, priority: ['en'], allowlist: ['example.com'] },
+    });
+    const { result } = renderHook(() => usePopupController());
+    expect(result.current.settings).toBe(defaultSettings);
+
+    result.current.onToggleContentModification(true);
+    await flushEffects();
+
+    await waitFor(async () => {
+      expect((await storedSettings()).contentModification).toBe(true);
+    });
+    expect(await storedSettings()).toMatchObject({ priority: ['en'], allowlist: ['example.com'] });
+    // The late read must not flip the click back on screen either.
+    await waitFor(() => {
+      expect(result.current.settings.allowlist).toEqual(['example.com']);
+    });
+    expect(result.current.settings.contentModification).toBe(true);
+  });
+
+  it('"Always skip this site" keeps an entry added elsewhere at the same moment', async () => {
+    const { result } = await mount({ priority: ['en'] }, 'https://www.example.com/page');
+    await waitFor(() => {
+      expect(result.current.reportUrl).not.toBeNull();
+    });
+
+    // Stored, but its change event has not re-rendered the popup yet.
+    await fakeBrowser.storage.sync.set({
+      settings: { ...(await storedSettings()), allowlist: ['other.org'] },
+    });
+    result.current.onExemptSite();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+    expect((await storedSettings()).allowlist).toEqual(['other.org', 'example.com']);
+  });
+
+  it('"Turn on for this site" keeps an entry added elsewhere at the same moment', async () => {
+    const { result } = await mount(
+      { priority: ['en'], allowlist: ['example.com'] },
+      'https://www.example.com/page',
+    );
+    await waitFor(() => {
+      expect(result.current.reportUrl).not.toBeNull();
+    });
+    const { onEnableForSite } = result.current;
+
+    await act(async () => {
+      await changeElsewhere({ allowlist: ['example.com', 'other.org'] });
+    });
+    onEnableForSite();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+    expect((await storedSettings()).allowlist).toEqual(['other.org']);
+  });
+
+  it('a first read that finishes late does not undo a change that arrived meanwhile', async () => {
+    const old = { ...defaultSettings, priority: ['en'] };
+    await fakeBrowser.storage.sync.set({ settings: old });
+    let finishRead!: (stored: Record<string, unknown>) => void;
+    vi.spyOn(fakeBrowser.storage.sync, 'get').mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRead = resolve;
+      }),
+    );
+    const { result } = renderHook(() => usePopupController());
+
+    await act(async () => {
+      await changeElsewhere({ enabled: false });
+    });
+    await act(async () => {
+      finishRead({ settings: old });
+      await Promise.resolve();
+    });
+
+    expect(result.current.settings.enabled).toBe(false);
+  });
+
+  it('shows a setting changed elsewhere without a reload, and stops listening on unmount', async () => {
+    const { result, unmount } = await mount({ priority: ['en'] });
+    expect(result.current.settings.enabled).toBe(true);
+
+    await act(async () => {
+      await changeElsewhere({ enabled: false });
+    });
+    expect(result.current.settings.enabled).toBe(false);
+
+    unmount();
+    expect(fakeBrowser.storage.onChanged.hasListeners()).toBe(false);
+  });
+});
+
+/** Stand in for the worker's side of `runtime.sendMessage`. */
+function spyWorker() {
+  return vi.spyOn(browser.runtime, 'sendMessage') as unknown as MockInstance<
+    (message: unknown) => Promise<unknown>
+  >;
+}
+
+describe('storing a change through the worker (#629)', () => {
+  const REPLY_WAIT_MS = 10_000; // well past the popup's own fixed wait
+
+  it('hands the change over inside the click, before the popup can close', async () => {
+    const { result } = await mount({ priority: ['en'] });
+    const send = spyWorker().mockResolvedValue({ ok: true });
+    const set = vi.spyOn(fakeBrowser.storage.sync, 'set');
+
+    act(() => {
+      result.current.onConcealModeChange('hide');
+    });
+
+    // No await in between: a popup closed right now has already sent it.
+    expect(send.mock.calls).toEqual([
+      [{ type: 'movar:updateSettings', change: { concealMode: 'hide' } }],
+    ]);
+    await flushEffects();
+    // The worker confirmed, so the popup writes nothing itself.
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('"Always skip this site" reloads the tab only once the change is stored', async () => {
+    const { result } = await mount({ priority: ['en'] }, 'https://www.example.com/page');
+    await waitFor(() => {
+      expect(result.current.reportUrl).not.toBeNull();
+    });
+    let confirm!: (reply: unknown) => void;
+    spyWorker().mockReturnValueOnce(
+      new Promise((resolve) => {
+        confirm = resolve;
+      }),
+    );
+
+    result.current.onExemptSite();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(reloadSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      confirm({ ok: true });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it.each([
+    ['is rejected', vi.fn().mockRejectedValue(new Error('no receiving end'))],
+    ['is answered without a success reply', vi.fn().mockResolvedValue(null)],
+    ['reports a failed write', vi.fn().mockResolvedValue({ ok: false })],
+    ['is never answered', vi.fn().mockReturnValue(new Promise(() => {}))],
+  ])('writes the merged change itself, once, when the message %s', async (_case, answer) => {
+    const { result } = await mount({ priority: ['en'] });
+    spyWorker().mockImplementation(answer);
+    await act(async () => {
+      await changeElsewhere({ allowlist: ['example.com'] });
+    });
+    const set = vi.spyOn(fakeBrowser.storage.sync, 'set');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      result.current.onToggleContentModification(true);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(REPLY_WAIT_MS);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(await storedSettings()).toMatchObject({
+      contentModification: true,
+      allowlist: ['example.com'],
+      priority: ['en'],
+    });
+  });
+
+  it('shows the stored value again, and does not reload, when nothing could store it', async () => {
+    const { result } = await mount({ enabled: false, priority: ['en'] });
+    vi.spyOn(fakeBrowser.storage.sync, 'set').mockRejectedValue(new Error('quota'));
+
+    act(() => {
+      result.current.onTurnOn();
+    });
+    expect(result.current.settings.enabled).toBe(true);
+
+    await waitFor(() => {
+      expect(result.current.settings.enabled).toBe(false);
+    });
+    expect(reloadSpy).not.toHaveBeenCalled();
+  });
+});

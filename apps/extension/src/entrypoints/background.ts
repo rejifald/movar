@@ -25,10 +25,16 @@ import {
   resume,
   resumeIfExpired,
   SNOOZE_ALARM,
+  storeSnooze,
   sweepExpiredSnoozes,
 } from '../lib/pause';
-import { getSettings, onSettingsChange } from '../lib/settings';
-import { initialiseSettings, syncFromNative, syncToNative } from '../lib/settings-bootstrap';
+import { getSettings, isSettingsChange, onSettingsChange } from '../lib/settings';
+import {
+  initialiseSettings,
+  syncFromNative,
+  syncToNative,
+  updateSettings,
+} from '../lib/settings-bootstrap';
 import {
   initBadgeStyle,
   refreshActiveTabs,
@@ -37,7 +43,7 @@ import {
 } from '../lib/toolbar-icon';
 import { handleCommand } from '../lib/commands';
 import { appendCorrectionEventsSerialized } from '../lib/events';
-import type { MovarMessage } from '../lib/messaging';
+import type { MovarMessage, WriteReply } from '../lib/messaging';
 
 /** One-shot alarm that clears the empty-SERP-retry suspension flag and
  *  re-installs the Google /search redirect rule after the retry suspended it.
@@ -122,6 +128,12 @@ const CONTENT_STRINGS: Record<ResolvedLocale, ContentStrings> = {
   uk: contentStringsUk,
 };
 
+/** Whether a `movar:setSnooze` payload is usable: it arrives from another context,
+ *  so its declared type is only a claim. */
+function isSnoozeRequest(host: unknown, until: unknown): boolean {
+  return typeof host === 'string' && host !== '' && (until === null || Number.isFinite(until));
+}
+
 /**
  * Per-type worker request handlers, keyed by message type — each returns its
  * response (a value or a promise). A dispatch map keeps the onMessage listener
@@ -176,6 +188,19 @@ const WORKER_REQUESTS: {
       // Storage write failed; the on-device insights count is best-effort.
     }
   },
+  // The two write requests below reply `ok: true` only once the change is
+  // stored: the page reloads the tab on it, or writes the change itself without
+  // it. A write that throws is answered by the dispatcher.
+  'movar:updateSettings': async (msg): Promise<WriteReply> => {
+    if (!isSettingsChange(msg.change)) return { ok: false };
+    await updateSettings(msg.change);
+    return { ok: true };
+  },
+  'movar:setSnooze': async (msg): Promise<WriteReply> => {
+    if (!isSnoozeRequest(msg.host, msg.until)) return { ok: false };
+    await storeSnooze(msg.host, msg.until);
+    return { ok: true };
+  },
 };
 
 /**
@@ -191,8 +216,16 @@ function registerWorkerMessageHandler(): void {
     const handler = WORKER_REQUESTS[msg.type];
     if (!handler) return false;
     // Normalise the handler's sync-or-async result and respond once it settles;
-    // keep the channel open (return true).
-    void Promise.resolve((handler as (m: MovarMessage) => unknown)(msg)).then(sendResponse);
+    // keep the channel open (return true). A handler that throws is answered with
+    // `null` ("no result" to every caller): with no answer at all, the sender
+    // would wait until the browser tears the channel down.
+    const run = async (): Promise<unknown> => {
+      const response = await (handler as (m: MovarMessage) => unknown)(msg);
+      return response;
+    };
+    void run()
+      .catch(() => null)
+      .then(sendResponse);
     return true;
   });
 }

@@ -12,6 +12,7 @@ import {
   currentRule,
   googleRedirectRule,
   loadBackground,
+  triggerMessage,
   stubCommands,
   setIcon,
   setBadgeText,
@@ -364,5 +365,103 @@ describe('Safari first run: host-app settings survive the first launch', () => {
 
     expect(await storedSettings()).toEqual(defaultSettings);
     expect(group.settings).toEqual(defaultSettings);
+  });
+});
+
+describe('Safari: a change sent from a page', () => {
+  beforeEach(() => {
+    vi.stubEnv('BROWSER', 'safari');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('adopts a waiting host-app edit first, so both survive in both stores (#629)', async () => {
+    const group = installAppGroup({ rev: 1, settings: defaultSettings });
+    await loadBackground();
+    await settle();
+    // The host app edits its settings; no worker wake has read the edit yet.
+    group.rev = 9;
+    group.settings = { ...(group.settings as object), contentModification: true };
+
+    const sendResponse = vi.fn();
+    await triggerMessage(sendResponse, {
+      type: 'movar:updateSettings',
+      change: { allowlist: { add: ['example.com'], remove: [] } },
+    });
+    await settle();
+
+    expect(sendResponse).toHaveBeenCalledWith({ ok: true });
+    const both = { contentModification: true, allowlist: ['example.com'] };
+    expect(await storedSettings()).toMatchObject(both);
+    expect(group.settings).toMatchObject(both);
+  });
+});
+
+/** Send the worker one request and return what it answers. */
+async function replyTo(message: unknown): Promise<unknown> {
+  const sendResponse = vi.fn();
+  expect(await triggerMessage(sendResponse, message)).toBe(true);
+  await vi.waitFor(() => {
+    expect(sendResponse).toHaveBeenCalledTimes(1);
+  });
+  return sendResponse.mock.calls[0]?.[0] as unknown;
+}
+
+async function storedSnoozes(): Promise<unknown> {
+  return (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'];
+}
+
+describe('write requests from pages always get a reply (#629)', () => {
+  const enable = { type: 'movar:updateSettings', change: { contentModification: true } };
+
+  it('confirms a settings change once it is stored', async () => {
+    await loadBackground();
+    expect(await replyTo(enable)).toEqual({ ok: true });
+    expect(await storedSettings()).toEqual({ ...defaultSettings, contentModification: true });
+  });
+
+  it('answers without a success when the write fails, and keeps serving', async () => {
+    await loadBackground();
+    vi.spyOn(fakeBrowser.storage.sync, 'set').mockRejectedValueOnce(new Error('quota'));
+    expect(await replyTo(enable)).toBeNull();
+    expect(await replyTo(enable)).toEqual({ ok: true });
+  });
+
+  it('stores and ends a snooze', async () => {
+    await loadBackground();
+    const until = Date.now() + 3_600_000;
+
+    const request = { type: 'movar:setSnooze', host: 'news.example', until };
+    expect(await replyTo(request)).toEqual({ ok: true });
+    expect(await storedSnoozes()).toEqual({ 'news.example': until });
+
+    expect(await replyTo({ ...request, until: null })).toEqual({ ok: true });
+    expect(await storedSnoozes()).toEqual({});
+  });
+
+  it.each([
+    [{ type: 'movar:updateSettings' }],
+    [{ type: 'movar:updateSettings', change: { enabled: 'no' } }],
+    [{ type: 'movar:setSnooze', host: '', until: 1 }],
+    [{ type: 'movar:setSnooze', host: 5, until: 1 }],
+    [{ type: 'movar:setSnooze', host: 'news.example' }],
+    [{ type: 'movar:setSnooze', host: 'news.example', until: 'soon' }],
+  ])('refuses the malformed request %j without writing', async (message) => {
+    await loadBackground();
+    await settle();
+    const writes = [
+      vi.spyOn(fakeBrowser.storage.sync, 'set'),
+      vi.spyOn(fakeBrowser.storage.local, 'set'),
+    ];
+    expect(await replyTo(message)).toEqual({ ok: false });
+    for (const write of writes) expect(write).not.toHaveBeenCalled();
+  });
+
+  it('answers a request whose handler throws, instead of leaving the sender waiting', async () => {
+    await loadBackground();
+    detect.mockRejectedValueOnce(new Error('franc failed'));
+    expect(await replyTo({ type: 'movar:detectText', text: 'x' })).toBeNull();
   });
 });

@@ -55,6 +55,15 @@ describe('hostMatchesAllowlist', () => {
   });
 });
 
+describe('a stored localhost entry', () => {
+  it('matches localhost and *.localhost, not a look-alike', () => {
+    const stored = normalizeAllowlist(['http://localhost:3000/']);
+    expect(hostMatchesAllowlist('localhost', stored)).toBe(true);
+    expect(hostMatchesAllowlist('app.localhost', stored)).toBe(true);
+    expect(hostMatchesAllowlist('notlocalhost', stored)).toBe(false);
+  });
+});
+
 describe('normalizeAllowlist ↔ hostMatchesAllowlist agreement', () => {
   it('a canonical entry matches the host it was stored from, its apex, and subdomains', () => {
     // The exempt journey's load-bearing invariant: the popup exempts the active

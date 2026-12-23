@@ -38,11 +38,7 @@ import {
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import type { DominantLanguage } from '../text-samples';
-import {
-  classifiablePageLanguage,
-  CLASSIFIER_CANDIDATES,
-  dominantSampleLanguage,
-} from '../text-samples';
+import { classifiablePageLanguage, dominantSampleLanguage } from '../text-samples';
 
 const DECLARED = 'declared' as const;
 const PAGE = 'page' as const;
@@ -462,7 +458,7 @@ function wrongLanguageDraft(
   }
   const declaredCode = classifiablePageLanguage(alt.hreflang);
   if (declaredCode === null) return null; // Movar ships no profile for this language — no evidence either way
-  const dominant = dominantSampleLanguage(classify, target, CLASSIFIER_CANDIDATES);
+  const dominant = dominantSampleLanguage(classify, target);
   if (dominant === null || dominant.language === declaredCode) return null;
   return classifiedMismatchDraft(page, alt, target, declaredCode, dominant);
 }

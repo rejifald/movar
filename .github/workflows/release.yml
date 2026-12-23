@@ -26,6 +26,11 @@ name: Release
 # secrets log a warning and skip, rather than failing the whole release.
 # This lets you wire up one store at a time without breaking the others.
 #
+# `release-summary` closes every run with one table in the job summary: each
+# store submitted, or not and why. A store job stays green when it skips, so the
+# green checks alone say nothing about what reached a store.
+# `pnpm test:scripts` fails if a store job can skip without being in that table.
+#
 # Required-approval gate: every store job declares `environment: production`,
 # so a published Release (or a dispatch with dry_run=false) PAUSES on each
 # store job — it parks as "Waiting" until a human approves the deployment via
@@ -216,6 +221,10 @@ jobs:
     # is deliberately NOT in the environment, so dry-runs and the pre-submission
     # suite still run unattended.
     environment: production
+    # Read by `release-summary`. Only a submit step that succeeded counts.
+    outputs:
+      submitted: ${{ steps.submit.outcome == 'success' }}
+      skip_reason: ${{ steps.check.outputs.skip_reason }}
     # Submit only for a published Release, or a dispatch explicitly opting in
     # with dry_run=false. `push` (release-branch dry-run) is excluded, so a
     # branch push validates but never reaches a store.
@@ -243,6 +252,7 @@ jobs:
           if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
             echo "::warning::AMO credentials missing (AMO_JWT_ISSUER / AMO_JWT_SECRET) — skipping Firefox release"
             echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "skip_reason=AMO credentials missing (AMO_JWT_ISSUER / AMO_JWT_SECRET)" >> "$GITHUB_OUTPUT"
           fi
 
       - if: steps.check.outputs.skip != 'true'
@@ -260,6 +270,7 @@ jobs:
       # so the listing metadata exists; subsequent versions flow through this
       # job.
       - if: steps.check.outputs.skip != 'true'
+        id: submit
         name: Submit to AMO
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
@@ -323,6 +334,10 @@ jobs:
     # Required-approval gate — see release-firefox. Parks as "Waiting" until a
     # human approves the `production` environment before the CWS upload runs.
     environment: production
+    # Read by `release-summary`. Only a submit step that succeeded counts.
+    outputs:
+      submitted: ${{ steps.submit.outcome == 'success' }}
+      skip_reason: ${{ steps.check.outputs.skip_reason }}
     # Submit only for a published Release, or a dispatch explicitly opting in
     # with dry_run=false. `push` (release-branch dry-run) is excluded, so a
     # branch push validates but never reaches a store.
@@ -350,6 +365,7 @@ jobs:
             || [ -z "$CWS_EXTENSION_ID" ]; then
             echo "::warning::Chrome Web Store credentials missing — skipping Chrome release"
             echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "skip_reason=Chrome Web Store credentials missing (CWS_SERVICE_ACCOUNT_KEY / CWS_PUBLISHER_ID / CWS_EXTENSION_ID)" >> "$GITHUB_OUTPUT"
           fi
 
       - if: steps.check.outputs.skip != 'true'
@@ -364,6 +380,7 @@ jobs:
       # no refresh token to expire. Item visibility (public vs trusted
       # testers) is configured in the Chrome dashboard, not here.
       - if: steps.check.outputs.skip != 'true'
+        id: submit
         name: Submit to Chrome Web Store
         env:
           SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
@@ -380,6 +397,10 @@ jobs:
     # Required-approval gate — see release-firefox. Parks as "Waiting" until a
     # human approves the `production` environment before the Edge upload runs.
     environment: production
+    # Read by `release-summary`. Only a submit step that succeeded counts.
+    outputs:
+      submitted: ${{ steps.submit.outcome == 'success' }}
+      skip_reason: ${{ steps.check.outputs.skip_reason }}
     # Submit only for a published Release, or a dispatch explicitly opting in
     # with dry_run=false. `push` (release-branch dry-run) is excluded, so a
     # branch push validates but never reaches a store.
@@ -409,6 +430,7 @@ jobs:
             || [ -z "$EDGE_PRODUCT_ID" ]; then
             echo "::warning::Edge Add-ons credentials missing — skipping Edge release"
             echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "skip_reason=Edge Add-ons credentials missing (EDGE_CLIENT_ID / EDGE_API_KEY / EDGE_PRODUCT_ID)" >> "$GITHUB_OUTPUT"
           fi
 
       # Microsoft Edge Add-ons API v1.1 — API-key auth (Authorization: ApiKey +
@@ -421,6 +443,7 @@ jobs:
       # Documented at
       # https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/publish/api/using-addons-api
       - if: steps.check.outputs.skip != 'true'
+        id: submit
         name: Submit to Edge Add-ons
         env:
           EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
@@ -522,6 +545,9 @@ jobs:
       uploaded: ${{ steps.upload.outputs.uploaded }}
       build_number: ${{ steps.upload.outputs.build_number }}
       platforms: ${{ steps.upload.outputs.platforms }}
+      # Why nothing, or no macOS build, went up; read by `release-summary`.
+      skip_reason: ${{ steps.check.outputs.skip_reason }}
+      macos_skip_reason: ${{ steps.upload.outputs.macos_skip_reason }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
@@ -541,6 +567,7 @@ jobs:
             || [ -z "$APPLE_DEVELOPER_ID_CERT_P12_BASE64" ]; then
             echo "::warning::Apple credentials missing — skipping Safari release (see docs/safari-deploy.md)"
             echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "skip_reason=Apple credentials missing (see docs/safari-deploy.md)" >> "$GITHUB_OUTPUT"
           fi
 
       - if: steps.check.outputs.skip != 'true'
@@ -679,6 +706,7 @@ jobs:
             HAVE_INSTALLER=1
           else
             echo "::warning::APPLE_INSTALLER_CERT_P12_BASE64 is not set — the macOS App Store .pkg cannot be signed, so this release will submit iOS only and still attach the notarized .dmg. See docs/safari-deploy.md."
+            echo "macos_skip_reason=APPLE_INSTALLER_CERT_P12_BASE64 is not set, so the macOS .pkg could not be signed" >> "$GITHUB_OUTPUT"
           fi
 
           security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PW" "$KEYCHAIN" >/dev/null
@@ -928,6 +956,10 @@ jobs:
     # Apple to finish processing, plus slack. Far below GitHub's 6h default, so
     # a wedged run fails visibly instead of idling for a quarter of a day.
     timeout-minutes: 120
+    # Per platform: this job also ends green when Apple already has the version,
+    # or holds it staged and unsubmitted. Read by `release-summary`.
+    outputs:
+      results: ${{ steps.submit.outputs.results }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
@@ -935,6 +967,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Submit for review
+        id: submit
         env:
           APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
           APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
@@ -951,3 +984,24 @@ jobs:
         # `-eo pipefail`.
         shell: bash
         run: node scripts/apple-submit.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # One table saying what reached each store. It only reads the jobs above:
+  # `always()` so a failed, rejected or skipped store job is still reported, and
+  # no `environment:` because it submits nothing.
+  release-summary:
+    needs: [release-firefox, release-chrome, release-edge, release-safari, submit-safari]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Report every store's outcome
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        shell: bash
+        run: node scripts/release-outcomes.mjs | tee -a "$GITHUB_STEP_SUMMARY"

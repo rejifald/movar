@@ -841,9 +841,11 @@ read, while another async task in the same or another context can write that key
   host-app blob) and the push-back (`pushSettingsToNative`), all of which start from
   separate `void` chains (wake IIFE, `onInstalled`, `onStartup`, `onSettingsChange`);
 - the correction log (`appendCorrectionEventsSerialized`, `lib/events.ts`);
-- page contexts that write a whole `MovarSettings` blob from an earlier read: the popup and
-  options pages (snapshot read on mount) and the content script's "Hide all"
-  (`persistConcealHide`).
+- page contexts that change settings: the popup, the options page and the content script's
+  "Hide all" (`persistConcealHide`). Each used to write a whole `MovarSettings` blob from an
+  earlier read;
+- the per-site snooze map (`lib/pause.ts`): the popup's snooze and resume against the worker's
+  expiry sweep.
 
 **Root cause.** `browser.storage` has no compare-and-set or transaction: a `get` and the
 `set` that depends on it are two separate async steps. Anything that awaits between them —
@@ -856,19 +858,22 @@ the adopted blob, nothing ever re-adopts it, and the defaults write fires
 **Guard.**
 
 1. **One writer per key per context, through one promise chain.** Route every
-   read-then-write of a key in the background worker through a module-level queue: chain
-   each task onto `tail` (`run = tail.then(task)`), set `tail = run.catch(() => null)`, and
-   return `run`. The `catch` on the tail keeps one failure from wedging later tasks; callers
-   still see the rejection through `run`. Today: `lib/settings-bootstrap.ts` (settings +
-   App Group) and `lib/events.ts` (correction log).
+   read-then-write of a key in the background worker through a module-level queue
+   (`createSerialQueue`, `lib/serial-queue.ts`): it chains each task onto `tail`, and the
+   `catch` on the tail keeps one failure from wedging later tasks while callers still see the
+   rejection. Today: `lib/settings-bootstrap.ts` (settings + App Group), `lib/pause.ts` (the
+   snooze map) and `lib/events.ts` (correction log, its own copy of the chain).
 2. **Prefer the user's choice over the defaults by ORDER, not by luck.** First-run init
    adopts any host-app blob before it fills gaps with defaults, so on that path no defaults
    write exists to be pushed over the App Group.
 3. **Across contexts, move the write to the background.** A page context cannot join the
    worker's queue; send a message and let the worker do the read-then-write (what
-   `logCorrections` does). Writing a whole blob from a snapshot read minutes ago is the
-   widest form of this window: read fresh right before the write, or send only the changed
-   field.
+   `logCorrections`, `updateSettings` and `setSnooze` do). Writing a whole blob from a
+   snapshot read minutes ago is the widest form of this window: send only the changed field,
+   and for a list the entries added and removed. If the write must survive a silent worker,
+   the page may fall back to a direct read-merge-write, but the worker can still land the
+   same request later: make it safe to apply twice, and replay the page's later changes on
+   top so an old one can't undo them (`createSettingsWriter`, `lib/settings.ts`).
 4. **Test the interleaving, not each writer.** Hold the first writer's read (a spy on
    `fakeBrowser.storage.*.get` that parks an empty read until the competing write lands,
    with a short timeout fallback), start both writers, and assert the competing write
@@ -888,10 +893,14 @@ the adopted blob, nothing ever re-adopts it, and the defaults write fires
   (`initialiseSettings`, `syncFromNative`, `syncToNative` on one queue, adoption before
   defaults). Tests: the "Safari first run" suite in
   `entrypoints/__tests__/background.lifecycle.test.ts` and `lib/settings-bootstrap.test.ts`.
-- **Open:** popup and options write a whole blob from the snapshot they read on mount and
-  never refresh it, so a host-app adoption or a synced change from another device that lands
-  while the page is open is reverted by the next toggle. `persistConcealHide` reads fresh,
-  but its get→set window remains. Tracked in #629.
+- **Popup and options (#629).** Both wrote a whole blob from the snapshot they read on mount
+  and never refreshed it, so a host-app edit or a synced change that landed while the page was
+  open was reverted by the next toggle, and a toggle made before the first read reset
+  everything. Fixed by `movar:updateSettings`: pages send one change, the worker merges it on
+  the settings queue (on Safari after adopting a waiting host-app edit), and `useSettings`
+  keeps the page current. The snooze map got the same treatment (`movar:setSnooze`). Tests:
+  `popup/use-popup-controller.test.ts`, `options/App.test.tsx`, `lib/settings-bootstrap.test.ts`,
+  `lib/pause.test.ts`.
 
 **Review checklist.**
 

@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing';
 import { defaultSettings } from '@movar/settings';
-import { initialiseSettings, syncFromNative, syncToNative } from './settings-bootstrap';
+import type { SettingsChange } from './messaging';
+import { createSettingsWriter, getSettings } from './settings';
+import {
+  initialiseSettings,
+  syncFromNative,
+  syncToNative,
+  updateSettings,
+} from './settings-bootstrap';
 
 const SETTINGS_KEY = 'settings';
 
@@ -84,5 +91,90 @@ describe('settings bootstrap queue', () => {
     expect((await fakeBrowser.storage.sync.get(SETTINGS_KEY))[SETTINGS_KEY]).toEqual(
       defaultSettings,
     );
+  });
+});
+
+describe('updateSettings', () => {
+  beforeEach(() => {
+    vi.stubEnv('BROWSER', 'chrome');
+  });
+
+  it('stores two changes sent together; the second reads only after the first wrote', async () => {
+    await fakeBrowser.storage.sync.set({ [SETTINGS_KEY]: defaultSettings });
+    const realGet = fakeBrowser.storage.sync.get.bind(fakeBrowser.storage.sync);
+    const realSet = fakeBrowser.storage.sync.set.bind(fakeBrowser.storage.sync);
+    const steps: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(fakeBrowser.storage.sync, 'get').mockImplementation(async (keys) => {
+      steps.push('read');
+      const seen = await realGet(keys);
+      if (steps.length === 1) await held;
+      return seen;
+    });
+    vi.spyOn(fakeBrowser.storage.sync, 'set').mockImplementation(async (items) => {
+      steps.push('write');
+      await realSet(items);
+    });
+
+    const both = Promise.all([
+      updateSettings({ contentModification: true }),
+      updateSettings({ allowlist: { add: ['example.com'], remove: [] } }),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(steps).toEqual(['read']);
+
+    release();
+    await both;
+
+    expect(steps).toEqual(['read', 'write', 'read', 'write']);
+    expect((await realGet(SETTINGS_KEY))[SETTINGS_KEY]).toEqual({
+      ...defaultSettings,
+      contentModification: true,
+      allowlist: ['example.com'],
+    });
+  });
+
+  it('rejects when the write fails, so the page is not told it was stored', async () => {
+    vi.spyOn(fakeBrowser.storage.sync, 'set').mockRejectedValueOnce(new Error('quota'));
+    await expect(updateSettings({ enabled: false })).rejects.toThrow('quota');
+  });
+
+  it('a stuck worker that lands its writes late does not bring back a removed entry', async () => {
+    vi.stubEnv('BROWSER', 'safari');
+    await fakeBrowser.storage.sync.set({ [SETTINGS_KEY]: defaultSettings });
+    // The first native call hangs, so everything queued after it waits.
+    const { release } = gatedNative(() => null);
+    const landed: Promise<unknown>[] = [];
+    const answer = async (message: { change: SettingsChange }) => {
+      const landing = updateSettings(message.change);
+      landed.push(landing);
+      await landing;
+      return { ok: true };
+    };
+    vi.spyOn(fakeBrowser.runtime, 'sendMessage').mockImplementation(answer as never);
+    const writer = createSettingsWriter();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const adding = writer.change({ allowlist: { add: ['a.com'], remove: [] } });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await adding;
+      expect((await getSettings()).allowlist).toEqual(['a.com']);
+
+      const removing = writer.change({ allowlist: { add: [], remove: ['a.com'] } });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await removing;
+      expect((await getSettings()).allowlist).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    release();
+    await Promise.all(landed);
+    expect(landed).toHaveLength(2);
+    expect((await getSettings()).allowlist).toEqual([]);
   });
 });

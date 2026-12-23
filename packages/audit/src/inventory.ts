@@ -10,10 +10,10 @@
  * Two properties are load-bearing:
  *
  * 1. **Declared only, never inferred.** The union comes from hreflang
- *    alternates, `<link rel="alternate">`, sitemap alternates, picker options
- *    and `og:locale:alternate`. Probing `/uk/` or `uk.` to guess at an
- *    undeclared translation is
- *    forbidden — a false accusation is the one failure mode that kills this
+ *    alternates, `<link rel="alternate">`, `Link` headers, picker options and
+ *    `og:locale:alternate` (sitemap alternates have a source name, but no
+ *    collector reads sitemaps yet). Probing `/uk/` or `uk.` to guess at an
+ *    undeclared translation is forbidden — a false accusation is the one failure mode that kills this
  *    product, and a 200 on an SPA catch-all is not evidence of anything.
  *    `<html lang>` is deliberately **not** a source: it declares what *this*
  *    page is, not what the site offers.
@@ -37,7 +37,6 @@ import type { AlternateLink, PageEvidence } from './evidence';
 import { declaredLanguageOf } from './bcp47';
 import { headDeclarationLanguages, headDeclarationsOf } from './head-declaration';
 import { normalizeLanguageCode } from '@movar/lang-detect';
-import type { LanguageCode } from '@movar/lang-detect';
 
 /** The `hreflang` value meaning "the fallback for unmatched locales". */
 export const X_DEFAULT = 'x-default';
@@ -151,20 +150,4 @@ export function pageInventory(page: PageEvidence): LanguageInventory {
 /** What the whole collected page set declares, unioned. */
 export function siteInventory(pages: readonly PageEvidence[]): LanguageInventory {
   return assemble(collect(pages));
-}
-
-/**
- * The inventory narrowed to codes the classifier ships a profile for.
- *
- * Only for rules that must ask "what language is this response?" — never for
- * reporting the inventory itself, which states what the site declared even when
- * Movar cannot classify it.
- */
-export function inventoryCandidates(inventory: LanguageInventory): readonly LanguageCode[] {
-  const codes = new Set<LanguageCode>();
-  for (const language of inventory.languages) {
-    const code = normalizeLanguageCode(language);
-    if (code !== null) codes.add(code);
-  }
-  return [...codes];
 }

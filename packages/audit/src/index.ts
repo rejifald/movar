@@ -125,7 +125,6 @@ export type { UrlLanguageMarker } from './url-language';
 export {
   alternateLanguage,
   INVENTORY_SOURCES,
-  inventoryCandidates,
   pageInventory,
   pickerOptionLanguage,
   siteInventory,

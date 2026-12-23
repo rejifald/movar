@@ -84,8 +84,7 @@ import type { PackRule, RuleFamily } from '../rule';
 import { declaredLocator, locatorOf, locatorText, resolveTargetPage } from '../locator';
 import { findings, notApplicable, pass } from '../rule';
 import { dominantSampleLanguage } from '../text-samples';
-import { normalizeLanguageCode, PROFILED_CODES } from '@movar/lang-detect';
-import type { LanguageCode } from '@movar/lang-detect';
+import { normalizeLanguageCode } from '@movar/lang-detect';
 
 // --- shared literals ---------------------------------------------------------
 
@@ -449,31 +448,6 @@ const stateLanguageAbsent: PackRule<'page'> = {
 
 // --- ua/state-language-not-default (hybrid) -----------------------------------
 
-const PROFILED_LANGUAGE_CODES: readonly LanguageCode[] = [...PROFILED_CODES];
-const PROFILED_LANGUAGE_STRINGS: readonly string[] = PROFILED_LANGUAGE_CODES;
-
-function isProfiledLanguage(code: string): code is LanguageCode {
-  return PROFILED_LANGUAGE_STRINGS.includes(code);
-}
-
-/**
- * `uk` plus every other declared, profiled language (from alternates and the
- * picker). Falls back to the full profiled roster when nothing else is
- * declared, so the classifier always has something to discriminate against.
- */
-function candidateLanguages(doc: DocumentEvidence): readonly LanguageCode[] {
-  const codes = new Set<LanguageCode>([UK]);
-  for (const alternate of doc.alternates) {
-    const code = declaredLanguageOf(alternate.hreflang);
-    if (isProfiledLanguage(code)) codes.add(code);
-  }
-  for (const option of doc.picker?.options ?? []) {
-    const code = normalizeLanguageCode(option.label);
-    if (code !== null && isProfiledLanguage(code)) codes.add(code);
-  }
-  return codes.size <= 1 ? PROFILED_LANGUAGE_CODES : [...codes];
-}
-
 const stateLanguageNotDefault: PackRule<'page'> = {
   id: 'ua/state-language-not-default',
   title: 'A Ukrainian version exists but is not what loads by default',
@@ -508,11 +482,7 @@ const stateLanguageNotDefault: PackRule<'page'> = {
      * refuse (#435). The gates narrow only what is *classified*: the
      * denominator states the population the walker examined.
      */
-    const classified = dominantSampleLanguage(
-      ctx.classify,
-      ctx.page,
-      candidateLanguages(ctx.page.document),
-    );
+    const classified = dominantSampleLanguage(ctx.classify, ctx.page);
     if (classified === null) return notApplicable(NO_DEFAULT_LANGUAGE_DETERMINABLE);
     if (classified.language === UK) return pass();
     return findings({
@@ -1017,8 +987,8 @@ const stateLanguageVersionLesser: PackRule<'site'> = {
 // touches the classifier. It only catches interface chrome the site's own
 // markup explicitly declares in another language (TextNodeSample.inheritedLang),
 // on a page that itself declares Ukrainian. Chrome text with NO declared lang
-// at all is core/lang-part-unmarked's territory (classifier-gated, not yet
-// implemented), not this rule's.
+// at all is core/lang-part-unmarked's territory (classifier-gated), not this
+// rule's.
 
 const CHROME_REGIONS: ReadonlySet<string> = new Set(['nav', 'footer', 'header']);
 

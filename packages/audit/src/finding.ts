@@ -5,7 +5,7 @@
  *
  * | Grounding    | Source of truth                                    | May fail? |
  * | ------------ | -------------------------------------------------- | --------- |
- * | `declared`   | The site's own markup, headers, sitemap             | yes       |
+ * | `declared`   | The site's own markup and headers                   | yes       |
  * | `observed`   | HTTP facts: byte identity, statuses, redirects      | yes       |
  * | `classified` | `@movar/lang-detect` on page text                   | **never** |
  *

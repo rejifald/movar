@@ -28,15 +28,16 @@ const FAIL = 'fail' as const;
 const WARN = 'warn' as const;
 const INFO = 'info' as const;
 
-/** The FAIL draft `core/picker-option-undeclared` and `core/picker-target-unresolvable` both build for one picker entry; only the summary differs. */
-function pickerOptionFailDraft(
+/** The draft the three per-entry picker rules build; only the grade and the summary differ. */
+function pickerOptionDraft(
+  verdict: typeof FAIL | typeof WARN,
   page: PageEvidence,
   option: PickerOption,
   summary: string,
 ): FindingDraft {
   return {
     grounding: DECLARED,
-    verdict: FAIL,
+    verdict,
     subject: subjectOf(page, option.nodePath),
     evidence: [pageRef(page), nodeRef(page, option.nodePath)],
     summary,
@@ -237,7 +238,7 @@ const pickerOptionUndeclared: CoreRule<'page'> = {
     const declared = declaredElsewhere(pageInventory(ctx.page));
     if (declared.size === 0) {
       return notApplicable(
-        'the page declares no hreflang, header, or sitemap alternates to compare the picker against',
+        'the page declares no hreflang or Link header alternates to compare the picker against (sitemaps are not read)',
       );
     }
     const drafts: FindingDraft[] = [];
@@ -245,10 +246,12 @@ const pickerOptionUndeclared: CoreRule<'page'> = {
       const language = pickerOptionLanguage(option.label);
       if (language === null || declared.has(language)) continue;
       drafts.push(
-        pickerOptionFailDraft(
+        // A warning: the site may declare this language in a sitemap nobody read.
+        pickerOptionDraft(
+          WARN,
           ctx.page,
           option,
-          `The picker offers "${option.label}" (${language}), but no hreflang, header, or sitemap source on this page declares ${language} — search engines have no declared way to discover this version.`,
+          `The picker offers "${option.label}" (${language}), but no hreflang or Link header on this page declares ${language}. Sitemaps are not read: unless one declares ${language}, search engines have no declared way to discover this version.`,
         ),
       );
     }
@@ -299,7 +302,8 @@ const pickerNoNavigableTarget: CoreRule<'page'> = {
     const unreachable = picker.options.filter((option) => option.href === null && !option.active);
     if (unreachable.length === 0) return pass();
     const drafts: FindingDraft[] = unreachable.map((option) =>
-      pickerOptionFailDraft(
+      pickerOptionDraft(
+        FAIL,
         ctx.page,
         option,
         `The picker's "${option.label}" entry exposes no href, so search engines cannot discover this language version and assistive technology cannot navigate to it — only a mouse-driven script could.`,
@@ -335,7 +339,8 @@ const pickerTargetUnresolvable: CoreRule<'page'> = {
       checked += 1;
       if (resolvesToCollectedPage(ctx.pages, ctx.page, option.href)) continue;
       drafts.push(
-        pickerOptionFailDraft(
+        pickerOptionDraft(
+          FAIL,
           ctx.page,
           option,
           `The picker's "${option.label}" entry points to ${option.href}, but no page in the collected set resolves to it, so the target cannot be confirmed reachable.`,

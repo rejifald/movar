@@ -102,9 +102,9 @@ a required status check. The config is committed as code at
   would lock the sole maintainer out of their own PRs.
 - **Requires** `ci-gate` and `metrics-gate` to pass (strict / up-to-date).
   `ci-gate` (in [`ci.yml`](../.github/workflows/ci.yml)) is an aggregator that
-  passes only when `verify`, the three-browser `build` job, and the
-  `e2e-offline` visual suite all pass — so the ruleset references one stable
-  context and never has to change when a job is added, renamed, or split.
+  passes only when every job in its `needs:` list ends `success` or `skipped` —
+  so the ruleset references one stable context and never has to change when a job
+  is added, renamed, or split.
   (`verify-release` runs post-merge via its own
   [`verify-release.yml`](../.github/workflows/verify-release.yml) on pushes to
   `main`, not on PRs, so it is deliberately not a merge gate.)

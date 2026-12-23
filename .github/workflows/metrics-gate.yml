@@ -16,8 +16,10 @@ name: Metrics gate
 #      acknowledged or gate coverage.)
 #
 # Regressions (2 + 3) are overridable with the `accept-metrics-regression`
-# label — the human override. `metrics-override-guard.yml` strips that label if
-# a bot applies it. A stale snapshot (1) is never overridable.
+# label — the human override. The `override-guard` job decides whether a
+# maintainer applied it: the gate honors the label only on that job's word, and
+# the job strips a label anyone else applied. A stale snapshot (1) is never
+# overridable.
 #
 # Why its own workflow (not a job in ci.yml): the override label must re-run
 # the gate, so this listens for `labeled`/`unlabeled` too — events the heavy
@@ -31,7 +33,8 @@ on:
     # and flips a red gate green (and removing it flips back).
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
-# Read-only: the gate computes and reports, it never writes to the repo.
+# Read-only: the gate computes and reports, it never writes to the repo. Only
+# `override-guard`, which runs no repository code, raises this for itself.
 permissions:
   contents: read
 
@@ -47,7 +50,93 @@ concurrency:
   cancel-in-progress: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'accept-metrics-regression') }}
 
 jobs:
+  # Says whether `accept-metrics-regression` counts: only when an account on
+  # MAINTAINERS applied it, never a bot. Any other label is removed again, with a
+  # comment that says why.
+  #
+  # Scope of the guarantee: GitHub identifies actors by account, so this
+  # hard-blocks `github-actions[bot]`, any GitHub App, and any account not on
+  # MAINTAINERS. It CANNOT distinguish an agent driving a maintainer's own
+  # account from the maintainer (docs/metrics-gate.md).
+  #
+  # Why a job here and not a `pull_request_target` workflow: GitHub blocks that
+  # event in public repositories by default since 2026-12-02, so such a workflow
+  # ends in `startup_failure`. On `pull_request` a fork's token is read-only and
+  # the label can't be removed there, so removal is a courtesy and `accepted` is
+  # the control. It fails closed: no output, no override.
+  override-guard:
+    if: contains(github.event.pull_request.labels.*.name, 'accept-metrics-regression')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # No checkout and no PR code in this job: its token can write.
+    permissions:
+      pull-requests: write
+      issues: write
+    outputs:
+      accepted: ${{ steps.guard.outputs.accepted }}
+    steps:
+      - id: guard
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // Accounts allowed to accept a metrics regression. Add maintainers
+            // here; keep bot / agent identities OFF the list.
+            const MAINTAINERS = ['rejifald'];
+            const LABEL = 'accept-metrics-regression';
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            // The event that added the label names its actor. On any other event
+            // (a push, another label) the label's own history does.
+            let actor = context.payload.sender;
+            if (context.payload.action !== 'labeled' || context.payload.label.name !== LABEL) {
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                owner,
+                repo,
+                issue_number,
+                per_page: 100,
+              });
+              const latest = events
+                .filter((e) => ['labeled', 'unlabeled'].includes(e.event) && e.label.name === LABEL)
+                .at(-1);
+              if (latest?.event !== 'labeled') {
+                core.info('The override label is no longer on this PR.');
+                return;
+              }
+              actor = latest.actor;
+            }
+
+            // GitHub reports a deleted account as a null actor.
+            const login = actor?.login ?? 'ghost';
+            const isBot = actor?.type === 'Bot' || login.endsWith('[bot]');
+            if (!isBot && MAINTAINERS.includes(login)) {
+              core.setOutput('accepted', 'true');
+              core.info(`Override label accepted: applied by maintainer @${login}.`);
+              return;
+            }
+
+            core.setFailed(`@${login} is not allowed to apply the metrics-override label.`);
+            try {
+              await github.rest.issues.removeLabel({ owner, repo, issue_number, name: LABEL });
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body:
+                  `🚫 \`${LABEL}\` was removed: it can only be applied by a ` +
+                  `maintainer (not \`@${login}\`). A metrics regression must be accepted by a ` +
+                  'person — see `docs/metrics-gate.md`.',
+              });
+            } catch (error) {
+              // A fork PR's token is read-only. The gate ignores the label anyway.
+              core.warning(`Could not remove the label or comment: ${error.message}`);
+            }
+
   metrics-gate:
+    needs: override-guard
+    # Runs whatever `override-guard` did: a skipped required check would pass.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       # Full history: `fallow audit --base <sha>` and `git show <base>:…` both
@@ -90,4 +179,4 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           COMMITTED_SNAPSHOT: ${{ runner.temp }}/committed-snapshot.json
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
-          HAS_ACCEPT_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'accept-metrics-regression') }}
+          HAS_ACCEPT_LABEL: ${{ needs.override-guard.outputs.accepted == 'true' }}

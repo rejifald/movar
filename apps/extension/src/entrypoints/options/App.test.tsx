@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fakeBrowser } from 'wxt/testing';
 import { browser } from 'wxt/browser';
 import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import { messagesEn, messagesUk } from '@movar/i18n';
+import type { SettingsChange } from '../../lib/messaging';
+import { updateSettings } from '../../lib/settings-bootstrap';
 import { App } from './App';
 
 const SETTINGS_KEY = 'settings';
@@ -131,5 +133,138 @@ describe('options App', () => {
     });
     // The page now renders in Ukrainian — the priority heading flips catalogue.
     expect(screen.getByText(messagesUk.options.priority.title)).toBeTruthy();
+  });
+});
+
+async function storedSettings(): Promise<MovarSettings> {
+  return (await fakeBrowser.storage.sync.get(SETTINGS_KEY))[SETTINGS_KEY] as MovarSettings;
+}
+
+/** Change one stored setting the way another device or page would. */
+async function changeElsewhere(change: Partial<MovarSettings>): Promise<void> {
+  const next = { ...(await storedSettings()), ...change };
+  await act(async () => {
+    await fakeBrowser.storage.sync.set({ [SETTINGS_KEY]: next });
+  });
+}
+
+describe('settings changed elsewhere while the options page is open (#629)', () => {
+  it('a toggle keeps another setting that changed since the page opened', async () => {
+    await seed({ allowlist: ['keep.org'] });
+    render(<App />);
+    await screen.findByText('keep.org');
+
+    await changeElsewhere({ enabled: false, priority: ['en'] });
+    await userEvent.click(screen.getByRole('switch'));
+
+    await waitFor(async () => {
+      expect((await storedSettings()).contentModification).toBe(true);
+    });
+    expect(await storedSettings()).toMatchObject({ enabled: false, priority: ['en'] });
+  });
+
+  it('a toggle made before the first settings read changes only its own setting', async () => {
+    await seed({ priority: ['en'], allowlist: ['keep.org'], uiLanguage: 'en' });
+    render(<App />);
+    // Synchronous on purpose: the mount read has not resolved yet.
+    fireEvent.click(screen.getByRole('switch'));
+
+    await waitFor(async () => {
+      expect((await storedSettings()).contentModification).toBe(true);
+    });
+    expect(await storedSettings()).toMatchObject({
+      priority: ['en'],
+      allowlist: ['keep.org'],
+      uiLanguage: 'en',
+    });
+    await screen.findByText('keep.org');
+    expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+  });
+
+  it('adding or removing an exempt site keeps an entry added elsewhere', async () => {
+    await seed({ allowlist: ['old.org'] });
+    render(<App />);
+    const removeOld = await screen.findByRole('button', {
+      name: messagesEn.options.allowlist.remove('old.org'),
+    });
+
+    // Both clicks land in the tick of the outside change, before it re-renders.
+    void fakeBrowser.storage.sync.set({
+      [SETTINGS_KEY]: { ...defaultSettings, allowlist: ['old.org', 'elsewhere.org'] },
+    });
+    fireEvent.click(removeOld);
+    await waitFor(async () => {
+      expect((await storedSettings()).allowlist).toEqual(['elsewhere.org']);
+    });
+
+    await userEvent.type(
+      screen.getByLabelText(messagesEn.options.allowlist.inputLabel),
+      'mine.org',
+    );
+    void fakeBrowser.storage.sync.set({
+      [SETTINGS_KEY]: { ...defaultSettings, allowlist: ['elsewhere.org', 'second.org'] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: messagesEn.options.allowlist.addButton }));
+    await waitFor(async () => {
+      expect((await storedSettings()).allowlist).toEqual([
+        'elsewhere.org',
+        'second.org',
+        'mine.org',
+      ]);
+    });
+  });
+
+  it('shows a change made elsewhere and keeps the text being typed', async () => {
+    await seed({ allowlist: ['keep.org'] });
+    const { unmount } = render(<App />);
+    await screen.findByText('keep.org');
+    const input = screen.getByLabelText<HTMLInputElement>(messagesEn.options.allowlist.inputLabel);
+    await userEvent.type(input, 'half-typed.exa');
+
+    await changeElsewhere({ allowlist: ['keep.org', 'elsewhere.org'], contentModification: true });
+
+    expect(screen.getByText('elsewhere.org')).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe('half-typed.exa');
+
+    unmount();
+    expect(fakeBrowser.storage.onChanged.hasListeners()).toBe(false);
+  });
+
+  it('stores two quick changes, and the event for the first keeps the second on screen', async () => {
+    await seed({ uiLanguage: 'en' });
+    render(<App />);
+    const picker = await screen.findByRole<HTMLSelectElement>('combobox', {
+      name: messagesEn.languageSelector.label,
+    });
+    // A worker that stores each change only when the test lets it.
+    const store: (() => Promise<void>)[] = [];
+    const answer = async (message: { change: SettingsChange }): Promise<unknown> => {
+      const reply = await new Promise((resolve) => {
+        store.push(async () => {
+          await updateSettings(message.change);
+          resolve({ ok: true });
+        });
+      });
+      return reply;
+    };
+    vi.spyOn(browser.runtime, 'sendMessage').mockImplementation(answer as never);
+
+    const toggle = screen.getByRole<HTMLInputElement>('switch');
+    fireEvent.click(toggle);
+    fireEvent.change(picker, { target: { value: 'uk' } });
+    expect(store).toHaveLength(2);
+
+    // The first is stored; its event still carries the old language.
+    await act(store[0]!);
+    expect((await storedSettings()).uiLanguage).toBe('en');
+    expect(screen.getByText(messagesUk.options.priority.title)).toBeTruthy();
+    expect(toggle.checked).toBe(true);
+
+    await act(store[1]!);
+    expect(await storedSettings()).toMatchObject({ contentModification: true, uiLanguage: 'uk' });
+    expect(screen.getByText(messagesUk.options.priority.title)).toBeTruthy();
+    expect(toggle.checked).toBe(true);
   });
 });

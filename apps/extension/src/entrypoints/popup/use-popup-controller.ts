@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
-import { defaultSettings, isStorableDomain, normaliseDomain } from '@movar/settings';
+import { isStorableDomain, normaliseDomain } from '@movar/settings';
 import type { ConcealMode, MovarSettings } from '@movar/settings';
-import type { HiddenSummary } from '../../lib/messaging';
+import type { HiddenSummary, SettingsChange } from '../../lib/messaging';
 import { activeTabId, activeTabUrl, reloadActiveTab } from '../../lib/active-tab';
 import {
   enableHostNow,
@@ -15,7 +15,7 @@ import {
   unsnoozeHost,
 } from '../../lib/pause';
 import type { PauseDuration, PauseState } from '../../lib/pause';
-import { getSettings, setSettings as persistSettings } from '../../lib/settings';
+import { useSettings } from '../../lib/use-settings';
 import { hostMatchesAllowlist } from '../../lib/host-match';
 import {
   canRequestSiteAccess,
@@ -59,7 +59,7 @@ async function retrySwitchInActiveTab(): Promise<void> {
   await reloadActiveTab();
 }
 
-/** The popup's live read-model: the four state slots plus the setters the
+/** The popup's live read-model: the state slots plus the setters the
  *  mutation layer writes through. Separated from the controller so the
  *  bootstrap-on-mount wiring is one cohesive unit and the handlers below read
  *  as a flat action list. */
@@ -79,7 +79,8 @@ interface PopupSnapshot {
   siteAccess: SiteAccess;
   /** The user pressed "Deny" on this host's site-access prompt. */
   accessPromptDeclined: boolean;
-  setSettings: (next: MovarSettings) => void;
+  /** Store one settings change; resolves to whether it was stored. */
+  changeSettings: (change: SettingsChange) => Promise<boolean>;
   setPause: (next: PauseState) => void;
   setHidden: (next: HiddenSummary | null) => void;
   setSnoozedUntil: (next: number | null) => void;
@@ -93,11 +94,12 @@ function hostOf(reportUrl: string | null): string | null {
   return reportUrl == null ? null : new URL(reportUrl).hostname;
 }
 
-/** State + bootstrap for the popup. Loads settings, pause state, and the active
- *  tab's per-page snapshot into independent slots on mount, and hands back the
- *  setters the controller's handlers refresh through. */
+/** State + bootstrap for the popup. Loads pause state and the active tab's
+ *  per-page snapshot into independent slots on mount (settings load, and stay
+ *  current, through `useSettings`), and hands back the setters the controller's
+ *  handlers refresh through. */
 function usePopupSnapshot(): PopupSnapshot {
-  const [settings, setSettings] = useState<MovarSettings>(defaultSettings);
+  const { settings, change: changeSettings } = useSettings();
   const [pause, setPause] = useState<PauseState>({
     paused: false,
     until: null,
@@ -111,7 +113,6 @@ function usePopupSnapshot(): PopupSnapshot {
   const [accessPromptDeclined, setAccessPromptDeclined] = useState(false);
 
   const refresh = useCallback(async () => {
-    setSettings(await getSettings());
     setPause(await getPauseState());
     const summary = await sendToActiveTab<HiddenSummary>({ type: 'movar:getHidden' });
     setHidden(summary);
@@ -128,7 +129,7 @@ function usePopupSnapshot(): PopupSnapshot {
   }, []);
 
   useEffect(() => {
-    // Initial load: pull settings, pause state, and the active tab's per-page
+    // Initial load: pull pause state and the active tab's per-page
     // snapshot into React state on mount. The new react-hooks rule wants
     // useSyncExternalStore here, but that pattern doesn't fit the popup's
     // bootstrap (storage reads are async, several keys land into independent
@@ -147,7 +148,7 @@ function usePopupSnapshot(): PopupSnapshot {
     disabledUntilUpdate,
     siteAccess,
     accessPromptDeclined,
-    setSettings,
+    changeSettings,
     setPause,
     setHidden,
     setSnoozedUntil,
@@ -219,7 +220,7 @@ export function usePopupController(): PopupController {
     disabledUntilUpdate,
     siteAccess,
     accessPromptDeclined,
-    setSettings,
+    changeSettings,
     setPause,
     setHidden,
     setSnoozedUntil,
@@ -227,16 +228,10 @@ export function usePopupController(): PopupController {
     setAccessPromptDeclined,
   } = usePopupSnapshot();
 
-  const updateSettings = async (next: MovarSettings): Promise<void> => {
-    setSettings(next);
-    await persistSettings(next);
-  };
-
   // "Turn Movar on" from the off-state hero — enable globally, then reload so
   // the content script (which bailed at load while disabled) runs on this page.
   const handleTurnOn = async () => {
-    await updateSettings({ ...settings, enabled: true });
-    await reloadActiveTab();
+    if (await changeSettings({ enabled: true })) await reloadActiveTab();
   };
 
   const handlePause = async (duration: PauseDuration) => {
@@ -263,8 +258,8 @@ export function usePopupController(): PopupController {
   const handleEnableForSite = async () => {
     if (reportUrl == null || reportUrl === '') return;
     const host = new URL(reportUrl).hostname;
-    const allowlist = settings.allowlist.filter((entry) => !hostMatchesAllowlist(host, [entry]));
-    await updateSettings({ ...settings, allowlist });
+    const remove = settings.allowlist.filter((entry) => hostMatchesAllowlist(host, [entry]));
+    if (!(await changeSettings({ allowlist: { add: [], remove } }))) return;
     await enableHostNow(host);
     await unsnoozeHost(host);
     await reloadActiveTab();
@@ -272,8 +267,9 @@ export function usePopupController(): PopupController {
 
   // "Always skip this site": permanently exempt the active host — normalise it
   // to the canonical stored form, append it to the allowlist (the settings
-  // boundary de-dupes + validates), then reload so the content script's
-  // load-time allowlist gate goes inert. The reverse of handleEnableForSite.
+  // boundary de-dupes + validates), then, once it is stored, reload so the
+  // content script's load-time allowlist gate goes inert. The reverse of
+  // handleEnableForSite.
   // No-op on a non-web tab or a host already covered by an existing entry (the
   // popup only surfaces this on an eligible page anyway — belt and suspenders).
   // Also clears any live per-host snooze — this can escalate a timed break
@@ -284,11 +280,12 @@ export function usePopupController(): PopupController {
     const host = hostOf(reportUrl);
     if (host == null || hostMatchesAllowlist(host, settings.allowlist)) return;
     // Don't reload for a host the settings boundary would drop (a dotless
-    // `localhost`/intranet name) — the popup already gates the affordance on
-    // this, so this is the belt-and-suspenders match for that same rule.
+    // intranet name; only `localhost` is storable, see DOMAIN_PATTERN) — the
+    // popup already gates the affordance on this, so this is the
+    // belt-and-suspenders match for that same rule.
     if (!isStorableDomain(host)) return;
     const domain = normaliseDomain(host);
-    await updateSettings({ ...settings, allowlist: [...settings.allowlist, domain] });
+    if (!(await changeSettings({ allowlist: { add: [domain], remove: [] } }))) return;
     await unsnoozeHost(host);
     await reloadActiveTab();
   };
@@ -346,9 +343,8 @@ export function usePopupController(): PopupController {
     siteAccess,
     accessPromptDeclined,
     onTurnOn: () => void handleTurnOn(),
-    onToggleContentModification: (next) =>
-      void updateSettings({ ...settings, contentModification: next }),
-    onConcealModeChange: (next) => void updateSettings({ ...settings, concealMode: next }),
+    onToggleContentModification: (next) => void changeSettings({ contentModification: next }),
+    onConcealModeChange: (next) => void changeSettings({ concealMode: next }),
     onPause: (duration) => void handlePause(duration),
     onResume: () => void handleResume(),
     onRestore: () => void handleRestore(),

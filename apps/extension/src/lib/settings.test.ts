@@ -2,7 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing';
 import { CURRENT_SCHEMA_VERSION, defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
-import { ensureSettingsInitialised, getSettings, onSettingsChange, setSettings } from './settings';
+import { browser } from 'wxt/browser';
+import type { SettingsChange } from './messaging';
+import {
+  applySettingsChange,
+  createSettingsWriter,
+  diffSettings,
+  ensureSettingsInitialised,
+  getSettings,
+  isSettingsChange,
+  onSettingsChange,
+  setSettings,
+} from './settings';
 
 const SETTINGS_KEY = 'settings';
 
@@ -85,12 +96,12 @@ describe('getSettings', () => {
     await fakeBrowser.storage.sync.set({
       [SETTINGS_KEY]: {
         ...defaultSettings,
-        allowlist: ['HTTPS://www.Example.com/path', 'example.com', 'localhost', 'news.example.com'],
+        allowlist: ['HTTPS://www.Example.com/path', 'example.com', 'intranet', 'news.example.com'],
       },
     });
     const settings = await getSettings();
     // www/scheme/path/case reduce to the bare domain; the duplicate collapses;
-    // the bare-label `localhost` (no dot) is dropped; a real subdomain is kept.
+    // the bare-label `intranet` (no dot) is dropped; a real subdomain is kept.
     expect(settings.allowlist).toEqual(['example.com', 'news.example.com']);
   });
 
@@ -203,5 +214,131 @@ describe('onSettingsChange', () => {
       'sync',
     );
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe('diffSettings / applySettingsChange', () => {
+  const base: MovarSettings = { ...defaultSettings, allowlist: ['a.com', 'b.com'] };
+
+  it.each<[string, Partial<MovarSettings>, SettingsChange]>([
+    ['nothing', {}, {}],
+    ['enabled', { enabled: false }, { enabled: false }],
+    ['contentModification', { contentModification: true }, { contentModification: true }],
+    ['concealMode', { concealMode: 'hide' }, { concealMode: 'hide' }],
+    ['uiLanguage', { uiLanguage: 'uk' }, { uiLanguage: 'uk' }],
+    ['the priority order', { priority: ['en', 'uk'] }, { priority: ['en', 'uk'] }],
+    [
+      'allowlist entries',
+      { allowlist: ['b.com', 'c.com'] },
+      { allowlist: { add: ['c.com'], remove: ['a.com'] } },
+    ],
+  ])('describes a change of %s, and applying it (twice too) reproduces it', (_what, to, change) => {
+    const next = { ...base, ...to };
+    expect(diffSettings(base, next)).toEqual(change);
+    const applied = applySettingsChange(base, change);
+    expect(applied).toEqual(next);
+    expect(applySettingsChange(applied, change)).toEqual(next);
+  });
+
+  it('re-derives the block list from a changed priority', () => {
+    expect(applySettingsChange(base, { priority: ['ca'] }).blocked).toEqual(['ru', 'es']);
+  });
+});
+
+describe('isSettingsChange', () => {
+  it.each<[unknown]>([
+    [{}],
+    [{ enabled: false, concealMode: 'hide', uiLanguage: 'uk', priority: ['uk', 'en'] }],
+    [{ allowlist: { add: ['a.com'], remove: [] } }],
+  ])('accepts %j', (change) => {
+    expect(isSettingsChange(change)).toBe(true);
+  });
+
+  it.each<[unknown]>([
+    [undefined],
+    [null],
+    ['enabled'],
+    [[]],
+    [{ enabled: 'yes' }],
+    [{ contentModification: 1 }],
+    [{ concealMode: 'translate' }],
+    [{ uiLanguage: 'ru' }],
+    [{ priority: 'uk' }],
+    [{ priority: ['uk', 'xx'] }],
+    [{ priority: ['uk', 5] }],
+    [{ allowlist: ['a.com'] }],
+    [{ allowlist: null }],
+    [{ allowlist: { add: ['a.com'] } }],
+    [{ blocked: [] }],
+    [{ toString: 'x' }],
+    [{ enabled: true, unknown: 1 }],
+  ])('refuses %j', (change) => {
+    expect(isSettingsChange(change)).toBe(false);
+  });
+});
+
+describe('createSettingsWriter', () => {
+  const add: SettingsChange = { allowlist: { add: ['a.com'], remove: [] } };
+  const remove: SettingsChange = { allowlist: { add: [], remove: ['a.com'] } };
+
+  it('does not bring back an entry whose removal the worker stored before the late write', async () => {
+    await setSettings(defaultSettings);
+    let failFirst!: (reply: unknown) => void;
+    vi.spyOn(browser.runtime, 'sendMessage')
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          failFirst = resolve;
+        }) as never,
+      )
+      .mockResolvedValueOnce({ ok: true } as never);
+    const writer = createSettingsWriter();
+
+    const adding = writer.change(add);
+    await writer.change(remove);
+    // Only now does the page learn that its first change needs its own write.
+    failFirst({ ok: false });
+    await adding;
+
+    expect((await getSettings()).allowlist).toEqual([]);
+  });
+
+  it('stores every change, in order, when the worker is gone', async () => {
+    await setSettings(defaultSettings);
+    vi.spyOn(browser.runtime, 'sendMessage').mockRejectedValue(new Error('no receiving end'));
+    const writer = createSettingsWriter();
+
+    await Promise.all([
+      writer.change(add),
+      writer.change({ enabled: false }),
+      writer.change({ concealMode: 'hide' }),
+    ]);
+
+    expect(await getSettings()).toMatchObject({
+      allowlist: ['a.com'],
+      enabled: false,
+      concealMode: 'hide',
+    });
+  });
+
+  it('overlays only the changes that are still on their way', async () => {
+    let confirm!: (reply: unknown) => void;
+    vi.spyOn(browser.runtime, 'sendMessage').mockReturnValueOnce(
+      new Promise((resolve) => {
+        confirm = resolve;
+      }) as never,
+    );
+    const writer = createSettingsWriter();
+
+    const change = writer.change({ enabled: false });
+    expect(writer.withPending(defaultSettings).enabled).toBe(false);
+    confirm({ ok: true });
+    await change;
+    expect(writer.withPending(defaultSettings).enabled).toBe(true);
+  });
+
+  it('sends nothing for an empty change', async () => {
+    const send = vi.spyOn(browser.runtime, 'sendMessage');
+    await createSettingsWriter().change({});
+    expect(send).not.toHaveBeenCalled();
   });
 });

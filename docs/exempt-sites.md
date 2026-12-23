@@ -16,11 +16,17 @@ Every entry is canonicalised before it reaches storage or matching, by
 - lowercased, surrounding whitespace trimmed;
 - a `https://` / `http://` scheme, any path, query, or `:port` stripped;
 - a leading `www.` stripped;
-- syntactically invalid entries (wildcards, bare single labels, empty) dropped;
+- syntactically invalid entries (wildcards, bare single labels other than
+  `localhost`, empty) dropped;
 - de-duplicated, first-seen order preserved.
 
 So `HTTPS://www.Example.com/path`, `www.example.com`, and `example.com` all
 store as `example.com`.
+
+**`localhost` is the only single label.** An entry also covers its subdomains,
+so a stored `ua` would switch Movar off on every `.ua` site. `localhost` has no
+public sites under it: the one entry covers every port and every `*.localhost`
+host.
 
 **No wildcards, no Public Suffix List.** An entry is a registrable domain, not a
 pattern. There is deliberately no `*.example.com` syntax and no PSL awareness —
@@ -64,9 +70,9 @@ affected tab.
   "Turn on for this site" removes every entry matching the active host. The
   popup reports the active tab's exempt state. The "Always skip" action is only
   offered when the active host reduces to a storable domain (`isStorableDomain`)
-  — a dotless host (`localhost`, an intranet name) would be dropped at the
-  storage boundary, so the affordance is hidden there rather than reloading the
-  tab with nothing stored.
+  — a dotless host other than `localhost` (an intranet name) would be dropped at
+  the storage boundary, so the affordance is hidden there rather than reloading
+  the tab with nothing stored.
 - **Options page** — `AllowlistSection` (`@movar/options-ui`) lists stored
   entries, adds a typed domain (normalised + validated + de-duplicated through
   the same helpers), and removes entries. It is headed "Sites Movar skips" /

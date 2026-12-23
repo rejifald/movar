@@ -237,17 +237,22 @@ export function normaliseDomain(input: string): string {
   );
 }
 
-/** A syntactically valid registrable domain: dot-separated `[a-z0-9]`(+hyphen)
- *  labels, at least one dot. Rejects wildcards, schemes, paths, ports, and bare
- *  single labels — matching is exact-domain-plus-subdomains, with no
- *  public-suffix or wildcard support (see docs/exempt-sites.md). */
-export const DOMAIN_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i;
+/** A storable exempt-site entry: the literal `localhost`, or a syntactically
+ *  valid domain (dot-separated `[a-z0-9]`(+hyphen) labels, at least one dot).
+ *  Rejects wildcards, schemes, paths, ports, and every other bare single label.
+ *  An entry also covers its subdomains, so a stored `ua` would switch Movar off
+ *  on every `.ua` site; `localhost` is the one label with no public sites under
+ *  it (see docs/exempt-sites.md). The Safari app keeps a hand copy of this
+ *  pattern in `HostSettings.swift`. */
+export const DOMAIN_PATTERN =
+  // eslint-disable-next-line sonarjs/regex-complexity -- one literal, so the Swift copy can be compared with its `source`; the only addition to the label grammar is the `localhost` alternative
+  /^(localhost|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)$/i;
 
 /** Whether `input` reduces to a domain that {@link normalizeAllowlist} would
  *  actually keep — i.e. a host/URL that can be stored as an exempt entry. A
- *  dotless host (`localhost`, an intranet name) normalises to a bare label that
- *  {@link DOMAIN_PATTERN} rejects, so it would be silently dropped at the
- *  storage boundary. UI surfaces gate their "exempt this site" affordance on
+ *  dotless host other than `localhost` (an intranet name) normalises to a bare
+ *  label that {@link DOMAIN_PATTERN} rejects, so it would be silently dropped at
+ *  the storage boundary. UI surfaces gate their "exempt this site" affordance on
  *  this so they never offer an action that reloads the tab without storing
  *  anything. Same rule the boundary applies per-entry, expressed for one host. */
 export function isStorableDomain(input: string): boolean {

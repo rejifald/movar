@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
 import { CodeXml } from 'lucide-react';
 import { browser } from 'wxt/browser';
 import { FEEDBACK_URL, SOURCE_URL } from '@movar/brand';
-import { defaultSettings } from '@movar/settings';
 import type { MovarSettings, UiLanguage } from '@movar/settings';
 import { iconSize } from '@movar/theme';
-import { getSettings, setSettings as persistSettings } from '../../lib/settings';
+import { diffSettings } from '../../lib/settings';
+import { useSettings } from '../../lib/use-settings';
 import { VersionLink } from '../../lib/version-link';
 import { I18nProvider, useI18n } from '@movar/i18n';
 import {
@@ -28,21 +27,16 @@ const version = ((): string => {
 })();
 
 export function App() {
-  const [settings, setSettings] = useState<MovarSettings>(defaultSettings);
+  const { settings, change } = useSettings();
 
-  useEffect(() => {
-    void (async () => {
-      setSettings(await getSettings());
-    })();
-  }, []);
-
+  // The shared sections hand over a whole next object, built from the settings
+  // they were rendered with; only what they changed is stored.
   const update = (next: MovarSettings): void => {
-    setSettings(next);
-    void persistSettings(next);
+    void change(diffSettings(settings, next));
   };
 
   const setUiLanguage = (next: UiLanguage): void => {
-    update({ ...settings, uiLanguage: next });
+    void change({ uiLanguage: next });
   };
 
   return (

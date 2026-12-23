@@ -193,9 +193,10 @@ export function resolvePopupView(
   const canSnooze = reportUrl !== null && !exempt && snoozedUntil == null;
   // Exempt is offerable on a real web page that isn't already exempt AND whose
   // host reduces to a storable domain. Unlike snooze, a live snooze doesn't
-  // preclude escalating to a permanent skip — but a dotless host (`localhost`,
-  // an intranet name) is dropped by `normalizeAllowlist` at the settings
-  // boundary, so offering it here would reload the tab without exempting it.
+  // preclude escalating to a permanent skip — but a dotless host (an intranet
+  // name; `localhost` is the one exception) is dropped by `normalizeAllowlist`
+  // at the settings boundary, so offering it here would reload the tab without
+  // exempting it.
   const canExempt = !exempt && host != null && isStorableDomain(host);
   // A working hero already rules out exempt, snoozed, paused and off, where
   // asking for access would buy nothing on this page.

@@ -1,4 +1,6 @@
 import { browser } from 'wxt/browser';
+import { requestWorkerWrite } from './messaging';
+import { createSerialQueue } from './serial-queue';
 import { HOUR_MS } from './time';
 
 /**
@@ -116,6 +118,11 @@ export interface SnoozedHost {
 
 type SnoozeMap = Record<string, number>;
 
+/** Every read-then-write of the snooze map in this context goes through here. In
+ *  the worker that covers the popup's requests and the expiry sweep, so a snooze
+ *  can't land between the sweep's read and its write and be dropped (#629). */
+const serialised = createSerialQueue();
+
 async function readSnoozeMap(): Promise<SnoozeMap> {
   const local = await browser.storage.local.get(SNOOZED_HOSTS_KEY);
   const raw = local[SNOOZED_HOSTS_KEY];
@@ -162,25 +169,37 @@ export async function isHostSnoozed(host: string): Promise<number | null> {
   return typeof until === 'number' && until > Date.now() ? until : null;
 }
 
-/** Snooze `host` for a timed window (default 1h). Persists the entry and arms
- *  the sweep alarm so the host auto-recovers at expiry. */
+/** Write one host's snooze and re-arm the sweep alarm, so the host auto-recovers
+ *  at expiry; `until: null` ends the snooze (no-op if there is none). The worker
+ *  runs this for `movar:setSnooze`. */
+export async function storeSnooze(host: string, until: number | null): Promise<void> {
+  await serialised(async () => {
+    const map = await readSnoozeMap();
+    if (until === null && !(host in map)) return;
+    const others = Object.fromEntries(Object.entries(map).filter(([h]) => h !== host));
+    const next = until === null ? others : { ...pruneExpired(others, Date.now()), [host]: until };
+    await browser.storage.local.set({ [SNOOZED_HOSTS_KEY]: next });
+    await armSnoozeAlarm();
+  });
+}
+
+/** Have the worker store the snooze; write it here if the worker doesn't answer. */
+async function requestSnooze(host: string, until: number | null): Promise<void> {
+  if (await requestWorkerWrite({ type: 'movar:setSnooze', host, until })) return;
+  await storeSnooze(host, until);
+}
+
+/** Snooze `host` for a timed window (default 1h), from the popup. */
 export async function snoozeHost(
   host: string,
   durationMs: number = SNOOZE_DURATION_MS,
 ): Promise<void> {
-  const map = pruneExpired(await readSnoozeMap(), Date.now());
-  map[host] = Date.now() + durationMs;
-  await browser.storage.local.set({ [SNOOZED_HOSTS_KEY]: map });
-  await armSnoozeAlarm();
+  await requestSnooze(host, Date.now() + durationMs);
 }
 
 /** Resume a snoozed host now (explicit "Resume now"). No-op if not snoozed. */
 export async function unsnoozeHost(host: string): Promise<void> {
-  const map = await readSnoozeMap();
-  if (!(host in map)) return;
-  const without = Object.fromEntries(Object.entries(map).filter(([h]) => h !== host));
-  await browser.storage.local.set({ [SNOOZED_HOSTS_KEY]: without });
-  await armSnoozeAlarm();
+  await requestSnooze(host, null);
 }
 
 /** Prune expired snoozes and re-arm the alarm — the {@link SNOOZE_ALARM}
@@ -188,12 +207,14 @@ export async function unsnoozeHost(host: string): Promise<void> {
  *  dropped while the SW slept). Returns whether anything was pruned (so callers
  *  can skip a redundant DNR resync). */
 export async function sweepExpiredSnoozes(): Promise<boolean> {
-  const map = await readSnoozeMap();
-  const pruned = pruneExpired(map, Date.now());
-  const changed = Object.keys(pruned).length !== Object.keys(map).length;
-  if (changed) await browser.storage.local.set({ [SNOOZED_HOSTS_KEY]: pruned });
-  await armSnoozeAlarm();
-  return changed;
+  return serialised(async () => {
+    const map = await readSnoozeMap();
+    const pruned = pruneExpired(map, Date.now());
+    const changed = Object.keys(pruned).length !== Object.keys(map).length;
+    if (changed) await browser.storage.local.set({ [SNOOZED_HOSTS_KEY]: pruned });
+    await armSnoozeAlarm();
+    return changed;
+  });
 }
 
 /** Subscribe to snooze-map changes (a host snoozed or resumed/swept). Returns an

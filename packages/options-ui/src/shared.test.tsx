@@ -71,8 +71,9 @@ describe('DOMAIN_PATTERN', () => {
     expect(DOMAIN_PATTERN.test('sub.example.co.uk')).toBe(true);
   });
 
-  it('rejects a bare label with no dot', () => {
-    expect(DOMAIN_PATTERN.test('localhost')).toBe(false);
+  it('rejects a bare label with no dot, except localhost', () => {
+    expect(DOMAIN_PATTERN.test('localhost')).toBe(true);
+    expect(DOMAIN_PATTERN.test('intranet')).toBe(false);
   });
 
   it('rejects leading/trailing hyphens and empty input', () => {

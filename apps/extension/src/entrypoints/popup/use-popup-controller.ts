@@ -284,8 +284,9 @@ export function usePopupController(): PopupController {
     const host = hostOf(reportUrl);
     if (host == null || hostMatchesAllowlist(host, settings.allowlist)) return;
     // Don't reload for a host the settings boundary would drop (a dotless
-    // `localhost`/intranet name) — the popup already gates the affordance on
-    // this, so this is the belt-and-suspenders match for that same rule.
+    // intranet name; only `localhost` is storable, see DOMAIN_PATTERN) — the
+    // popup already gates the affordance on this, so this is the
+    // belt-and-suspenders match for that same rule.
     if (!isStorableDomain(host)) return;
     const domain = normaliseDomain(host);
     await updateSettings({ ...settings, allowlist: [...settings.allowlist, domain] });

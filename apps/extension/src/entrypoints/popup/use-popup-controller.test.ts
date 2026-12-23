@@ -342,6 +342,18 @@ describe('onExemptSite', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('stores localhost for a page on a local port, then reloads once', async () => {
+    const { result } = await mount({ priority: ['en'], allowlist: [] }, 'http://localhost:3000/');
+
+    result.current.onExemptSite();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+    expect((await storedSettings()).allowlist).toEqual(['localhost']);
+  });
+
   it('is a no-op when the host is already covered by an allowlist entry', async () => {
     const { result } = await mount(
       { priority: ['en'], allowlist: ['example.com'] },
@@ -367,9 +379,9 @@ describe('onExemptSite', () => {
   });
 
   it('is a no-op on a dotless host the allowlist would drop (no store, no reload)', async () => {
-    // `localhost` normalises to a bare label the settings boundary discards —
-    // reloading without storing would be a confusing no-op, so we bail.
-    const { result } = await mount({ priority: ['en'], allowlist: [] }, 'http://localhost:3000/');
+    // An intranet name normalises to a bare label the settings boundary
+    // discards — reloading without storing would be a confusing no-op, so we bail.
+    const { result } = await mount({ priority: ['en'], allowlist: [] }, 'http://intranet/');
 
     result.current.onExemptSite();
     await flushEffects();

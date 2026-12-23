@@ -407,7 +407,8 @@ listed in the README's Tech stack section and isn't redefined here.)
   convention: `lucide-astro` in Astro, `lucide-react` in React, `lucide` core in vanilla
   content scripts. Icons are never hand-inlined as SVG paths.
 - <a id="extension-stores"></a>**Extension stores — AMO / CWS / Edge Add-ons** — Where
-  Movar is published: **AMO** = [addons.mozilla.org](https://addons.mozilla.org)
+  Movar is distributed: **AMO** = [addons.mozilla.org](https://addons.mozilla.org)
   (Firefox), **CWS** = the Chrome Web Store (Chromium browsers), and Microsoft's **Edge
-  Add-ons**. Publishing a GitHub Release auto-submits the built extension to all three.
+  Add-ons**. Publishing a GitHub Release submits the built extension to each one whose secrets are
+  set; Edge has none yet, so it is skipped.
   See [firefox-amo-listing-guidelines.md](firefox-amo-listing-guidelines.md).

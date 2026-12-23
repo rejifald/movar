@@ -5,13 +5,13 @@ defines the **next version** (scope + Definition of Done) and the **deferred
 lane** that is planned now but built later.
 
 - **GitHub milestones:** [v1.3.0 — Safari + Diagnostics view](https://github.com/rejifald/movar/milestone/1) (shipped) · [vNext (backlog)](https://github.com/rejifald/movar/milestone/2)
-- **Last published:** `@movar/extension` v1.9.3 (tag `extension-v1.9.3`, GitHub Release published 2026-11-12). Its store jobs wait at the `production` approval gate, so the stores carry v1.9.2 until that approval; see "Where things stand".
+- **Last published:** `@movar/extension` v1.9.3 (tag `extension-v1.9.3`, GitHub Release published 2026-11-12). What its run sent to each store is in "Where things stand".
 - **v1.5.1 was cut but never published.** `apps/extension/package.json` was bumped to `1.5.1` and the `extension-v1.5.1` tag pushed (commit `3575d61`), but no GitHub Release was ever published on that tag — and `.github/workflows/release.yml` triggers on `release: [published]`, not on a tag push, so no store job ran and `1.5.1` never reached a user. Its single fix (YouTube search-result video clicks) folds into v1.5.2.
 - **v1.1.0 was skipped.** `apps/extension/package.json` was bumped to `1.1.0` (commit `ef7121e`) but never tagged or released; that work folded into v1.2.0. The number `1.1.0` was never published to any store and will not be.
 
 ---
 
-## Where things stand (v1.9.3 published 2026-11-12, store submission pending approval)
+## Where things stand (v1.9.3 published 2026-11-12)
 
 - **v1.9.3 is the latest release** (GitHub Release published 2026-11-12), a patch of
   two Google fixes. A blocked language in `hl` on Google and YouTube links is swapped
@@ -19,15 +19,18 @@ lane** that is planned now but built later.
   longer loads in Russian ([#622](https://github.com/rejifald/movar/pull/622)); a
   Google `lr` that already excludes Russian is left alone, ending the redirect loop
   with other filtering extensions ([#621](https://github.com/rejifald/movar/pull/621)).
-  The release run's store jobs (Chrome, Edge, Firefox, App Store) wait at the
-  `production` approval gate; until it is approved the stores serve v1.9.2. No
-  manifest change since v1.9.2.
+  The release run submitted to Chrome and Firefox. **Edge was skipped**: the repo
+  has no `EDGE_*` secret. Both App Store builds were uploaded, but `submit-safari`
+  failed with a 409 on both platforms, so CI did not submit v1.9.3 for App Store
+  review (a later submission by hand is not checked here). No manifest change since
+  v1.9.2.
 - **v1.9.2** (2026-10-24), a patch. The Google empty-results
   retry no longer reloads AI Mode mid-answer and the Google rule no longer touches
   Google News search ([#612](https://github.com/rejifald/movar/pull/612)); mixed-script
   titles are judged per script ([#611](https://github.com/rejifald/movar/pull/611)).
-  One release run published to Chrome, Edge and Firefox and put both App Store
-  platforms into review through `submit-safari`, with no manual dispatch.
+  One release run submitted to Chrome and Firefox (Edge was skipped for want of
+  `EDGE_*` secrets) and put both App Store platforms into review through
+  `submit-safari`, with no manual dispatch.
   **No manifest-permission change since v1.5.0**, so the permission-justification
   surfaces need no re-sync.
 - **v1.7.0 never reached the App Store.** Its `release-safari` job uploaded a build
@@ -42,7 +45,8 @@ lane** that is planned now but built later.
   Chrome Web Store, Firefox AMO, and Edge Add-ons only when the `extension-vX.Y.Z`
   **GitHub Release is published** (the tag must match `apps/extension/package.json`);
   a bare tag push or a `release/**` branch push validates only and never reaches a
-  store. v1.5.1 is the standing proof of this failure mode — see the header above and
+  store. A store without its secrets is skipped on a green job (Edge, on every
+  release run so far), so read the run's summary table, not the checks. v1.5.1 is the standing proof of this failure mode — see the header above and
   [docs/release-credentials.md](release-credentials.md).
 - **The Version workflow is broken.** `.github/workflows/changesets.yml` fails with
   `GitHub Actions is not permitted to create or approve pull requests`, so the
@@ -50,7 +54,7 @@ lane** that is planned now but built later.
   (Settings → Actions → General → Workflow permissions), cut the bump by hand on a
   `release/extension-vX.Y.Z` branch with `pnpm version:packages`.
 - **The Ukrainian store listings are stale.** The «Мовар» rename changed
-  `store-assets/copy/summary.uk.md` and `description.uk.md`; the CWS, AMO, and Edge
+  `store-assets/copy/summary.uk.md` and `description.uk.md`; the CWS and AMO
   Ukrainian listings still carry the old wordmark and need re-uploading with this
   submission.
 - **Safari ships from CI — in two steps, both automatic.**

@@ -60,22 +60,26 @@ export interface OpenPopupOptions {
    *  exactly this media query, so passing `'dark'` here renders the
    *  popup in dark mode without any setting flip or class toggle. */
   colorScheme?: 'light' | 'dark';
-  /** Epoch ms at which to freeze the popup-page clock (`Date.now()`,
-   *  `setTimeout`, etc.) via Playwright's `page.clock.install`. Required
-   *  for tests that assert on a timestamp the popup writes to storage
-   *  (`pauseFor('1h')` writes `Date.now() + 3600_000`) so the assertion
-   *  can be exact equality instead of a "≥ now + 1h with margin" lower
-   *  bound. The install runs BEFORE navigation — Playwright's clock only
-   *  takes effect for code loaded after install.
+  /** Epoch ms that `Date.now()` returns in the popup page. Required for tests
+   *  that assert on a timestamp the popup writes to storage (`pauseFor('1h')`
+   *  writes `Date.now() + 3600_000`) so the assertion can be exact equality
+   *  instead of a "≥ now + 1h with margin" lower bound. Only `Date.now` is
+   *  replaced: timers keep running and `new Date()` still reads the wall
+   *  clock.
+   *
+   *  It is an init script on the popup page, NOT Playwright's clock API: that
+   *  API acts on every tab of the browser context, and throws when one of them
+   *  (the onboarding tab the extension opens on install) is still loading
+   *  (#585).
    *
    *  CONSTRAINT: must be a FUTURE epoch when the test exercises
    *  `pauseFor` (any timed pause). `pauseFor` calls
-   *  `chrome.alarms.create({ when: <epoch> })`, which runs in the SW —
-   *  whose clock is NOT frozen by `page.clock.install`. If the chosen
-   *  epoch is past from the SW's perspective, Chrome fires the alarm
-   *  immediately and the SW's onAlarm handler runs `resume()`, nulling
-   *  the very timestamp the test is asserting on. Pick something well
-   *  into the future (~2049+) and forget about it. */
+   *  `chrome.alarms.create({ when: <epoch> })`, which is scheduled against the
+   *  browser's real clock, and the SW's `Date.now()` is not frozen either. If
+   *  the chosen epoch is past by that clock, Chrome fires the alarm
+   *  immediately and the SW's onAlarm handler runs `resume()`, nulling the
+   *  very timestamp the test is asserting on. Pick something well into the
+   *  future (~2049+) and forget about it. */
   clockTime?: number;
   /** Query string appended to `popup.html` (e.g. `?__e2eCrash=card&__e2eLang=uk`).
    *  Used by the crash visual suite to drive the popup's MOVAR_E2E crash probe
@@ -101,29 +105,15 @@ export async function openPopup(
   const page = await context.newPage();
   await page.setViewportSize({ ...POPUP_VIEWPORT });
   await emulateReducedMotion(page, options.colorScheme === 'dark' ? 'dark' : undefined);
-  // Clock setup must precede `goto` — Playwright only intercepts time
-  // functions for code loaded after install. `pauseAt` installs the
-  // controllable clock AND freezes it at the given epoch (vs plain
-  // `install({ time })`, which sets the start time but lets the clock
-  // tick on — `Date.now()` then drifts ~10-200ms between install and
-  // the popup actually calling it, defeating exact-equality assertions
-  // on `pauseFor('1h')`'s persisted `until` value). The popup never
-  // needs time to advance during these tests, so a frozen clock is
-  // strictly safer.
-  //
-  // Do NOT add an explicit `install()` before this. #585 read the
-  // intermittent `clock.pauseAt: TypeError: Cannot read properties of
-  // undefined (reading 'controller')` as the implicit installation being at
-  // fault; #590 acted on that and it made things worse twice over. Installing
-  // AT the target makes `pauseAt` jump to an instant the ticking clock has
-  // just passed — `Cannot fast-forward to the past`, which only reproduces
-  // when something advances the clock in between, so it passed locally and
-  // broke CI. Installing EARLIER than the target fixes that, and then CI
-  // raised the identical `controller` TypeError on `clock.install` instead:
-  // the internal error follows whichever clock call goes first, so it is not
-  // about implicit installation at all and the extra call buys nothing.
+  // Freeze `Date.now()` in this page only, before `goto` so the popup's code
+  // never sees the real one. Do NOT use `page.clock` here: it runs in every
+  // frame of every tab in the context, in two steps, and throws `Cannot read
+  // properties of undefined (reading 'controller')` if a tab the test does not
+  // control is loading between them (#585). Lint bans it in this folder.
   if (options.clockTime !== undefined) {
-    await page.clock.pauseAt(options.clockTime);
+    await page.addInitScript((now) => {
+      Date.now = () => now;
+    }, options.clockTime);
   }
   await page.goto(`chrome-extension://${extensionId}/popup.html${options.search ?? ''}`);
 

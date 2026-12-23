@@ -228,7 +228,8 @@ All new code lives in `S/` (the app target); MovarKit in `S/MovarKit/`. Every ne
 **MovarPalette** — semantic colours, the only place a colour is named. Roles:
 `background` (systemGroupedBackground / macOS windowBackground), `row`
 (secondarySystemGroupedBackground / controlBackground), `label`, `secondaryLabel`,
-`separator`, `brandFill` (Forest 700 `#15803d`, moved from `MovarBrand.accent`),
+`separator`, `brandFill` (`#166534` light / `#15803d` dark — `@movar/theme`
+`accent`; `MovarBrand.accent` references it),
 `brandText` (`#166534` light / `#86efac` dark — `@movar/theme` `accent-text`),
 `brandTint` (brandFill at 12% opacity), `danger` (systemRed), `dangerTint`. Static
 `Color` values; dark mode via asset-free dynamic colours (`UIColor { trait in … }` /

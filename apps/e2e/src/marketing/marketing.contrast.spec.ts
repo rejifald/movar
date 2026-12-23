@@ -17,7 +17,7 @@
  * only a computed check catches:
  *
  *  1. **A fill token used as text.** `--accent` is paired with `--accent-on` for
- *     `bg-accent` buttons, so it is deliberately theme-stable. Used as *text* it
+ *     `bg-accent` buttons, and is tuned per theme as a fill. Used as *text* it
  *     scored 3.0–3.9:1 on every dark surface. Hence `--accent-text`, which flips.
  *  2. **Components that opt out of the token system.** `HowItWorks.astro` hand-
  *     rolled a permanently dark band from raw `stone-*` utilities, so its greys

@@ -734,10 +734,10 @@ itself.
   and nothing about what the extension hides.
 - Whether Windows ships the probe in C#/.NET or reuses a Rust core shared with a
   future Linux shell.
-- Whether the native tint tracks `--accent` unchanged in dark mode (as the web
-  palette does — `accent` is one of the few colours `colorDarkOverrides` leaves
-  alone) or lightens the way platform accents normally do. Forest 700 on a
-  near-black background is thin for anything text-sized.
+- Whether the native tint keeps the web palette's dark `--accent` (Forest 700,
+  `#15803d`, as it does today) or lightens further, the way platform accents
+  normally do. Forest 700 on a near-black background is thin for anything
+  text-sized.
 
 ## References
 

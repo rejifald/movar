@@ -111,8 +111,9 @@ Enforced in two places, because neither alone is enough:
 - `apps/e2e/src/marketing/marketing.contrast.spec.ts` measures what actually paints, which
   is what catches a component that opts out of the token system altogether.
 
-An **"on" colour is only theme-stable when the fill beneath it is.** `--accent-on` may hold
-still because `--accent` does; `--danger-on` may not, and no longer does.
+An **"on" colour is only theme-stable when it clears the floor on the fill of each theme.**
+`--accent-on` may hold still because white clears 4.5:1 on both accent fills; `--danger-on`
+may not, and no longer does.
 
 ### 1.5 Applied moment
 

@@ -156,9 +156,10 @@ export const colorDarkOverrides = {
 } as const satisfies Partial<Record<ColorToken, string>>;
 
 /**
- * The full Forest scale. `--accent` is step 700; the scale is exposed in full
- * (as `bg-forest-*` utilities) for Tremor charts and edge-case shading. Stone
- * neutrals are left at Tailwind's defaults, which match the design's steps.
+ * The full Forest scale. `--accent` is step 800 on light and step 700 on dark;
+ * the scale is exposed in full (as `bg-forest-*` utilities) for Tremor charts
+ * and edge-case shading. Stone neutrals are left at Tailwind's defaults, which
+ * match the design's steps.
  */
 export const forest = {
   50: '#f0fdf4',

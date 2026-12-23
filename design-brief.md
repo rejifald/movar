@@ -45,9 +45,9 @@ For the full copy spec — voice, lexicon, length-and-register, nevers — see [
 
 Locked. See **[docs/styleguide.md](docs/styleguide.md)** — the styleguide is the source of truth and is mirrored 1:1 in `apps/extension/src/styles/tokens.css` + the `@theme` block in `globals.css`. Headline decisions:
 
-- **Forest** accent (`#15803D`) on **stone-warm** neutrals — sidesteps flag pairings.
+- **Forest** accent (`#166534` on light, `#15803D` on dark) on **stone-warm** neutrals — sidesteps flag pairings.
 - **Manrope** (display + body) + **IBM Plex Mono** (locale codes / tokens / mono). Full Cyrillic + Latin.
-- Light + dark themes via `prefers-color-scheme`. Accent stays consistent across both.
+- Light + dark themes via `prefers-color-scheme`. The accent is deeper on light than on dark.
 
 ## Technical constraints
 

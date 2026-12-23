@@ -4,8 +4,8 @@
  * Distinct from {@link BrandMark} and from the popup's inner status hero:
  *
  *   - `BrandMark` is a themeable in-page glyph — its rectangle rides
- *     `currentColor` and its dot rides `var(--accent)`, so it flips with the
- *     surrounding design system.
+ *     `currentColor`, so it flips with the surrounding design system, while its
+ *     dot is a fixed forest 700.
  *   - This icon is a **self-contained raster asset**. It rasterises to PNG (via
  *     the Sharp pipeline in `apps/extension/scripts/generate-icons.mts`) and is
  *     handed to `browser.action.setIcon`, so it renders with NO CSS context and

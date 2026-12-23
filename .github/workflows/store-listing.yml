@@ -464,6 +464,9 @@ jobs:
           merge-multiple: true
           path: framed
       - name: Place into the store folders
+        # Naming the shell gets `-eo pipefail`. The default one reports tee's
+        # exit status, so a failed place.ts would push a half-placed set.
+        shell: bash
         run: pnpm --filter @movar/store-listing exec tsx src/publish/place.ts --framed "$GITHUB_WORKSPACE/framed" --repo "$GITHUB_WORKSPACE" | tee "$RUNNER_TEMP/placed.txt"
       - name: Push the branch and link the PR
         env:

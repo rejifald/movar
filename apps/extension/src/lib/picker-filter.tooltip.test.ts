@@ -3,7 +3,6 @@ import { findLanguagePickers } from '@movar/lang-pickers/extract';
 import {
   setBody,
   setup001ComUaPicker,
-  setupTwoLanguagePicker,
   setupStlsStorePicker,
   getTooltipHosts,
 } from '@movar/lang-pickers/picker.test-utils';
@@ -12,8 +11,7 @@ import { detachAllTooltips } from './tooltip';
 
 /** Assert that the '#picker' container was left fully visible and uncurtained
  *  after a blocked-mode filterPickers call. */
-function expectPickerUncurtained(result: ReturnType<typeof filterPickers>): void {
-  expect(result.hiddenContainers).toHaveLength(0);
+function expectPickerUncurtained(): void {
   const container = document.querySelector<HTMLElement>('#picker')!;
   expect(container.style.display).toBe('');
   expect(container.previousElementSibling).toBeNull();
@@ -24,7 +22,7 @@ describe('filterPickers — survivor hover tooltip', () => {
   // gets a shadow-rooted tooltip (host appended to document.body, marked
   // `data-movar-tooltip`). The tooltip carries title + body listing
   // endonyms + a "Show hidden options" action that restores the picker
-  // in place. Skipped when the whole container will be chip-curtained.
+  // in place.
 
   it('attaches one tooltip host per surviving link in a multi-survivor picker', () => {
     setBody(`
@@ -34,14 +32,14 @@ describe('filterPickers — survivor hover tooltip', () => {
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     // Two visible links → two tooltip hosts.
     expect(getTooltipHosts()).toHaveLength(2);
   });
 
   it('attaches a tooltip on the surviving 001.com.ua active-language span', () => {
     setup001ComUaPicker({ ruLinkId: 'ru-link' });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getTooltipHosts()).toHaveLength(1);
     const shadow = getTooltipHosts()[0]!.shadowRoot!;
     // Endonym for Russian appears in the body of the tooltip.
@@ -56,7 +54,7 @@ describe('filterPickers — survivor hover tooltip', () => {
         <a id="de" href="/de/x">DE</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru', 'de'] });
+    filterPickers(findLanguagePickers(), ['ru', 'de']);
     const shadow = getTooltipHosts()[0]!.shadowRoot!;
     const bodyText = (shadow.querySelector('.body')?.textContent ?? '').toLowerCase();
     expect(bodyText).toContain('русск');
@@ -71,7 +69,7 @@ describe('filterPickers — survivor hover tooltip', () => {
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ru = document.querySelector<HTMLAnchorElement>('#ru')!;
     expect(ru.style.display).toBe('none');
     // Force-open the tooltip so the action button is reachable.
@@ -95,13 +93,13 @@ describe('filterPickers — survivor hover tooltip', () => {
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ua = document.querySelector<HTMLAnchorElement>('#ua')!;
     (ua as HTMLElement).focus();
     getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
 
     // Re-run the filter — equivalent to a MutationObserver tick.
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ru = document.querySelector<HTMLAnchorElement>('#ru')!;
     expect(ru.style.display).toBe('');
     expect(ru.hasAttribute('data-movar-hidden')).toBe(false);
@@ -118,7 +116,7 @@ describe('filterPickers — survivor hover tooltip', () => {
     setBody(
       `<div id="picker">UA${NBSP}|${NBSP}<a id="ru" href="https://e.com/ru">RU</a>${NBSP}|${NBSP}<a id="en" href="https://e.com/en">EN</a></div>`,
     );
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const container = document.querySelector<HTMLElement>('#picker')!;
     // Sanity-check the filtered state.
@@ -149,7 +147,7 @@ describe('filterPickers — survivor hover tooltip', () => {
     const originalText = activeSpan.textContent;
     expect(originalText).toContain('UA');
     expect(originalText).toContain('|');
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     // Span text was trimmed to 'UA'.
     expect(activeSpan.textContent).toBe('UA');
     expect(activeSpan.getAttribute('data-movar-original-text')).toBe(originalText);
@@ -175,14 +173,14 @@ describe('filterPickers — survivor hover tooltip', () => {
     const countOf = (spies: typeof added | typeof removed): number[] =>
       spies.map((spy) => spy.mock.calls.length);
 
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const afterFirstPass = countOf(added);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     // Nothing new to explain, so nothing is wired again.
     expect(countOf(added)).toEqual(afterFirstPass);
 
     // One more language to name rebuilds the tooltip.
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru', 'de'] });
+    filterPickers(findLanguagePickers(), ['ru', 'de']);
     detachAllTooltips();
     expect(countOf(added)[0]).toBeGreaterThan(afterFirstPass[0]!);
     expect(countOf(removed)).toEqual(countOf(added));
@@ -196,24 +194,14 @@ describe('filterPickers — survivor hover tooltip', () => {
         <a id="en" href="/en/x">EN</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
-    expect(getTooltipHosts()).toHaveLength(0);
-  });
-
-  it('does not attach a tooltip when the container is chip-curtained (strict mode)', () => {
-    // Strict mode + ≤1 survivor → chip curtain hides the whole container.
-    // The chip carries the explanation; surviving link is untouched.
-    setupTwoLanguagePicker();
-    filterPickers(findLanguagePickers(), ['uk']);
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getTooltipHosts()).toHaveLength(0);
   });
 });
 
-describe('filterPickers — blocked-only mode never curtains the container', () => {
-  // When the caller passes `options.blocked`, the picker just loses its blocked entries —
-  // even a single surviving link stays visible as a normal picker. The
-  // chip overlay is reserved for the strict keep-only path where the
-  // user's priority list collapsed it to nothing.
+describe('filterPickers — the container always stays visible', () => {
+  // The picker just loses its blocked entries — even a single surviving link
+  // stays visible as a normal picker.
 
   it('leaves container visible when one survivor remains after blocking', () => {
     setBody(`
@@ -222,20 +210,17 @@ describe('filterPickers — blocked-only mode never curtains the container', () 
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    const result = filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
-    // Direct assertion (expectPickerUncurtained asserts too, but the lint
-    // rule only sees inline expect()) — helper then checks display/sibling.
-    expect(result.hiddenContainers).toHaveLength(0);
-    expectPickerUncurtained(result);
+    const result = filterPickers(findLanguagePickers(), ['ru']);
+    expect(result.map((l) => l.language)).toEqual(['ru']);
+    expectPickerUncurtained();
   });
 
   it('leaves the stls.store picker visible, hiding only its RU entry', () => {
     // The reported site, end to end: seed → classify → hide. One survivor,
     // and it stays a normal picker — the tooltip is the only Movar surface.
     setupStlsStorePicker();
-    const result = filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
-    expect(result.hiddenLinks.map((l) => l.language)).toEqual(['ru']);
-    expect(result.hiddenContainers).toHaveLength(0);
+    const result = filterPickers(findLanguagePickers(), ['ru']);
+    expect(result.map((l) => l.language)).toEqual(['ru']);
     const container = document.querySelector<HTMLElement>('#lang-switcher')!;
     expect(container.style.display).toBe('');
     expect(container.previousElementSibling).toBeNull();
@@ -244,9 +229,8 @@ describe('filterPickers — blocked-only mode never curtains the container', () 
   });
 
   it('leaves container visible even when ALL languages are blocked (zero survivors)', () => {
-    // Page is EN, picker offers EN/RU, user blocks both. In strict mode this
-    // would trigger a sigil-only chip; in blocked-only mode we keep the (now
-    // empty) container — the consent wall handles the real consent-and-bypass
+    // Page is EN, picker offers EN/RU, user blocks both. The (now empty)
+    // container stays — the consent wall handles the real consent-and-bypass
     // UX when the user actively tries to switch.
     setBody(`
       <div id="picker">
@@ -254,65 +238,9 @@ describe('filterPickers — blocked-only mode never curtains the container', () 
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    const result = filterPickers(findLanguagePickers(), ['uk'], { blocked: ['en', 'ru'] });
-    // Direct assertion (expectPickerUncurtained asserts too, but the lint
-    // rule only sees inline expect()) — helper then checks display/sibling.
-    expect(result.hiddenContainers).toHaveLength(0);
-    expectPickerUncurtained(result);
-  });
-});
-
-describe('filterPickers — container curtain uses chip skin', () => {
-  it('renders the surviving language endonym as the chip label', () => {
-    // Strict keep-only mode collapses UA/RU to just UA — the chip should
-    // surface "Українська" so the user reads the result as "you're sorted,
-    // here's the language we settled on."
-    setupTwoLanguagePicker();
-    filterPickers(findLanguagePickers(), ['uk']);
-    const host = document.querySelector<HTMLElement>('#picker')!
-      .previousElementSibling as HTMLElement;
-    expect(host.dataset['skin']).toBe('chip');
-    // jsdom ships the CLDR data for the languages we test against, so the
-    // endonym lookup is deterministic; first letter casing varies by impl,
-    // hence the lowercase comparison.
-    const label = host.shadowRoot!.querySelector('.chip__label')?.textContent ?? '';
-    expect(label.toLowerCase()).toContain('українськ');
-  });
-
-  it('renders sigil-only (no label span) when zero languages survive', () => {
-    // Strict mode + every language outside keep → the chip has no language
-    // to name. The icon stays as the Movar signal; the label node is omitted.
-    setBody(`
-      <div id="picker">
-        <a id="en" href="/en/x">EN</a>
-        <a id="ru" href="/ru/x">RU</a>
-      </div>
-    `);
-    filterPickers(findLanguagePickers(), ['uk']);
-    const host = document.querySelector<HTMLElement>('#picker')!
-      .previousElementSibling as HTMLElement;
-    expect(host.dataset['skin']).toBe('chip');
-    const shadow = host.shadowRoot!;
-    expect(shadow.querySelector('.chip__label')).toBeNull();
-    expect(shadow.querySelector('.chip__icon')).not.toBeNull();
-    // aria-label carries the explanation copy with the product name but no language endonym.
-    const label = shadow.querySelector('.chip')?.getAttribute('aria-label') ?? '';
-    expect(label).toMatch(/Movar/i);
-    expect(label).not.toMatch(/українськ/i);
-  });
-
-  it('the whole chip is the restore button — clicking it detaches the curtain', () => {
-    setupTwoLanguagePicker({ containerAttrs: 'id="picker" style="display: flex"' });
-    filterPickers(findLanguagePickers(), ['uk']);
-    const picker = document.querySelector<HTMLElement>('#picker')!;
-    expect(picker.style.display).toBe('none');
-
-    const host = picker.previousElementSibling as HTMLElement;
-    const chip = host.shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!;
-    chip.click();
-
-    expect(picker.style.display).toBe('flex');
-    expect(picker.previousElementSibling).toBeNull();
+    const result = filterPickers(findLanguagePickers(), ['en', 'ru']);
+    expect(result.map((l) => l.language)).toEqual(['en', 'ru']);
+    expectPickerUncurtained();
   });
 });
 
@@ -336,9 +264,7 @@ describe('filterPickers — survivor tooltip names each hidden language once', (
     ];
     const container = byId('picker');
 
-    filterPickers([{ container, links, allLinks: links, layout: 'inline' }], ['uk'], {
-      blocked: ['ru'],
-    });
+    filterPickers([{ container, links, allLinks: links, layout: 'inline' }], ['ru']);
 
     expect(byId('ru-ru').style.display).toBe('none');
     expect(byId('ru-ua').style.display).toBe('none');

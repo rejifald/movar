@@ -12,11 +12,6 @@ export interface ContentCurtainRequest {
   hideAll(): void;
 }
 
-export interface PickerContainerCurtainRequest {
-  container: HTMLElement;
-  survivingLanguage: LanguageCode | null;
-}
-
 export interface PickerSurvivorTooltipRequest {
   anchor: HTMLElement;
   hiddenLanguages: readonly LanguageCode[];
@@ -66,7 +61,6 @@ export interface ContentPresenter {
   detachCurtains(root?: ParentNode): void;
   /** Detach only the curtain mounted on `target`, not curtains on cards nested inside it. */
   detachCurtainOf(target: HTMLElement): void;
-  attachPickerContainerCurtain(request: PickerContainerCurtainRequest): PresenterHandle | null;
   attachPickerEntryCurtain(request: PickerEntryCurtainRequest): PresenterHandle | null;
   /**
    * The neutral label a native `<select>`'s blocked `<option>` is relabelled

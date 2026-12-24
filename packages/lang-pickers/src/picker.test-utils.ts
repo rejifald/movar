@@ -88,17 +88,6 @@ export function setupStlsStorePicker(options?: { side?: 'uk' | 'ru' }): void {
   `);
 }
 
-/** Assert that filterPickers collapsed `containerSelector` and inserted a
- *  picker-container curtain as its immediate previous sibling. Used by
- *  the real-site collapse tests where the assertion shape is identical. */
-export function expectContainerCurtained(containerSelector: string): void {
-  const container = document.querySelector<HTMLElement>(containerSelector)!;
-  expect(container.style.display).toBe('none');
-  expect((container.previousElementSibling as HTMLElement | null)?.dataset['movarKind']).toBe(
-    'picker-container',
-  );
-}
-
 export function setupTwoLanguagePicker(options?: {
   container?: string;
   containerAttrs?: string;

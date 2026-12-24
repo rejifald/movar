@@ -1,25 +1,24 @@
 import type { LanguageCode } from '@movar/lang-detect';
 import type { ContentPresenter, PresenterHandle } from './content-presenter';
-import { CURTAIN_HOST_ATTR } from './movar-markers';
 import {
-  HIDDEN_ATTR,
+  hideElement,
+  isMarkedOption,
+  markOption,
+  restoreElement,
+  restorePicker,
+  trimText,
+  trimTextNode,
+  zeroBorder,
+} from './concealment';
+import type { BorderSide } from './concealment';
+import { CURTAIN_HOST_ATTR, HIDDEN_ATTR } from './movar-markers';
+import {
   LABEL_SEPARATORS,
   LEADING_SEPARATOR_RUN,
-  ORIGINAL_BORDER_ATTRS,
-  ORIGINAL_DISPLAY_ATTR,
-  ORIGINAL_DISPLAY_PRIORITY_ATTR,
-  ORIGINAL_TEXT_ATTR,
   RESTORED_ATTR,
-  TEXT_DIVIDER_KIND,
   TRAILING_SEPARATOR_RUN,
 } from '@movar/lang-pickers/types';
-import type {
-  ClassifiedLink,
-  FilterOptions,
-  FilterResult,
-  Picker,
-  PickerLayout,
-} from '@movar/lang-pickers/types';
+import type { ClassifiedLink, Picker, PickerLayout } from '@movar/lang-pickers/types';
 
 /** Pattern for class tokens that mark an element as a visual separator
  *  ("divider", "lang-sep", "separator-line", "bullet-icon", etc.). Tokenised
@@ -27,7 +26,6 @@ import type {
  *  unrelated words that happen to contain "sep". */
 const DIVIDER_CLASS_PATTERN = /(^|[-_\s])(divider|separator|sep|bullet|pipe)([-_\s]|$)/i;
 
-const PICKER_CURTAIN_KIND = 'picker-container';
 const PICKER_ENTRY_CURTAIN_KIND = 'picker-entry';
 
 /**
@@ -190,12 +188,8 @@ function hideUselessDividers(picker: Picker): void {
  * the picker container — nested cases (`<li><span>UA | </span></li>`)
  * would need to walk up to find the wrapper sibling, which is deferred.
  *
- * Original text is snapshotted in ORIGINAL_TEXT_ATTR so the popup's
- * "Show everything on this page" restore can put it back verbatim.
- * Repeated re-runs (MutationObserver re-fires) overwrite the snapshot
- * with the current pre-trim text, so a site re-render that replaces our
- * trimmed text with the original is followed by a fresh snapshot of the
- * (correct) original — not a stale one from the first pass.
+ * `trimText` records what the site wrote. A site re-render that replaces our
+ * trimmed text is trimmed, and recorded, again on the next pass.
  */
 // Six guard clauses + two trim branches = high cyclomatic count, but the
 /** Compute a trimmed separator text given the hidden state of each side.
@@ -226,8 +220,7 @@ function trimOrphanSeparators(picker: Picker): void {
     const trimmed = trimSeparatorText(text, prevHidden, nextHidden);
     if (trimmed === null) continue;
 
-    link.el.setAttribute(ORIGINAL_TEXT_ATTR, text);
-    link.el.textContent = trimmed;
+    trimText(link.el, trimmed);
   }
 }
 
@@ -258,9 +251,7 @@ function adjacentElement(
  * between RU and EN become stranded — element-level hide passes can't
  * touch them (text nodes have no style, no attributes).
  *
- * The fix wraps each affected text node in a marker `<span>` whose text
- * is the trimmed content, snapshotting the original on the wrapper so
- * `clearAllModifications` can put the verbatim text back. The wrapper
+ * `trimTextNode` stands a marker `<span>` in for each affected text node. It
  * carries `data-movar-kind="text-divider"` so classifyContainerChildren
  * recognises it as structural and never classifies it as a language entry.
  *
@@ -276,8 +267,8 @@ function trimContainerTextSeparators(picker: Picker): void {
   // Snapshot first; we mutate the DOM during iteration.
   const nodes = [...container.childNodes];
   for (const node of nodes) {
-    if (node.nodeType !== Node.TEXT_NODE) continue;
-    const text = node.nodeValue ?? '';
+    if (!(node instanceof Text)) continue;
+    const text = node.data;
     if (!text.trim()) continue;
     if (!LABEL_SEPARATORS.test(text)) continue;
 
@@ -291,58 +282,8 @@ function trimContainerTextSeparators(picker: Picker): void {
     const trimmed = trimSeparatorText(text, prevHidden, nextHidden);
     if (trimmed === null) continue;
 
-    const span = container.ownerDocument.createElement('span');
-    span.dataset['movarKind'] = TEXT_DIVIDER_KIND;
-    span.setAttribute(ORIGINAL_TEXT_ATTR, text);
-    span.textContent = trimmed;
-    node.replaceWith(span);
+    trimTextNode(node, trimmed);
   }
-}
-
-/** Snapshot an element's own inline value + priority for `property` into the
- *  given attributes, then write ours over it. Attribute-stored so the snapshot
- *  survives serialization / re-mounts in component frameworks. */
-function overrideInlineProperty(
-  el: HTMLElement,
-  property: string,
-  attrs: { value: string; priority: string },
-  next: { value: string; priority: string },
-): void {
-  el.setAttribute(attrs.value, el.style.getPropertyValue(property));
-  el.setAttribute(attrs.priority, el.style.getPropertyPriority(property));
-  el.style.setProperty(property, next.value, next.priority);
-}
-
-/** Inverse of {@link overrideInlineProperty}: put the site's own inline value
- *  back verbatim when it had one, else remove the property entirely, then drop
- *  the consumed snapshot attributes. A blind `removeProperty` would wipe an
- *  inline value the element carried before Movar ever touched it. */
-function restoreInlineProperty(
-  el: HTMLElement,
-  property: string,
-  attrs: { value: string; priority: string },
-): void {
-  const original = el.getAttribute(attrs.value);
-  const priority = el.getAttribute(attrs.priority);
-  el.removeAttribute(attrs.value);
-  el.removeAttribute(attrs.priority);
-  if (original !== null && original !== '') {
-    el.style.setProperty(property, original, priority ?? '');
-  } else {
-    el.style.removeProperty(property);
-  }
-}
-
-const DISPLAY_ATTRS = { value: ORIGINAL_DISPLAY_ATTR, priority: ORIGINAL_DISPLAY_PRIORITY_ATTR };
-
-/** Restore an element's inline `display` to exactly what {@link hideElement}
- *  snapshotted — value AND priority. Mirrors curtain.ts's
- *  revertReplaceSideEffects contract. Exported so content-modification.ts's
- *  site-wide HIDDEN_ATTR sweep (teardownContentModification) restores
- *  picker-hidden elements the same way, without needing to know the
- *  picker-filter internals. */
-export function restoreOriginalDisplay(el: HTMLElement): void {
-  restoreInlineProperty(el, 'display', DISPLAY_ATTRS);
 }
 
 /**
@@ -351,25 +292,18 @@ export function restoreOriginalDisplay(el: HTMLElement): void {
  * entry, `right` against whatever follows it.
  */
 const BORDER_SIDES = [
-  {
-    property: 'border-left-width',
-    towards: 'previousElementSibling',
-    attrs: ORIGINAL_BORDER_ATTRS.left,
-  },
-  {
-    property: 'border-right-width',
-    towards: 'nextElementSibling',
-    attrs: ORIGINAL_BORDER_ATTRS.right,
-  },
+  { side: 'left', towards: 'previousElementSibling' },
+  { side: 'right', towards: 'nextElementSibling' },
 ] as const;
 
-/** True when `property` currently resolves to a visible (non-zero) width. Read
- *  from computed style, not inline: the rule almost always comes from the
- *  site's stylesheet, which is the whole reason no node-level pass can see it. */
-function hasVisibleBorder(el: HTMLElement, property: string): boolean {
+/** True when that side's border currently resolves to a visible (non-zero)
+ *  width. Read from computed style, not inline: the rule almost always comes
+ *  from the site's stylesheet, which is the whole reason no node-level pass can
+ *  see it. */
+function hasVisibleBorder(el: HTMLElement, side: BorderSide): boolean {
   const view = el.ownerDocument.defaultView;
   if (!view) return false;
-  const width = view.getComputedStyle(el).getPropertyValue(property);
+  const width = view.getComputedStyle(el).getPropertyValue(`border-${side}-width`);
   return width !== '' && Number.parseFloat(width) > 0;
 }
 
@@ -393,16 +327,15 @@ function hasVisibleBorder(el: HTMLElement, property: string): boolean {
 /** Zero one side of one survivor, if that side is currently a border facing a
  *  hidden neighbour. Split out from the loop below purely so each guard reads
  *  as its own precondition rather than as nested control flow. */
-function hideEdgeBorderSide(el: HTMLElement, side: (typeof BORDER_SIDES)[number]): void {
-  const { property, towards, attrs } = side;
-  if (el.hasAttribute(attrs.value)) return; // already zeroed on an earlier pass
+function hideEdgeBorderSide(
+  el: HTMLElement,
+  { side, towards }: (typeof BORDER_SIDES)[number],
+): void {
   const neighbour = el[towards];
   if (!(neighbour instanceof HTMLElement)) return;
   if (!neighbour.hasAttribute(HIDDEN_ATTR)) return;
-  if (!hasVisibleBorder(el, property)) return;
-  // `0px`, not `0` — CSSOM normalises the latter anyway, and writing what it
-  // stores keeps the round-trip readable in the DOM inspector.
-  overrideInlineProperty(el, property, attrs, { value: '0px', priority: 'important' });
+  if (!hasVisibleBorder(el, side)) return;
+  zeroBorder(el, side);
 }
 
 function hideOrphanEdgeBorders(picker: Picker): void {
@@ -413,115 +346,20 @@ function hideOrphanEdgeBorders(picker: Picker): void {
   }
 }
 
-/** Undo {@link hideOrphanEdgeBorders} for one element. Idempotent — a no-op on
- *  an element we never touched. Exported for content-modification.ts's
- *  site-wide teardown sweep. */
-export function restoreOriginalBorders(el: HTMLElement): void {
-  for (const { property, attrs } of BORDER_SIDES) {
-    if (!el.hasAttribute(attrs.value)) continue;
-    restoreInlineProperty(el, property, attrs);
-  }
-}
-
 /**
- * Restore every Movar mutation inside one picker container:
+ * Put one picker back as the site had it, and mark the container so the next
+ * MutationObserver re-fire of filterPickers leaves it alone.
  *
- *   - un-hide every classified link with HIDDEN_ATTR
- *   - un-hide every divider sibling with HIDDEN_ATTR (the
- *     hideUselessDividers output)
- *   - put back any leaf-link textContent we trimmed via
- *     trimOrphanSeparators (ORIGINAL_TEXT_ATTR)
- *   - detach all tooltips Movar attached to surviving links, and all in-row
- *     chips it left standing in a list picker's hidden rows
- *   - mark the container with RESTORED_ATTR so the next MutationObserver
- *     re-fire of filterPickers skips it
- *
- * Scoped to one picker — does NOT touch curtains, other pickers, or
- * content-filter blur cards. Use restoreAll (in content.ts) for the
- * page-wide sweep.
+ * Scoped to one picker: curtained and hidden content cards, and other pickers,
+ * stay as they are. The page-wide sweep is `teardownContentModification`.
  */
-// Five passes (links / dividers / edge borders / trimmed text / tooltips)
-// plus the terminal mark — each handles a distinct artefact of the filter
-// pipeline and the function is the inverse of that pipeline. Splitting would
-// force the caller to chain five exports that only make sense together.
-/* eslint-disable sonarjs/cognitive-complexity -- inverse of the multi-pass filter pipeline; splitting forces coupled exports */
-// fallow-ignore-next-line complexity
 function restorePickerInPlace(picker: Picker): void {
-  // Drop the in-row chips FIRST. Each one reverts the entry's inline `display`
-  // to the value it snapshotted — `none !important`, written by hideElement
-  // before the chip went up — so the un-hide below has to be what runs last.
-  for (const link of picker.links) {
-    detachMark(entryChips, link.el);
-  }
-  // Un-hide classified links. Iterates the full pre-dedup set (falling back
-  // to `links` when a caller never populated it) so a regional-variant
-  // duplicate that filterPickerLinks hid via `allLinks` — and which may not
-  // be a direct child of the container — is also restored, not just the
-  // deduped display entries.
-  for (const link of picker.allLinks ?? picker.links) {
-    if (!link.el.hasAttribute(HIDDEN_ATTR)) continue;
-    link.el.removeAttribute(HIDDEN_ATTR);
-    restoreOriginalDisplay(link.el);
-    if (link.el instanceof HTMLOptionElement) link.el.hidden = false;
-    // A native `<select>`'s blocked option was never display-hidden — it was
-    // disabled and relabelled in place (concealOption), so putting it back is
-    // its own undo. No-op for every other layout and for an option concealed
-    // in `hide` mode, neither of which carries the text snapshot.
-    unmarkOption(link.el);
-  }
-  // Un-hide divider siblings hidden as a consequence — and any entry this
-  // picker object does not know about. `picker.links` is a snapshot; a row the
-  // site added after it was taken is still hidden and may still carry a chip, so
-  // detaching only the snapshot's chips left an orphan chip beside a row it had
-  // just un-hidden, and a second click on that orphan wrote the snapshotted
-  // `display: none !important` back onto an entry no longer carrying
-  // HIDDEN_ATTR — invisible, and unreachable by any later pass or sweep.
-  for (const child of picker.container.children) {
-    if (!(child instanceof HTMLElement)) continue;
-    if (!child.hasAttribute(HIDDEN_ATTR)) continue;
-    detachMark(entryChips, child);
-    child.removeAttribute(HIDDEN_ATTR);
-    restoreOriginalDisplay(child);
-  }
-  // Put back separator borders zeroed on survivors — their neighbour is
-  // visible again, so the rule between them is load-bearing once more.
-  for (const link of picker.links) {
-    restoreOriginalBorders(link.el);
-  }
-  // Restore trimmed textContent on leaf links (the separator trims on
-  // SURVIVORS — the hidden entries' own snapshots were consumed by
-  // unmarkOption above).
-  for (const link of picker.links) {
-    const original = link.el.getAttribute(ORIGINAL_TEXT_ATTR);
-    if (original === null) continue;
-    link.el.removeAttribute(ORIGINAL_TEXT_ATTR);
-    link.el.textContent = original;
-  }
-  // Replace text-divider marker spans with text nodes carrying the original
-  // separator text. The wrapper is structural — once the picker is restored,
-  // putting the verbatim text node back keeps the DOM shape the site
-  // originally rendered.
-  const dividerSpans = picker.container.querySelectorAll<HTMLElement>(
-    `[data-movar-kind="${TEXT_DIVIDER_KIND}"]`,
-  );
-  for (const span of dividerSpans) {
-    const original = span.getAttribute(ORIGINAL_TEXT_ATTR);
-    if (original === null) {
-      span.remove();
-      continue;
-    }
-    span.replaceWith(picker.container.ownerDocument.createTextNode(original));
-  }
-  // Detach the tooltips Movar attached to surviving links. A native <select>
-  // has nothing to detach — its mark was the option's own label, already put
-  // back by unmarkOption above.
-  for (const link of picker.links) {
-    detachMark(survivorTooltips, link.el);
-  }
-  // Mark the container so filterPickers' next pass leaves it alone.
+  restorePicker(picker, (el) => {
+    detachMark(entryChips, el);
+    detachMark(survivorTooltips, el);
+  });
   picker.container.setAttribute(RESTORED_ATTR, '');
 }
-/* eslint-enable sonarjs/cognitive-complexity -- re-enable after restorePickerInPlace */
 
 /** The commonest value in `heights`, or 0 for an empty list. Ties go to the
  *  SMALLER height: a floor under the row is invisible (the chip's own content
@@ -832,67 +670,30 @@ function collectHiddenLanguages(picker: Picker): LanguageCode[] {
  * this text is announced when the visitor arrows through the control.
  */
 function concealOption(el: HTMLElement, reason: string, label: string | null): void {
-  if (el.hasAttribute(HIDDEN_ATTR)) return;
   // No visible presentation (conceal mode `hide`) means no explanation is owed
   // anywhere — the option just goes, exactly as a list row does.
   if (label === null || !(el instanceof HTMLOptionElement)) {
     hideElement(el, reason);
     return;
   }
-  el.setAttribute(HIDDEN_ATTR, reason);
-  // Snapshot BEFORE the swap, and never re-snapshot: a MutationObserver re-fire
-  // that read the current text back would store our own label as the original
-  // and make the restore a no-op. The `hasAttribute(HIDDEN_ATTR)` guard above is
-  // what makes that safe — a site re-render that drops the attribute along with
-  // our text is a genuinely fresh entry and gets a fresh snapshot.
-  el.setAttribute(ORIGINAL_TEXT_ATTR, el.textContent);
-  el.textContent = label;
-  el.disabled = true;
-}
-
-/** Put one `concealOption`-marked `<option>` back: its text, its enabled state
- *  and its hidden marker. Used both when a picker stops being `native` and by
- *  the picker-level restore. */
-function unmarkOption(el: HTMLElement): void {
-  if (!(el instanceof HTMLOptionElement)) return;
-  const original = el.getAttribute(ORIGINAL_TEXT_ATTR);
-  if (original !== null) {
-    el.removeAttribute(ORIGINAL_TEXT_ATTR);
-    el.textContent = original;
-  }
-  el.disabled = false;
-}
-
-/** Undo the in-place option marks across a picker whose layout is no longer
- *  `native`. The host-based layouts fall out of their registry; this one lives
- *  on the entries themselves, so it needs its own sweep. */
-function unmarkNativeOptions(picker: Picker): void {
-  for (const link of picker.allLinks ?? picker.links) unmarkOption(link.el);
+  markOption(el, reason, label);
 }
 
 /** The blocked `<option>`s of this picker that currently carry an in-place
- *  mark. The snapshot attribute is the discriminator: an option concealed the
- *  plain way (hide mode, or a layout that only later read as native) carries
- *  `HIDDEN_ATTR` too, but no snapshot, and has nothing to refresh. */
+ *  mark, as opposed to ones hidden the plain way, which have nothing to refresh. */
 function markedOptions(picker: Picker): HTMLOptionElement[] {
-  const marked: HTMLOptionElement[] = [];
-  for (const link of picker.allLinks ?? picker.links) {
-    const el = link.el;
-    if (!(el instanceof HTMLOptionElement)) continue;
-    if (!el.hasAttribute(HIDDEN_ATTR)) continue;
-    if (!el.hasAttribute(ORIGINAL_TEXT_ATTR)) continue;
-    marked.push(el);
-  }
-  return marked;
+  return (picker.allLinks ?? picker.links).map((link) => link.el).filter(isMarkedOption);
 }
 
-/** Take the in-place mark off an option and hide it outright instead — what
- *  `hide` mode means. `HIDDEN_ATTR` stays set throughout: the entry is still
- *  concealed, only differently, and the popup still counts it. */
-function demoteOptionToPlainHide(el: HTMLOptionElement): void {
-  unmarkOption(el);
-  overrideInlineProperty(el, 'display', DISPLAY_ATTRS, { value: 'none', priority: 'important' });
-  el.hidden = true;
+/** Take the in-place mark off this picker's options and hide them outright
+ *  instead — what `hide` mode means, and what a picker that no longer reads as
+ *  `native` gets. They stay concealed either way, so the popup still counts them. */
+function demoteMarkedOptions(picker: Picker): void {
+  for (const option of markedOptions(picker)) {
+    const reason = option.getAttribute(HIDDEN_ATTR) ?? '';
+    restoreElement(option);
+    hideElement(option, reason);
+  }
 }
 
 /**
@@ -912,12 +713,12 @@ function demoteOptionToPlainHide(el: HTMLOptionElement): void {
 function refreshHiddenOptions(picker: Picker, presenter: ContentPresenter | undefined): void {
   const label =
     presenter?.hasVisiblePresentation === true ? presenter.pickerHiddenOptionLabel() : null;
-  for (const el of markedOptions(picker)) {
-    if (label === null) {
-      demoteOptionToPlainHide(el);
-    } else if (el.textContent !== label) {
-      el.textContent = label;
-    }
+  if (label === null) {
+    demoteMarkedOptions(picker);
+    return;
+  }
+  for (const option of markedOptions(picker)) {
+    markOption(option, option.getAttribute(HIDDEN_ATTR) ?? '', label);
   }
 }
 
@@ -964,64 +765,7 @@ function annotateSurvivingLinks(picker: Picker, presenter: ContentPresenter | un
   }
 }
 
-function hideElement(el: HTMLElement, reason: string): void {
-  if (el.hasAttribute(HIDDEN_ATTR)) return;
-  el.setAttribute(HIDDEN_ATTR, reason);
-  overrideInlineProperty(el, 'display', DISPLAY_ATTRS, { value: 'none', priority: 'important' });
-  // <option> needs the `hidden` attribute too — older browsers ignore display:none on it.
-  if (el instanceof HTMLOptionElement) el.hidden = true;
-}
-
-/** True when the container has been replaced by a picker-container curtain.
- *  The curtain host is inserted as the immediate previous sibling. */
-function isContainerCurtained(container: HTMLElement): boolean {
-  const prev = container.previousElementSibling;
-  return (
-    prev instanceof HTMLElement &&
-    Object.hasOwn(prev.dataset, 'movarCurtain') &&
-    prev.dataset['movarKind'] === PICKER_CURTAIN_KIND
-  );
-}
-
-/** Replace the picker container with a chip overlay. `survivingLang` is the
- *  single language the user could still pick — `null` when zero options
- *  survived (the chip degrades to sigil-only, no language name to show). */
-function attachPickerContainerCurtain(
-  container: HTMLElement,
-  survivingLang: LanguageCode | null,
-  presenter: ContentPresenter | undefined,
-): void {
-  if (presenter?.hasVisiblePresentation !== true) return;
-  const handle = presenter.attachPickerContainerCurtain({
-    container,
-    survivingLanguage: survivingLang,
-  });
-  if (handle !== null) handle.host.dataset['movarKind'] = PICKER_CURTAIN_KIND;
-}
-
-/**
- * Hide picker links the user doesn't want to see.
- *
- * When `options.blocked` is provided, only blocked languages are hidden —
- * languages outside `keep` but not in `blocked` are tolerated and stay
- * visible. This is the recommended path; it matches the "blocked vs
- * everything-else" mental model users have. In this mode the picker
- * container itself is NEVER curtained — even a single surviving link is
- * left visible as a normal picker, since the user explicitly chose what
- * to block and the surviving options are what they've consented to see.
- * What the survivor gets instead is {@link cleanupSurvivingContainer}: every
- * trace of the entry that went (divider elements, orphan separator text, and
- * a separator BORDER left facing the gap) plus the tooltip naming what was
- * hidden.
- *
- * Without `options`, falls back to the legacy "hide anything not in keep"
- * semantics — except when `keep` is empty (then it's a no-op, since the
- * user has no expressed preference and we shouldn't hide everything). In
- * the strict mode, if ≤1 language remains in a picker afterward, the
- * whole container is replaced by a chip overlay marking which language
- * the user's preference collapsed to (or sigil-only when zero remain).
- */
-/** Hide blocked links in a single picker; return the surviving (visible) entries.
+/** Hide blocked links in a single picker; return the ones hidden by this call.
  *
  *  Hides every classified element in `picker.allLinks` (the full pre-dedup
  *  set) whose language is blocked — not just the first-per-language entries
@@ -1029,13 +773,10 @@ function attachPickerContainerCurtain(
  *  variants (e.g. `ru-RU`/`ru-UA`) down to one display entry, so hiding only
  *  `picker.links` would leave a second same-language element fully visible
  *  and clickable, letting the blocked language leak through it (movar#293).
- *  Survivors are still reported from `picker.links` — dedup is for
- *  display/tooltip purposes only, so language counting elsewhere (curtain
- *  trigger, tooltip body) is unaffected. */
+ *  Dedup is for display/tooltip purposes only. */
 function filterPickerLinks(
   picker: Picker,
-  shouldHide: (lang: LanguageCode) => boolean,
-  hiddenLinks: ClassifiedLink[],
+  blocked: ReadonlySet<LanguageCode>,
   presenter: ContentPresenter | undefined,
 ): ClassifiedLink[] {
   // The layout decides HOW an entry goes out of reach, not just what explains
@@ -1044,13 +785,14 @@ function filterPickerLinks(
   const { conceal } = LAYOUT_SURFACES[picker.layout];
   const label =
     presenter?.hasVisiblePresentation === true ? presenter.pickerHiddenOptionLabel() : null;
+  const hidden: ClassifiedLink[] = [];
   for (const link of picker.allLinks ?? picker.links) {
-    if (!shouldHide(link.language)) continue;
+    if (!blocked.has(link.language)) continue;
     if (link.el.hasAttribute(HIDDEN_ATTR)) continue;
     conceal(link.el, 'not-in-priority', label);
-    hiddenLinks.push(link);
+    hidden.push(link);
   }
-  return picker.links.filter((link) => !shouldHide(link.language));
+  return hidden;
 }
 
 /**
@@ -1112,7 +854,7 @@ const LAYOUT_SURFACES: Record<PickerLayout, LayoutSurface> = {
   native: {
     conceal: concealOption,
     attach: refreshHiddenOptions,
-    detachForeign: unmarkNativeOptions,
+    detachForeign: demoteMarkedOptions,
   },
   // The separator passes close the gap completely, so the only anchor left on an
   // inline strip is something that survived.
@@ -1149,21 +891,16 @@ function detachForeignSurfaces(picker: Picker): void {
 }
 
 /**
- * In-container cleanup for a picker that stays visible after some links were
- * hidden: drop stranded `|` divider siblings, zero separator borders left
- * facing the gap, trim bare-text orphan separators (inside surviving leaves
- * and at the container level), then attach the survivor tooltip listing what's
- * hidden.
+ * In-container cleanup for a picker some of whose links are hidden: drop
+ * stranded `|` divider siblings, zero separator borders left facing the gap,
+ * trim bare-text orphan separators (inside surviving leaves and at the
+ * container level), then attach the survivor tooltip listing what's hidden.
  *
  * The four passes cover the four ways a site can draw a divider — as an
  * element, as a CSS border, as characters inside a label, and as a bare text
  * node — and they run in that order because the border pass reads "is my
  * neighbour hidden?", which only settles once the element pass has hidden any
  * stranded divider node between them.
- *
- * Only called when the container stays visible. When the chip is about to hide
- * the whole container, this cleanup would be invisible AND would leak past the
- * chip's "click-to-restore = exact picker state" contract.
  *
  * The four passes run for every layout — a list picker simply has no separators
  * for them to find. What the layout picks is the SURFACE that explains the gap,
@@ -1285,63 +1022,32 @@ function cleanupSurvivingContainer(picker: Picker, presenter: ContentPresenter |
   if (dirty) separatorState.set(picker.container, separatorInputSignature(picker));
 }
 
-// The cyclomatic count comes from the per-picker pipeline: hide links, then
-// run the in-container cleanup (gated on survivor counts / willCurtain), then
-// attach the chip when the strict path triggers. Each branch handles a
-// different concern; flattening them would hide the pipeline shape.
-/* eslint-disable sonarjs/cognitive-complexity -- per-picker pipeline (hide links, gated cleanup, attach chip); each branch is a separate concern, flattening hides the pipeline shape */
-// fallow-ignore-next-line complexity
+/**
+ * Hide the picker entries in a language the user blocked, and return the links
+ * hidden by this call (none for entries an earlier pass already hid).
+ *
+ * Only blocked languages go. One the user neither prefers nor blocked stays
+ * visible, and so does the picker itself, even with a single entry left: the
+ * user chose what to block, and what survives is what they agreed to see. What
+ * a survivor gets is {@link cleanupSurvivingContainer}: every trace of the entry
+ * that went, plus the surface saying what was hidden.
+ */
 export function filterPickers(
-  pickers: Picker[],
-  keep: LanguageCode[],
-  options?: FilterOptions,
+  pickers: readonly Picker[],
+  blocked: readonly LanguageCode[],
   presenter?: ContentPresenter,
-): FilterResult {
+): ClassifiedLink[] {
+  const blockedSet = new Set(blocked);
   const hiddenLinks: ClassifiedLink[] = [];
-  const hiddenContainers: HTMLElement[] = [];
-  const keepSet = new Set(keep);
-  const blockedSet = options?.blocked ? new Set(options.blocked) : null;
-
-  // No expressed preference at all — do nothing. Avoids the empty-priority
-  // landmine where `keep=[]` would have hidden every picker link.
-  if (keepSet.size === 0 && !blockedSet) {
-    return { hiddenLinks, hiddenContainers };
-  }
-
-  const shouldHide = (lang: LanguageCode): boolean =>
-    blockedSet ? blockedSet.has(lang) : !keepSet.has(lang);
-
-  // Container-curtaining only fires in strict (keep-only) mode. The
-  // blocked-only path strips its blocked entries and trusts whatever the
-  // user consented to see — even a single survivor stays visible as a
-  // normal picker, because announcing "Movar hid this" would just be
-  // noise on top of the user's own choice. What that survivor DOES get is
-  // the full in-container cleanup (dividers, orphan separators, dangling
-  // edge borders) plus the tooltip explaining what went.
-  const shouldCurtainContainer = !blockedSet && presenter?.hasVisiblePresentation === true;
-
   for (const picker of pickers) {
-    // Containers the user explicitly restored via the survivor tooltip
-    // (or any future per-container "show options" surface) stay out of
-    // future filtering passes. MutationObserver fires aggressively on
-    // SPA pages — without this skip, every re-render would re-hide the
-    // picker the user just chose to see.
+    // Containers the user explicitly restored stay out of future filtering
+    // passes. MutationObserver fires aggressively on SPA pages — without this
+    // skip, every re-render would re-hide the picker the user just chose to see.
     if (picker.container.hasAttribute(RESTORED_ATTR)) continue;
-    const survivors = filterPickerLinks(picker, shouldHide, hiddenLinks, presenter);
-    const willCurtain =
-      shouldCurtainContainer && survivors.length <= 1 && !isContainerCurtained(picker.container);
-    // In-container cleanup only fires when the container stays visible (see
-    // cleanupSurvivingContainer for why the curtained case is excluded).
-    if (survivors.length < picker.links.length && !willCurtain) {
+    hiddenLinks.push(...filterPickerLinks(picker, blockedSet, presenter));
+    if (picker.links.some((link) => blockedSet.has(link.language))) {
       cleanupSurvivingContainer(picker, presenter);
     }
-    if (willCurtain) {
-      const survivingLang = survivors[0]?.language ?? null;
-      attachPickerContainerCurtain(picker.container, survivingLang, presenter);
-      hiddenContainers.push(picker.container);
-    }
   }
-
-  return { hiddenLinks, hiddenContainers };
+  return hiddenLinks;
 }
-/* eslint-enable sonarjs/cognitive-complexity -- re-enable after filterPickers */

@@ -50,13 +50,13 @@ describe('filterPickers — survivor tooltip re-fire', () => {
       </div>
     `);
     // First pass blocks RU only — UA + DE survive; UA's tooltip lists "русск".
-    filterPickers(findLanguagePickers(), ['uk', 'de'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     // Second pass also blocks DE. UA survives again: its existing tooltip is
     // detached and re-attached with the refreshed hidden list (ru + de). DE
     // stops surviving and its pass-1 tooltip is detached along with it —
     // not left behind (movar#303) — so exactly one host remains.
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru', 'de'] });
+    filterPickers(findLanguagePickers(), ['ru', 'de']);
 
     expect(getTooltipHosts()).toHaveLength(1);
     const bodyText =
@@ -74,14 +74,14 @@ describe('filterPickers — survivor tooltip re-fire', () => {
     // to document.body, outside the picker subtree — was never removed, and
     // its AttachState stayed in tooltip.ts's registry.
     setupTwoLanguagePicker();
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     // UA survives (RU is hidden) and gets a survivor tooltip.
     expect(getTooltipHosts()).toHaveLength(1);
 
     // UA becomes ineligible after its tooltip was attached. Re-running the
     // very same filter pass must not leave UA's now-stale tooltip behind.
     document.querySelector<HTMLAnchorElement>('#ua')!.setAttribute('data-movar-hidden', '');
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     // No orphaned host anywhere in the document...
     expect(getTooltipHosts()).toHaveLength(0);
@@ -108,7 +108,7 @@ describe('filterPickers — per-picker restore un-hides divider elements', () =>
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const seps = document.querySelectorAll<HTMLElement>('.sep');
     expect(seps[1]!.style.display).toBe('none'); // UA | RU — hidden
     expect(seps[1]!.hasAttribute('data-movar-hidden')).toBe(true);
@@ -138,7 +138,7 @@ describe("filterPickers — per-picker restore preserves an element's own inline
         <a id="ru" href="/ru/x" style="display: inline-flex">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ru = document.querySelector<HTMLAnchorElement>('#ru')!;
     expect(ru.style.display).toBe('none');
 
@@ -160,7 +160,7 @@ describe("filterPickers — per-picker restore preserves an element's own inline
         <a id="ru" href="/ru/x" style="display: inline-flex !important">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ru = document.querySelector<HTMLAnchorElement>('#ru')!;
     expect(ru.style.display).toBe('none');
 
@@ -184,7 +184,7 @@ describe("filterPickers — per-picker restore preserves an element's own inline
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const seps = document.querySelectorAll<HTMLElement>('.sep');
     expect(seps[1]!.style.display).toBe('none'); // UA | RU — stranded, hidden
 
@@ -210,10 +210,10 @@ describe('filterPickers — hideElement is idempotent on an already-hidden link'
         <a id="en" href="/en/x">EN</a>
       </div>
     `);
-    const result = filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    const result = filterPickers(findLanguagePickers(), ['ru']);
     // RU was already marked hidden — filterPickerLinks skips it, so it is NOT
     // re-reported in hiddenLinks and its original marker survives untouched.
-    expect(result.hiddenLinks.map((l) => l.language)).not.toContain('ru');
+    expect(result.map((l) => l.language)).not.toContain('ru');
     expect(
       document.querySelector<HTMLAnchorElement>('#ru')!.getAttribute('data-movar-hidden'),
     ).toBe('pre-existing');
@@ -237,10 +237,10 @@ describe('filterPickers — regional-variant duplicates of a blocked language (m
         <a id="uk" href="/z" hreflang="uk">UK</a>
       </div>
     `);
-    const result = filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    const result = filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#ru-ru')!.style.display).toBe('none');
     expect(document.querySelector<HTMLElement>('#ru-ua')!.style.display).toBe('none');
-    expect(result.hiddenLinks.map((l) => l.language)).toEqual(['ru', 'ru']);
+    expect(result.map((l) => l.language)).toEqual(['ru', 'ru']);
     // The non-blocked language is untouched.
     expect(document.querySelector<HTMLElement>('#uk')!.style.display).toBe('');
   });
@@ -253,10 +253,10 @@ describe('filterPickers — regional-variant duplicates of a blocked language (m
         <a id="ru" href="/z" hreflang="ru">RU</a>
       </div>
     `);
-    const result = filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    const result = filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#en-us')!.style.display).toBe('');
     expect(document.querySelector<HTMLElement>('#en-gb')!.style.display).toBe('');
-    expect(result.hiddenLinks.map((l) => l.language)).toEqual(['ru']);
+    expect(result.map((l) => l.language)).toEqual(['ru']);
   });
 
   it('restores every regional-variant duplicate (not just the deduped display entry) on per-picker restore', () => {
@@ -267,7 +267,7 @@ describe('filterPickers — regional-variant duplicates of a blocked language (m
         <a id="uk" href="/z" hreflang="uk">UK</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#ru-ru')!.style.display).toBe('none');
     expect(document.querySelector<HTMLElement>('#ru-ua')!.style.display).toBe('none');
 
@@ -306,8 +306,8 @@ describe('filterPickers — what the unguarded re-run is load-bearing for (#586)
         <a id="en" href="/z" hreflang="en">EN</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#ru')!.style.display).toBe('none');
 
     // The site adds a regional variant of the language that is ALREADY hidden.
@@ -323,7 +323,7 @@ describe('filterPickers — what the unguarded re-run is load-bearing for (#586)
     extra.textContent = 'RU';
     document.querySelector<HTMLElement>('#picker')!.append(extra);
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#ru-ua')!.style.display).toBe('none');
   });
 
@@ -339,10 +339,10 @@ describe('filterPickers — what the unguarded re-run is load-bearing for (#586)
     ];
     const container = document.querySelector<HTMLElement>('#picker')!;
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     // A second tick, so the picker is in the steady state a guard would be
     // skipping from — one pass in, the hidden-language set has not settled yet.
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(describeNodes(container)).toEqual(trimmed);
 
     // The site re-renders its own separator back as a bare text node while
@@ -358,7 +358,7 @@ describe('filterPickers — what the unguarded re-run is load-bearing for (#586)
     );
     expect(describeNodes(container)).not.toEqual(trimmed);
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(describeNodes(container)).toEqual(trimmed);
   });
 
@@ -382,11 +382,11 @@ describe('filterPickers — what the unguarded re-run is load-bearing for (#586)
       `<div id="picker"><a id="uk" href="/uk" hreflang="uk">UK</a><span class="divider">|</span><a id="ru" href="/ru" hreflang="ru">RU</a><span class="divider">|</span><a id="en" href="/en" hreflang="en">EN</a></div>`,
     );
     const container = document.querySelector<HTMLElement>('#picker')!;
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const records = recordWrites(container, () => {
-      filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+      filterPickers(findLanguagePickers(), ['ru']);
     });
 
     expect(records).toEqual([]);
@@ -397,8 +397,8 @@ describe('filterPickers — what the unguarded re-run is load-bearing for (#586)
       `<div id="picker"><a id="uk" href="/uk" hreflang="uk">UK</a><span class="divider">|</span><a id="ru" href="/ru" hreflang="ru">RU</a><span class="divider">|</span><a id="en" href="/en" hreflang="en">EN</a></div>`,
     );
     const container = document.querySelector<HTMLElement>('#picker')!;
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru']);
 
     // The site re-renders the divider Movar had hidden, dropping the hide with
     // it. Nothing about the hidden-language set moved.
@@ -407,7 +407,7 @@ describe('filterPickers — what the unguarded re-run is load-bearing for (#586)
     divider.removeAttribute(HIDDEN_ATTR);
 
     const records = recordWrites(container, () => {
-      filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+      filterPickers(findLanguagePickers(), ['ru']);
     });
 
     expect(records.length).toBeGreaterThan(0);
@@ -424,7 +424,7 @@ describe('restorePickerInPlace — container shapes beyond plain anchors', () =>
       <div id="picker"><svg id="globe" width="16" height="16"><circle r="4"></circle></svg
       ><a id="ua" href="/ua/x">UA</a><a id="ru" href="/ru/x">RU</a><a id="en" href="/en/x">EN</a></div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#ru')!.style.display).toBe('none');
 
     getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
@@ -445,7 +445,7 @@ describe('restorePickerInPlace — container shapes beyond plain anchors', () =>
       ><option id="opt-ru" value="ru">Русский</option
       ><option id="opt-en" value="en">English</option></div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ru = document.querySelector<HTMLOptionElement>('#opt-ru')!;
     expect(ru.hidden).toBe(true);
     expect(ru.hasAttribute('data-movar-original-text')).toBe(false);
@@ -468,15 +468,50 @@ describe('restorePickerInPlace — container shapes beyond plain anchors', () =>
     const [found] = findLanguagePickers();
     const picker: Picker = { container: found!.container, links: found!.links, layout: 'inline' };
 
-    const result = filterPickers([picker], ['uk'], { blocked: ['ru'] });
+    const result = filterPickers([picker], ['ru']);
 
     const ru = document.querySelector<HTMLElement>('#ru')!;
-    expect(result.hiddenLinks.map((l) => l.language)).toEqual(['ru']);
+    expect(result.map((l) => l.language)).toEqual(['ru']);
     expect(ru.style.display).toBe('none');
 
     getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
 
     expect(ru.style.display).toBe('');
     expect(ru.hasAttribute(HIDDEN_ATTR)).toBe(false);
+  });
+});
+
+describe('filterPickers — a label trimmed on both sides, one pass at a time', () => {
+  it('goes back to what the site wrote, not to the half-trimmed text', () => {
+    setBody(
+      '<div id="picker"><a id="ru" href="/ru/x">RU</a><a id="ua" href="/ua/x">| UA |</a>' +
+        '<a id="de" href="/de/x">DE</a><a id="en" href="/en/x">EN</a></div>',
+    );
+    const before = document.querySelector('#picker')!.innerHTML;
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru', 'de']);
+    expect(document.querySelector('#ua')!.textContent).toBe('UA');
+
+    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+
+    expect(document.querySelector('#picker')!.innerHTML).toBe(before);
+  });
+
+  it('un-hides an entry nested in a row the site added after the first pass', () => {
+    setBody('<ul id="picker"><li><a href="/uk/x">UA</a></li><li><a href="/ru/x">RU</a></li></ul>');
+    const list = document.querySelector<HTMLElement>('#picker')!;
+    filterPickers(findLanguagePickers(), ['ru']);
+    list.insertAdjacentHTML(
+      'beforeend',
+      '<li><a id="late" href="/ru-ua/x" hreflang="ru-UA">RU</a></li>',
+    );
+    filterPickers(findLanguagePickers(), ['ru']);
+    const late = document.querySelector<HTMLElement>('#late')!;
+    expect(late.style.display).toBe('none');
+
+    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+
+    expect(late.style.display).toBe('');
+    expect(late.hasAttribute(HIDDEN_ATTR)).toBe(false);
   });
 });

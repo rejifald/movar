@@ -3,7 +3,6 @@ import type { PageMode } from '@movar/page-mode/types';
 import type {
   ContentCurtainRequest,
   ContentPresenter,
-  PickerContainerCurtainRequest,
   PickerEntryCurtainRequest,
   PickerSurvivorTooltipRequest,
   PresenterHandle,
@@ -71,28 +70,6 @@ export function createContentPresenterAdapter({
     },
     detachCurtainOf(target: HTMLElement): void {
       detachCurtainOf(target);
-    },
-    attachPickerContainerCurtain(request: PickerContainerCurtainRequest): PresenterHandle {
-      const content = getContentMessages();
-      const label = request.survivingLanguage === null ? '' : endonym(request.survivingLanguage);
-      const description = content.pickerHidden.chipLabel(label || null);
-      return attachCurtain(request.container, {
-        mode: 'replace',
-        skin: 'chip',
-        icon: defaultHiddenIcon(),
-        title: label,
-        description,
-        ariaLabel: description,
-        colorScheme: getColorScheme(),
-        actions: [
-          {
-            label: content.pickerHidden.show,
-            onClick: (ctx) => {
-              ctx.detach();
-            },
-          },
-        ],
-      });
     },
     attachPickerEntryCurtain(request: PickerEntryCurtainRequest): PresenterHandle {
       const content = getContentMessages();

@@ -44,6 +44,10 @@ describe('decodeDocument', () => {
     '<!-- <meta charset="utf-8"> --><meta charset="windows-1251">',
     '<html data-x="<meta charset=utf-8>"><meta charset="windows-1251">',
     '<meta charset="no-such-charset"><meta charset="windows-1251">',
+    // The first of a repeated attribute wins, as in a browser's own parser.
+    '<meta charset="windows-1251" charset="utf-8">',
+    // A pragma with no `content` declares nothing.
+    '<meta http-equiv="Content-Type"><meta charset="windows-1251">',
   ])('decodes the charset only the markup declares: %s', (markup) => {
     const html = `${markup}<p>${TEXT}</p>`;
     expect(decodeDocument(cp1251(html), null)).toBe(html);

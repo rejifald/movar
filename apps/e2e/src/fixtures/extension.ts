@@ -28,11 +28,13 @@
  */
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { chromium, test as base } from '@playwright/test';
+import { test as base } from '@playwright/test';
 import type { BrowserContext, Page, TestInfo, Worker } from '@playwright/test';
 import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import type { CorrectionEvent } from '@movar/events';
+import { budget } from '../../playwright.budgets';
+import { launchContext } from './file-context';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -98,14 +100,21 @@ function launchOptsFor(headless: boolean): { headless: boolean; channel?: 'chrom
   return headless ? { headless: true, channel: 'chromium' } : { headless: false };
 }
 
+const ON_CI = (process.env['CI'] ?? '') !== '';
+
 /** How long to wait for Chrome to (re)start the extension service worker.
  *  Deliberately decoupled from the project-wide `actionTimeout` (5s in the
  *  offline config): that budget is sized for UI actions, and under machine
  *  load a cold SW boot can blow through it (observed as
- *  `browserContext.waitForEvent: Timeout 5000ms exceeded`). Kept well under
- *  the 30s test timeout so a genuine no-show still fails with a pointed
- *  error inside the test. */
-const SW_EVENT_TIMEOUT_MS = 15_000;
+ *  `browserContext.waitForEvent: Timeout 5000ms exceeded`). A genuine no-show
+ *  fails with this wait's own error.
+ *
+ *  On CI it is spent from the 30s test timeout, so it is kept well under it.
+ *  Off CI a contributor's loaded machine boots slower: the wait is longer and
+ *  is spent from the `serviceWorker` fixture's own timeout (below). */
+const SW_EVENT_TIMEOUT_CI_MS = 15_000;
+const SW_EVENT_TIMEOUT_LOCAL_MS = 45_000;
+const SW_EVENT_TIMEOUT_MS = ON_CI ? SW_EVENT_TIMEOUT_CI_MS : SW_EVENT_TIMEOUT_LOCAL_MS;
 const SETTINGS_KEY = 'settings';
 
 /** Budget for the storage clear+seed evaluate against one SW instance. A
@@ -130,6 +139,31 @@ const POST_SEED_GRACE_MS = 50;
  *  the wild; three consecutive dead instances means something is actually
  *  broken and retrying would just mask it. */
 const SW_SEED_ATTEMPTS = 3;
+
+/** Either fixture's budget under `E2E_SLOW_HOST`, matching the test timeout. */
+const SLOW_HOST_FIXTURE_MS = 180_000;
+
+/** Own time budgets for the two slow setup fixtures, counted apart from the
+ *  test timeout, so a slow browser or worker start does not use up the test's
+ *  30s. Off CI only: CI has not needed it, and there `undefined` keeps both
+ *  fixtures on the shared test timeout, so an extension that cannot start does
+ *  not make every test wait longer.
+ *
+ *  `movarContext`: browser launch (and teardown). */
+const CONTEXT_FIXTURE_LOCAL_MS = 60_000;
+const CONTEXT_FIXTURE_TIMEOUT_MS = ON_CI
+  ? undefined
+  : budget(CONTEXT_FIXTURE_LOCAL_MS, SLOW_HOST_FIXTURE_MS);
+
+/** `serviceWorker`: one full worker wait plus one seed attempt, with slack, so
+ *  a worker that never appears fails on the wait's error first. */
+const SW_FIXTURE_SLACK_MS = 5_000;
+const SW_FIXTURE_TIMEOUT_MS = ON_CI
+  ? undefined
+  : budget(
+      SW_EVENT_TIMEOUT_MS + SW_SEED_EVALUATE_TIMEOUT_MS + SW_FIXTURE_SLACK_MS,
+      SLOW_HOST_FIXTURE_MS,
+    );
 
 /** Raised when a seed evaluate exceeds its deadline — treated like a dead
  *  worker (re-acquire and retry) rather than a test failure. */
@@ -300,38 +334,41 @@ export const test = base.extend<MovarFixtures, MovarOptions>({
   // a spec can override via `test.use({ browserUiLanguage: '...' })`.
   browserUiLanguage: ['en-US', { option: true, scope: 'worker' }],
 
-  movarContext: async ({ headless, browserUiLanguage }, use, testInfo) => {
-    const recordVideo = videoOptionsFromTestInfo(testInfo);
-    const context = await chromium.launchPersistentContext('', {
-      ...launchOptsFor(headless),
-      args: [
-        `--disable-extensions-except=${EXTENSION_PATH}`,
-        `--load-extension=${EXTENSION_PATH}`,
-        // Headed Chromium in CI/automation often has GPU warnings; keep them
-        // out of the trace. Doesn't affect rendering for our purposes.
-        '--no-sandbox',
-        '--disable-dev-shm-usage',
-        // Lock the browser UI language so anything that depends on it is
-        // deterministic across runners. The popup's "Auto (English)"
-        // LanguageSelector label, the popup's locale-aware date formatting,
-        // and any `Accept-Language`-derived behaviour all read this. Live
-        // tests are unaffected — sites geolocate by IP, not by this flag.
-        // Specs opt into a different locale via `test.use({ browserUiLanguage })`.
-        `--lang=${browserUiLanguage}`,
-      ],
-      // Locks per-test rendering across runners: same CSS pixels regardless
-      // of whether the host display is 1x or 2x. Live tests don't snapshot,
-      // so this is purely belt-and-braces there; popup-snapshot tests
-      // depend on it.
-      deviceScaleFactor: 1,
-      ...(recordVideo && { recordVideo }),
-    });
-    await use(context);
-    await context.close();
-  },
+  movarContext: [
+    async ({ headless, browserUiLanguage }, use, testInfo) => {
+      const recordVideo = videoOptionsFromTestInfo(testInfo);
+      const context = await launchContext({
+        ...launchOptsFor(headless),
+        args: [
+          `--disable-extensions-except=${EXTENSION_PATH}`,
+          `--load-extension=${EXTENSION_PATH}`,
+          // Headed Chromium in CI/automation often has GPU warnings; keep them
+          // out of the trace. Doesn't affect rendering for our purposes.
+          '--no-sandbox',
+          '--disable-dev-shm-usage',
+          // Lock the browser UI language so anything that depends on it is
+          // deterministic across runners. The popup's "Auto (English)"
+          // LanguageSelector label, the popup's locale-aware date formatting,
+          // and any `Accept-Language`-derived behaviour all read this. Live
+          // tests are unaffected — sites geolocate by IP, not by this flag.
+          // Specs opt into a different locale via `test.use({ browserUiLanguage })`.
+          `--lang=${browserUiLanguage}`,
+        ],
+        // Locks per-test rendering across runners: same CSS pixels regardless
+        // of whether the host display is 1x or 2x. Live tests don't snapshot,
+        // so this is purely belt-and-braces there; popup-snapshot tests
+        // depend on it.
+        deviceScaleFactor: 1,
+        ...(recordVideo && { recordVideo }),
+      });
+      await use(context);
+      await context.close();
+    },
+    { timeout: CONTEXT_FIXTURE_TIMEOUT_MS },
+  ],
 
   cleanContext: async ({ headless }, use) => {
-    const context = await chromium.launchPersistentContext('', {
+    const context = await launchContext({
       ...launchOptsFor(headless),
       args: ['--no-sandbox', '--disable-dev-shm-usage'],
     });
@@ -339,11 +376,14 @@ export const test = base.extend<MovarFixtures, MovarOptions>({
     await context.close();
   },
 
-  serviceWorker: async ({ movarContext }, use) => {
-    // Reset + seed storage, retrying across MV3 service-worker restarts —
-    // see `seedServiceWorker` for the failure modes this absorbs.
-    await use(await seedServiceWorker(movarContext));
-  },
+  serviceWorker: [
+    async ({ movarContext }, use) => {
+      // Reset + seed storage, retrying across MV3 service-worker restarts —
+      // see `seedServiceWorker` for the failure modes this absorbs.
+      await use(await seedServiceWorker(movarContext));
+    },
+    { timeout: SW_FIXTURE_TIMEOUT_MS },
+  ],
 
   extensionId: async ({ serviceWorker }, use) => {
     // Service-worker URL is `chrome-extension://<id>/background.js`. The id is

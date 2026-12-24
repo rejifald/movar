@@ -29,10 +29,16 @@
  * @see ../../../../docs/movar-audit-rules.md
  */
 
-import { declaredLanguageOf, presentLang } from '../bcp47';
 import type { Capability } from '../capability';
-import type { Determination } from '../served-language';
-import { mergedDenominator, servedLanguage, weakestVia } from '../served-language';
+import type { DeclaredReading, Determination, ResponseReading } from '../response-reading';
+import {
+  declaredByVantage,
+  isDeclaredReading,
+  mergedDenominator,
+  readResponses,
+  servedLanguage,
+  weakestVia,
+} from '../response-reading';
 import { matrixLegKey, NO_PREFERENCE_KEY } from '../capability';
 import type { Classifier } from '../classifier';
 import type { Evidence, PageEvidence, ProbeEvidence, Vantage } from '../evidence';
@@ -41,8 +47,6 @@ import type { EvidenceRef, FindingDraft, GroundedFindingDraft, Via } from '../fi
 import { pageRef } from '../finding';
 import type { CoreRule, RuleFamily } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
-import { normalizeBCP47 } from '@movar/lang-detect';
-import type { LanguageCode } from '@movar/lang-detect';
 
 const HTTP_ONLY: readonly Capability[] = ['http'];
 const MATRIX_ONLY: readonly Capability[] = ['matrix'];
@@ -73,12 +77,6 @@ const NO_HASHES =
 
 function probeRef(probe: ProbeEvidence): EvidenceRef {
   return { kind: 'probe', probeId: probe.id };
-}
-
-/** The page a probe produced, when it produced one. */
-function pageOfProbe(pages: readonly PageEvidence[], probe: ProbeEvidence): PageEvidence | null {
-  if (probe.pageId === undefined) return null;
-  return pages.find((page) => page.id === probe.pageId) ?? null;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -152,26 +150,9 @@ function declaredInventory(pages: readonly PageEvidence[]): ReadonlySet<string> 
   return siteInventory(pages).languages;
 }
 
-/**
- * The language a probe asked for. `Accept-Language` is a q-list; only the
- * leading tag is a preference the site can be held to.
- */
-function requestedLanguage(probe: ProbeEvidence): LanguageCode | null {
-  if (probe.acceptLanguage === null) return null;
-  const leading = probe.acceptLanguage.split(',')[0]?.split(';')[0]?.trim() ?? '';
-  if (leading === '') return null;
-  return normalizeBCP47(leading);
-}
-
 /* -------------------------------------------------------------------------- */
 /* The hybrid seam: what language did this response serve?                    */
 /* -------------------------------------------------------------------------- */
-
-/**
- * A served-language answer, tagged with which source produced it. `declared`
- * keeps a finding's failing power; `classified` costs it, and owes a
- * denominator.
- */
 
 /** The parenthetical that keeps a classified summary honest about its source. */
 function viaNote(via: Via): string {
@@ -180,11 +161,8 @@ function viaNote(via: Via): string {
     : '';
 }
 
-/** Everything one probe of a leg contributed. */
-interface ProbeReading {
-  readonly probe: ProbeEvidence;
-  readonly page: PageEvidence | null;
-  readonly requested: LanguageCode | null;
+/** A response reading with its served language decided, by the classifier where it must. */
+interface ProbeReading extends ResponseReading {
   readonly served: Determination | null;
 }
 
@@ -193,15 +171,10 @@ function readLeg(
   pages: readonly PageEvidence[],
   classify: Classifier,
 ): readonly ProbeReading[] {
-  return leg.map((probe) => {
-    const page = pageOfProbe(pages, probe);
-    return {
-      probe,
-      page,
-      requested: requestedLanguage(probe),
-      served: servedLanguage(page, classify),
-    };
-  });
+  return readResponses(pages, leg).map((reading) => ({
+    ...reading,
+    served: servedLanguage(reading.page, classify),
+  }));
 }
 
 /** The readings that asked for a language the site declared, and got an answer. */
@@ -215,7 +188,7 @@ function adjudicableReadings(
   );
 }
 
-function readingRefs(readings: readonly ProbeReading[]): readonly EvidenceRef[] {
+function readingRefs(readings: readonly ResponseReading[]): readonly EvidenceRef[] {
   return readings.flatMap((reading) => [
     probeRef(reading.probe),
     ...(reading.page === null ? [] : [pageRef(reading.page)]),
@@ -245,22 +218,18 @@ function hybridDraft(base: HybridBase, determinations: readonly Determination[])
 /* C1 — core/serving-default-language                                         */
 /* -------------------------------------------------------------------------- */
 
-function defaultLanguageFinding(
-  pages: readonly PageEvidence[],
-  probe: ProbeEvidence,
-): FindingDraft {
-  const page = pageOfProbe(pages, probe);
-  const declared = page === null ? null : presentLang(page.document.htmlLang);
+function defaultLanguageFinding(reading: ResponseReading): FindingDraft {
+  const { probe, declared } = reading;
   return {
     grounding: OBSERVED,
     verdict: INFO,
     scope: PAGE_SCOPE,
     subject: { url: probe.url },
-    evidence: [probeRef(probe), ...(page === null ? [] : [pageRef(page)])],
+    evidence: readingRefs([reading]),
     summary:
       declared === null
         ? `With no Accept-Language stated, ${probe.url} answered ${probe.status} with a response that declares no page language, so the default cannot be read from the site's own markup.`
-        : `With no Accept-Language stated, ${probe.url} answered ${probe.status} and declared <html lang="${declared}"> (${declaredLanguageOf(declared)}) — the default every other serving finding reads against.`,
+        : `With no Accept-Language stated, ${probe.url} answered ${probe.status} and declared <html lang="${declared.tag}"> (${declared.language}) — the default every other serving finding reads against.`,
   };
 }
 
@@ -277,7 +246,7 @@ const servingDefaultLanguage: CoreRule<'site'> = {
         'every probe stated an Accept-Language, so the run observed no no-preference leg',
       );
     }
-    return findings(...noPreference.map((probe) => defaultLanguageFinding(ctx.pages, probe)));
+    return findings(...readResponses(ctx.pages, noPreference).map(defaultLanguageFinding));
   },
 };
 
@@ -575,29 +544,6 @@ function vantageLabel(vantage: Vantage): string {
   return `vantage "${vantage.id}" (claims country ${country.claimed}, unverified)`;
 }
 
-/** One vantage's declared answer. Declarations only — no classifier in this rule. */
-interface VantageReading {
-  readonly probe: ProbeEvidence;
-  readonly declared: string;
-  readonly language: string;
-}
-
-function vantageReadings(
-  leg: readonly ProbeEvidence[],
-  pages: readonly PageEvidence[],
-): readonly VantageReading[] {
-  const seen = new Set<string>();
-  const readings: VantageReading[] = [];
-  for (const probe of leg) {
-    if (seen.has(probe.vantage.id)) continue;
-    const declared = presentLang(pageOfProbe(pages, probe)?.document.htmlLang ?? null);
-    if (declared === null) continue;
-    seen.add(probe.vantage.id);
-    readings.push({ probe, declared, language: declaredLanguageOf(declared) });
-  }
-  return readings;
-}
-
 /**
  * The first two readings whose **language** differs — the pair that actually
  * demonstrates the claim, which need not be the first two positionally.
@@ -610,16 +556,18 @@ function vantageReadings(
  * admission test and the cited pair cannot drift apart again.
  */
 function differingPair(
-  readings: readonly VantageReading[],
-): readonly [VantageReading, VantageReading] | null {
+  readings: readonly DeclaredReading[],
+): readonly [DeclaredReading, DeclaredReading] | null {
   for (const [index, first] of readings.entries()) {
-    const second = readings.slice(index + 1).find((other) => other.language !== first.language);
+    const second = readings
+      .slice(index + 1)
+      .find((other) => other.declared.language !== first.declared.language);
     if (second !== undefined) return [first, second];
   }
   return null;
 }
 
-function decidedByIpFinding(readings: readonly VantageReading[]): FindingDraft | null {
+function decidedByIpFinding(readings: readonly DeclaredReading[]): FindingDraft | null {
   const pair = differingPair(readings);
   if (pair === null) return null;
   const [first, second] = pair;
@@ -629,7 +577,7 @@ function decidedByIpFinding(readings: readonly VantageReading[]): FindingDraft |
     scope: PAGE_SCOPE,
     subject: { url: first.probe.url },
     evidence: readings.map((reading) => probeRef(reading.probe)),
-    summary: `At ${first.probe.url} under an identical ${headerLabel(first.probe)}, ${vantageLabel(first.probe.vantage)} received <html lang="${first.declared}"> and ${vantageLabel(second.probe.vantage)} received <html lang="${second.declared}"> — the served language follows the network location, not the stated header.`,
+    summary: `At ${first.probe.url} under an identical ${headerLabel(first.probe)}, ${vantageLabel(first.probe.vantage)} received <html lang="${first.declared.tag}"> and ${vantageLabel(second.probe.vantage)} received <html lang="${second.declared.tag}"> — the served language follows the network location, not the stated header.`,
   };
 }
 
@@ -642,7 +590,7 @@ const servingDecidedByIp: CoreRule<'site'> = {
   run(ctx) {
     const legs = groupProbes(ctx.probes, vantageLegKey);
     const comparable = legs
-      .map((leg) => vantageReadings(leg, ctx.pages))
+      .map((leg) => declaredByVantage(readResponses(ctx.pages, leg)))
       .filter((readings) => readings.length >= DIFFERENTIAL_MINIMUM);
     if (comparable.length === 0) {
       return notApplicable(
@@ -669,23 +617,6 @@ function cookiePairKey(probe: ProbeEvidence): string {
   return `${probe.url} ${probe.vantage.id} ${headerKey(probe)}`;
 }
 
-/** One probe's own declaration. Declarations only — no classifier in this rule. */
-interface DeclaredReading {
-  readonly probe: ProbeEvidence;
-  readonly tag: string;
-  readonly language: string;
-}
-
-function declaredReading(
-  pages: readonly PageEvidence[],
-  probe: ProbeEvidence | undefined,
-): DeclaredReading | null {
-  if (probe === undefined) return null;
-  const tag = presentLang(pageOfProbe(pages, probe)?.document.htmlLang ?? null);
-  if (tag === null) return null;
-  return { probe, tag, language: declaredLanguageOf(tag) };
-}
-
 function cookieOverrideFinding(
   cold: DeclaredReading,
   warm: DeclaredReading,
@@ -697,7 +628,7 @@ function cookieOverrideFinding(
     scope: PAGE_SCOPE,
     subject: { url: warm.probe.url },
     evidence: [probeRef(cold.probe), probeRef(warm.probe)],
-    summary: `At ${warm.probe.url}, ${headerLabel(warm.probe)} was honoured on a cold request (<html lang="${cold.tag}">) and answered with <html lang="${warm.tag}"> once a language cookie was present — a stored cookie is taking precedence over the stated ${requested} preference.`,
+    summary: `At ${warm.probe.url}, ${headerLabel(warm.probe)} was honoured on a cold request (<html lang="${cold.declared.tag}">) and answered with <html lang="${warm.declared.tag}"> once a language cookie was present — a stored cookie is taking precedence over the stated ${requested} preference.`,
   };
 }
 
@@ -706,20 +637,16 @@ function cookieOverrideDraft(
   group: readonly ProbeEvidence[],
   pages: readonly PageEvidence[],
 ): FindingDraft | null {
-  const cold = declaredReading(
-    pages,
-    group.find((probe) => probe.cookieState === 'cold'),
-  );
-  const warm = declaredReading(
-    pages,
-    group.find((probe) => probe.cookieState === 'warm'),
-  );
-  if (cold === null || warm === null) return null;
-  const requested = requestedLanguage(warm.probe);
+  const readings = readResponses(pages, group);
+  const cold = readings.find(({ probe }) => probe.cookieState === 'cold');
+  const warm = readings.find(({ probe }) => probe.cookieState === 'warm');
+  if (cold === undefined || warm === undefined) return null;
+  if (!isDeclaredReading(cold) || !isDeclaredReading(warm)) return null;
+  const { requested } = warm;
   if (requested === null) return null;
   // The header must have worked cold, or the defect is that it never worked —
   // core/serving-header-ignored and core/serving-header-partial own that case.
-  if (cold.language !== requested || warm.language === requested) return null;
+  if (cold.declared.language !== requested || warm.declared.language === requested) return null;
   return cookieOverrideFinding(cold, warm, requested);
 }
 

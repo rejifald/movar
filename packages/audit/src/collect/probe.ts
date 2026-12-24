@@ -41,6 +41,7 @@
 
 import { createHash } from 'node:crypto';
 import packageJson from '../../package.json';
+import { decodeDocument, decodeHeaderValue } from './charset';
 import type { CookieState, ProbeEvidence, RedirectHop, Vantage } from '../evidence';
 
 /**
@@ -120,7 +121,11 @@ export interface FetchLikeResponse {
     readonly getSetCookie?: () => string[];
     forEach?: unknown;
   };
-  text(): Promise<string>;
+  /**
+   * The body as bytes, never `text()`: that decodes UTF-8 whatever the response
+   * declared. `./charset` settles the encoding.
+   */
+  arrayBuffer(): Promise<ArrayBuffer>;
 }
 
 /** One probe the orchestrator asks for. The matrix varies only `acceptLanguage`. */
@@ -191,12 +196,33 @@ function headerRecord(headers: FetchLikeResponse['headers']): Record<string, str
     .forEach;
   if (typeof each === 'function') {
     each.call(headers, (value, key) => {
-      record[key.toLowerCase()] = value;
+      record[key.toLowerCase()] = decodeHeaderValue(value);
     });
   }
   return record;
 }
 
+/** A response's `Location` as the server meant it, or `null` when it sent none. */
+function locationOf(response: FetchLikeResponse): string | null {
+  const raw = response.headers.get('location');
+  return raw === null ? null : decodeHeaderValue(raw);
+}
+
+/** The body as text, or `null` when the connection died before it was all here. */
+async function bodyOf(response: FetchLikeResponse): Promise<string | null> {
+  try {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return decodeDocument(bytes, response.headers.get('content-type'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SHA-256 of a body's **decoded text**, not of the bytes on the wire: every leg
+ * of a run, every page identity and the Swift collector hash the same thing, so
+ * one document has one identity whichever of them read it.
+ */
 export function sha256(body: string): string {
   return createHash('sha256').update(body, 'utf8').digest('hex');
 }
@@ -574,10 +600,9 @@ export function createProber(options: ProberOptions): Prober {
         signal: controller.signal,
       });
       jar?.absorb(url, setCookiesOf(response));
-      const redirecting =
-        REDIRECT_STATUSES.has(response.status) && response.headers.get('location') !== null;
+      const redirecting = REDIRECT_STATUSES.has(response.status) && locationOf(response) !== null;
       // A redirect's body is never the site's content; don't spend memory on it.
-      const body = redirecting ? null : await response.text().catch(() => null);
+      const body = redirecting ? null : await bodyOf(response);
       return { response, body };
     } catch {
       return { response: null, body: null };
@@ -619,7 +644,7 @@ export function createProber(options: ProberOptions): Prober {
   ): Promise<HopStep> {
     const { response, body } = await once(url, acceptLanguage, jar);
     if (response === null) return { kind: 'transport-error' };
-    const location = response.headers.get('location');
+    const location = locationOf(response);
     if (!REDIRECT_STATUSES.has(response.status) || location === null) {
       return { kind: 'landed', response, body };
     }

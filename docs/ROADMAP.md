@@ -48,11 +48,9 @@ lane** that is planned now but built later.
   store. A store without its secrets is skipped on a green job (Edge, on every
   release run so far), so read the run's summary table, not the checks. v1.5.1 is the standing proof of this failure mode — see the header above and
   [docs/release-credentials.md](release-credentials.md).
-- **The Version workflow is broken.** `.github/workflows/changesets.yml` fails with
-  `GitHub Actions is not permitted to create or approve pull requests`, so the
-  `chore: version packages` PR is never opened. Until that repo setting is flipped
-  (Settings → Actions → General → Workflow permissions), cut the bump by hand on a
-  `release/extension-vX.Y.Z` branch with `pnpm version:packages`.
+- **The version bump is cut by hand.** No workflow does it: run
+  `pnpm version:packages` on a `release/extension-vX.Y.Z` branch and open its PR
+  ([docs/release-credentials.md](release-credentials.md#cutting-a-release)).
 - **The Ukrainian store listings are stale.** The «Мовар» rename changed
   `store-assets/copy/summary.uk.md` and `description.uk.md`; the CWS and AMO
   Ukrainian listings still carry the old wordmark and need re-uploading with this

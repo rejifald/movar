@@ -438,19 +438,17 @@ jobs:
           if-no-files-found: warn
 
   # Manual runs only: copies every framed set into the store folders
-  # (src/publish/place.ts) and opens a PR for review, contact sheets attached as
-  # an artifact. Needs "Allow GitHub Actions to create and approve pull requests"
-  # (Settings > Actions > General; IaC tracked in #632). A PR opened with
-  # GITHUB_TOKEN does not trigger CI: close and reopen it to run the checks.
+  # (src/publish/place.ts), pushes them as a branch, and puts a link in the run
+  # summary that opens a pre-filled PR. A person opens the PR because this
+  # repository does not let Actions create one, and a PR opened by a person
+  # starts CI at once. The contact sheets are in the run's artifacts.
   propose:
     needs: [frame, frame-desktop]
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
     env:
-      GH_TOKEN: ${{ github.token }}
       BRANCH: listing/refresh-${{ github.run_id }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -466,27 +464,47 @@ jobs:
           merge-multiple: true
           path: framed
       - name: Place into the store folders
+        # Naming the shell gets `-eo pipefail`. The default one reports tee's
+        # exit status, so a failed place.ts would push a half-placed set.
+        shell: bash
         run: pnpm --filter @movar/store-listing exec tsx src/publish/place.ts --framed "$GITHUB_WORKSPACE/framed" --repo "$GITHUB_WORKSPACE" | tee "$RUNNER_TEMP/placed.txt"
-      - name: Open the PR
+      - name: Push the branch and link the PR
+        env:
+          # `pnpm install` above ran `prepare` → `lefthook install`. Without this
+          # the push below fires the developer pre-push hook (build, metrics,
+          # e2e-fast), which has no browser here and fails the push. CI checks
+          # the branch once its PR is open.
+          LEFTHOOK: '0'
         run: |
           set -euo pipefail
-          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+          # Stage first and test the index: the downloaded `framed/` folder is
+          # untracked and no .gitignore covers it, so the working tree is never clean.
+          git add apps/extension/store-assets/screenshots apps/marketing/public/listing
+          if git diff --cached --quiet; then
             echo "Nothing changed: the captures match what is committed."; exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$BRANCH"
-          git add apps/extension/store-assets/screenshots apps/marketing/public/listing
-          git commit -m "chore(listing): refresh store screenshots from run ${{ github.run_id }}"
+          git commit -m "chore(listing): refresh store screenshots from run $GITHUB_RUN_ID"
           git push origin "$BRANCH"
+
+          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          run_url="$repo_url/actions/runs/$GITHUB_RUN_ID"
           {
-            echo "Fresh store screenshots captured from \`${GITHUB_SHA::8}\` by [run ${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
-            echo
-            echo '```'; cat "$RUNNER_TEMP/placed.txt"; echo '```'
+            echo "Fresh store screenshots captured from \`${GITHUB_SHA::8}\` by [run $GITHUB_RUN_ID]($run_url), whose summary lists the placed files."
             echo
             echo 'Review the contact sheets in the run artifacts (`store-listing-framed`, `store-listing-framed-desktop`) before merging.'
-            echo 'This PR was opened with GITHUB_TOKEN, so CI does not start on its own: close and reopen it to run the checks.'
             echo 'If the drum WebPs changed, regenerate the marketing visual baselines (`pnpm e2e:baselines:marketing`).'
           } > "$RUNNER_TEMP/body.md"
-          gh pr create --base "${GITHUB_REF_NAME}" --head "$BRANCH" \
-            --title "chore(listing): refresh store screenshots" --body-file "$RUNNER_TEMP/body.md"
+          # The values go into a URL, so encode them; a branch name keeps its slashes.
+          base="$(jq -rn --arg v "$GITHUB_REF_NAME" '$v | @uri | gsub("%2F"; "/")')"
+          title="$(jq -rn --arg v 'chore(listing): refresh store screenshots' '$v | @uri')"
+          body="$(jq -Rrs '@uri' "$RUNNER_TEMP/body.md")"
+          {
+            echo '### Store screenshots are ready for a pull request'
+            echo
+            echo "**[Open the pull request]($repo_url/compare/$base...$BRANCH?quick_pull=1&title=$title&body=$body)** (pre-filled; branch \`$BRANCH\`)"
+            echo
+            echo '```'; cat "$RUNNER_TEMP/placed.txt"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

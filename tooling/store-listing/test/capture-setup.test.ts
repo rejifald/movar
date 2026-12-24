@@ -1,52 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { SAFARI_BUNDLE_ID, setUpExtension } from '../src/capture/setup';
+import { runSetupSteps } from '../src/capture/setup';
 
-const WARMUP_URL = 'https://example.test/';
-const HOST_APP_ID = 'app.host';
-
-/** A simulator stand-in that tracks which apps run; Safari is still open from the before pass. */
-function fakeDevice() {
-  const running = new Set([SAFARI_BUNDLE_ID]);
-  const flows: { flow: string; isSafariRunning: boolean }[] = [];
-  const events: string[] = [];
-  setUpExtension(
-    {
-      terminate: (bundleId) => {
-        running.delete(bundleId);
+/** A device that records each step, with Safari left open by the before pass. */
+function recordingDevice() {
+  const steps: string[] = [];
+  const safariOpenDuring: Record<string, boolean> = {};
+  let isSafariOpen = true;
+  return {
+    steps,
+    safariOpenDuring,
+    actions: {
+      closeSafari: () => {
+        isSafariOpen = false;
       },
-      runFlow: (flow) => {
-        flows.push({ flow, isSafariRunning: running.has(SAFARI_BUNDLE_ID) });
-        events.push(flow);
+      openInSafari: (url: string) => {
+        isSafariOpen = true;
+        steps.push(`open ${url}`);
       },
-      openUrl: (url) => {
-        running.add(SAFARI_BUNDLE_ID);
-        events.push(url);
+      closeHostApp: () => steps.push('close host app'),
+      runFlow: (flow: string) => {
+        safariOpenDuring[flow] = isSafariOpen;
+        steps.push(flow);
       },
-      sleep: () => {
-        events.push('settle');
-      },
+      settle: () => steps.push('settle'),
+      log: () => {},
     },
-    WARMUP_URL,
-    HOST_APP_ID,
-  );
-  return { events, flows };
+  };
 }
 
-describe('extension setup order', () => {
-  // A live Safari writes its stale extension state over the access Settings just granted.
-  it('has Safari closed during every setup flow', () => {
-    expect(fakeDevice().flows).toEqual([
-      { flow: '00-enable-extension', isSafariRunning: false },
-      { flow: '01-host-app-hide-content', isSafariRunning: false },
-    ]);
+describe('runSetupSteps', () => {
+  it('keeps Safari closed while a setup flow changes what Safari or Movar stores', () => {
+    const device = recordingDevice();
+    runSetupSteps(device.actions, 'https://warmup.example/');
+    expect(device.safariOpenDuring).toEqual({
+      '00-enable-extension': false,
+      '01-host-app-hide-content': false,
+    });
   });
 
-  it('lets Safari run the extension once before the host app changes a setting', () => {
-    expect(fakeDevice().events).toEqual([
+  it('lets the extension finish its first run in Safari before the host app changes a setting', () => {
+    const device = recordingDevice();
+    runSetupSteps(device.actions, 'https://warmup.example/');
+    expect(device.steps).toEqual([
       '00-enable-extension',
-      WARMUP_URL,
+      'open https://warmup.example/',
       'settle',
       '01-host-app-hide-content',
+      'close host app',
     ]);
   });
 });

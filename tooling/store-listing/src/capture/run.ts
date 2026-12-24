@@ -35,7 +35,7 @@ import { freePort, startMockProxy } from './mock-proxy';
 import type { MockProxy } from './mock-proxy';
 import { createLifecycle } from './lifecycle';
 import { manualProxyInstructions } from './proxy-state';
-import { SAFARI_BUNDLE_ID, setUpExtension } from './setup';
+import { runSetupSteps } from './setup';
 import { log } from './sh';
 import { pointSystemProxyAt } from './system-proxy';
 import * as sim from './simulator';
@@ -152,23 +152,28 @@ function runSetupFlow(device: sim.ThrowawaySim, flow: string): void {
   }
 }
 
+const SAFARI = 'com.apple.mobilesafari';
+
+/** Both setup flows, in the order `setup.ts` holds them to. */
 function runSetupFlows(device: sim.ThrowawaySim, warmupUrl: string): void {
-  setUpExtension(
+  runSetupSteps(
     {
-      terminate: (bundleId) => {
-        sim.terminate(device, bundleId);
+      closeSafari: () => {
+        sim.terminate(device, SAFARI);
+      },
+      openInSafari: (url) => {
+        sim.openUrl(device, url);
+      },
+      closeHostApp: () => {
+        sim.terminate(device, BUNDLE_ID);
       },
       runFlow: (flow) => {
         runSetupFlow(device, flow);
       },
-      openUrl: (url) => {
-        log('▸ warm-up: Safari first run for the extension');
-        sim.openUrl(device, url);
-      },
-      sleep: sleepSync,
+      settle: sleepSync,
+      log,
     },
     warmupUrl,
-    BUNDLE_ID,
   );
 }
 
@@ -200,7 +205,7 @@ async function captureShot(
 ): Promise<Captured> {
   log(`▸ shot ${shot.id}`);
   assertProxyAlive(proxy, `before shot "${shot.id}"`);
-  sim.terminate(device, SAFARI_BUNDLE_ID);
+  sim.terminate(device, SAFARI);
   sim.closeSafariTabs(device);
   sim.openUrl(device, shot.url);
   const reached = runFlow(device.udid, shot.flow, shot.env, debugDir);

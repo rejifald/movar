@@ -93,21 +93,20 @@ test.describe('extension popup — behavior', () => {
     extensionId,
     serviceWorker,
   }) => {
-    // Freeze the popup-page clock at a fixed epoch so the persisted
-    // `pausedUntil` is an exact value, not "≥ now + 1h with a margin
-    // that absorbs wall-clock drift". `clockTime` is threaded into
-    // openPopup so the install happens BEFORE navigation — pause.ts
-    // reads Date.now() inside the popup tab, and clock.install only
-    // takes effect for code loaded after install.
+    // Freeze `Date.now()` in the popup page at a fixed epoch so the persisted
+    // `pausedUntil` is an exact value, not "≥ now + 1h with a margin that
+    // absorbs wall-clock drift". `openPopup` does it with an init script that
+    // runs before navigation and touches this page only; Playwright's clock API
+    // acts on every tab in the context and flaked on CI (#585).
     //
     // Why a FUTURE epoch (and not "any stable past epoch"): pauseFor
     // also calls `chrome.alarms.create('movar:resume', { when: until })`
-    // where `until = fixedNow + 1h`. The alarms API runs in the SW
-    // context, whose `Date.now()` is the real wall-clock (Playwright's
-    // clock freeze is page-scoped). If `until < SW.Date.now()` Chrome
-    // fires the alarm immediately, the SW's onAlarm handler calls
-    // resume(), and resume() nulls `pausedUntil` — by the time this
-    // test reads storage, the value would be `null`. Pinning fixedNow
+    // where `until = fixedNow + 1h`. The alarm is scheduled against the real
+    // wall-clock, which the SW's `Date.now()` also reads (the freeze is
+    // page-scoped). If `until` is already past, Chrome fires the alarm
+    // immediately, the SW's onAlarm handler calls resume(), and resume() nulls
+    // `pausedUntil` — by the time this test reads storage, the value would be
+    // `null`. Pinning fixedNow
     // ~978 years past today keeps `until` comfortably future for the
     // foreseeable life of this test; bump again if it ever starts
     // approaching real wall-clock.
@@ -129,7 +128,7 @@ test.describe('extension popup — behavior', () => {
     // re-renders.
     await expect(page.getByRole('button', { name: 'Resume now' })).toBeVisible();
 
-    // Persistence assertion: with the page clock frozen at `fixedNow`,
+    // Persistence assertion: with `Date.now()` frozen at `fixedNow`,
     // pauseFor('1h') writes exactly `fixedNow + 60*60*1000`. Strict
     // equality (not ≥) catches a regression that mis-computes the
     // duration by 30 min or 24 h.

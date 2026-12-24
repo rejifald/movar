@@ -25,4 +25,19 @@ export default [
       'no-console': 'off',
     },
   },
+  {
+    // The extension opens its own tab (onboarding, on install), so these specs
+    // share a browser context with a tab they do not control (#585).
+    files: ['src/fixtures/**/*.ts', 'src/offline/**/*.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          property: 'clock',
+          message:
+            "Playwright's clock acts on every tab of the context and throws if one is still loading (#585). Replace Date.now in the one page with page.addInitScript, as openPopup does.",
+        },
+      ],
+    },
+  },
 ];

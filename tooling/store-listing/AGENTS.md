@@ -20,11 +20,12 @@ extension and Movar.app from the checked-out commit and runs every capture unatt
 `store-listing-desktop-<browser>-<locale>`), `capture-mac` (Safari, uk + en, artifact
 `store-listing-desktop-safari`). No manual step anywhere; a run that cannot assert a shot's state
 fails instead of writing it. `frame` and `frame-desktop` frame what was captured, then `propose`
-(dispatch only) places every framed set with `src/publish/place.ts` and opens a PR:
+(dispatch only) places every framed set with `src/publish/place.ts`, pushes a
+`listing/refresh-<run id>` branch and links a pre-filled PR from the run summary:
 `app-store/{iphone-6.9,ipad-13,mac}/<locale>` (the Mac host-app shots 05–07 stay),
 `firefox/<locale>` (AMO), `chrome/<locale>` (the Chrome bundle), and the movar.fyi drum WebPs. Review
-the contact sheets in the run's artifacts before merging; the PR is opened with `GITHUB_TOKEN`,
-so close and reopen it to run CI.
+the contact sheets in the run's artifacts before merging; you open the PR from that link, which
+starts CI.
 
 ```sh
 pnpm --filter @movar/store-listing check:mock-scenes         # real extension (Chromium) vs the mock pages
@@ -124,8 +125,12 @@ machine you own, then pass `--local-proxy-already-set`.
   build has no App Group container, so the host-app setting never reaches the extension.
 - **Safari runs once before the host-app setting changes.** On the extension's first launch its
   install initialiser can race the adoption of a host-app change and write the defaults over it,
-  so content hiding ends up off and no curtain appears. `runSetupFlows` opens a served page and
+  so content hiding ends up off and no curtain appears. `runSetupSteps` opens a served page and
   waits 20 s between the two setup flows.
+- **Safari is closed while Settings enables the extension.** A Safari left open by the before pass
+  writes its own copy of `Extensions.plist` back and can undo the "Allow" Settings just stored.
+  The enable flow still passes; the next shot fails with Safari's «Запитано додатковий дозвіл»
+  banner on the page. `runSetupSteps` in `src/capture/setup.ts` closes it first.
 - iOS 26 Settings switches ignore taps on their labels; flows tap them by position. The host
   app's content toggle has no accessibility identifier yet.
 - **Flow budgets are sized for CI, not a fast Mac:** one hierarchy read takes ~10 s on the macOS

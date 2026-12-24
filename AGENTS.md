@@ -142,9 +142,7 @@ Each member: `package.json` (private, `type: module`, libs map `main`/`types`/`e
 - **Don't commit or push unless asked.** Release ritual: every behaviour-changing PR
   carries a changeset (`pnpm changeset`). To cut a version, branch
   `release/extension-vX.Y.Z` and run `pnpm version:packages` (= `changeset version`
-  - format) **by hand** — the `Version` workflow that used to open the
-    `chore: version packages` PR is broken (`GitHub Actions is not permitted to create
-or approve pull requests`), so nothing bumps the version for you. The same PR
+  - format) **by hand** — no workflow bumps the version for you. The same PR
     hand-bumps Safari's `MARKETING_VERSION` and fills in the bilingual (uk + en)
     block that `version:packages` scaffolds in
     `apps/extension/store-assets/RELEASE-NOTES.md` — those notes feed the App

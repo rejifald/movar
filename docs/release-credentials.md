@@ -137,40 +137,13 @@ use `pnpm --filter @movar/extension build:safari:app` (development-signed macOS
 build — it needs a team, because the App Group entitlement is profile-restricted;
 see [safari-deploy.md](./safari-deploy.md) § "Local build").
 
-## Changesets version PR — `CHANGESETS_TOKEN` (optional)
-
-The **Version** workflow
-([`.github/workflows/changesets.yml`](../.github/workflows/changesets.yml)) opens
-a `chore: version packages` PR whenever pending changesets land on `main` (see
-[Cutting a release](#cutting-a-release) below). It runs on the built-in
-`GITHUB_TOKEN` out of the box, with one caveat:
-
-> A PR opened by `GITHUB_TOKEN` does **not** trigger `on: pull_request` workflows
-> (GitHub's anti-recursion rule). So CI and the **metrics-gate** never run on the
-> version PR, and the branch ruleset's required checks stay pending — leaving it
-> unmergeable.
-
-To let the version PR run its checks, add a token that isn't the built-in one:
-
-1. Create a **fine-grained PAT** (Settings → Developer settings → Fine-grained
-   tokens) scoped to this repo with **Contents: Read and write** and **Pull
-   requests: Read and write**. A GitHub App installation token works too.
-2. Store it as the repo secret **`CHANGESETS_TOKEN`**:
-
-   ```sh
-   gh secret set CHANGESETS_TOKEN
-   ```
-
-The workflow prefers `CHANGESETS_TOKEN` and falls back to `GITHUB_TOKEN`. Without
-it you can still merge the version PR by re-triggering its checks by hand (close
-→ reopen the PR).
-
 ## Cutting a release
 
 Versions and changelogs are managed by **Changesets**. Each behavior-changing PR
 carries a changeset (`pnpm changeset`).
 
-Cutting the release is one command plus one piece of writing:
+Cutting the release is one command plus one piece of writing, on a branch you
+push and open a PR from yourself (no workflow opens it):
 
 ```sh
 git checkout -b release/extension-v1.3.0

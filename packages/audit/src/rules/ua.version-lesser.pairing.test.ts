@@ -246,8 +246,48 @@ describe('ua/state-language-version-lesser', () => {
       }),
     ];
     const result = resultFor(RULE, networkEvidence(pages));
-    expect(result.findings.map((finding) => finding.summary)).toEqual([]);
+    expect(result.findings.map((finding) => finding.verdict)).toEqual(['info']);
+    expect(result.findings[0]?.summary).toContain(
+      'https://example.com.ua/uk/, https://example.com.ua/uk/about.',
+    );
+    expect(result.findings[0]?.summary).toMatch(/against ru passes only by crediting/);
     expect(result.verdict).toBe('pass');
+  });
+
+  it('reports no credit when the collected Ukrainian pages were already enough', () => {
+    const pages = [
+      pageIn('uk-1', '/uk/', 'uk'),
+      pageIn('ru-1', '/ru/', 'ru', {
+        document: makeDocument({
+          htmlLang: 'ru',
+          alternates: [
+            { hreflang: 'uk', href: 'https://example.com.ua/uk/missing', source: 'link' },
+          ],
+        }),
+      }),
+    ];
+    const result = resultFor(RULE, networkEvidence(pages));
+    expect(result.verdict).toBe('pass');
+    expect(result.findings).toEqual([]);
+  });
+
+  it('keeps the fail for one language and reports the credit that saved another', () => {
+    const pages = [
+      pageIn('en-1', '/en/', 'en', {
+        document: makeDocument({
+          htmlLang: 'en',
+          alternates: [{ hreflang: 'uk', href: 'https://example.com.ua/uk/', source: 'link' }],
+        }),
+      }),
+      pageIn('ru-1', '/ru/', 'ru'),
+      pageIn('ru-2', '/ru/about', 'ru'),
+    ];
+    const result = resultFor(RULE, networkEvidence(pages));
+    expect(result.verdict).toBe('fail');
+    expect(result.findings.map((finding) => finding.verdict)).toEqual(['fail', 'info']);
+    expect(result.findings[0]?.summary).toMatch(/2 version\(s\) declaring ru/);
+    expect(result.findings[1]?.summary).toMatch(/against en passes only by crediting/);
+    expect(result.findings[1]?.summary).toContain('https://example.com.ua/uk/.');
   });
 
   it.each([

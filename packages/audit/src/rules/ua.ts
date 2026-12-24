@@ -193,21 +193,57 @@ function declaredServedLanguage(doc: DocumentEvidence): string | null {
   return tag === null ? null : declaredLanguageOf(tag);
 }
 
+/** One place the page's markup declares a Ukrainian version. */
+interface UkrainianDeclaration {
+  /** The declared target, verbatim; a picker entry may have none. */
+  readonly href: string | null;
+  /** What names the entry in a report when its `href` declares no target. */
+  readonly label: string;
+}
+
 /**
- * Does this page declare a Ukrainian version *anywhere* — an hreflang
- * alternate, a picker option, or a link target? Deliberately excludes the
- * page's own `<html lang>`: that is what {@link declaredServedLanguage}
- * answers, and conflating the two would make "declared" trivially true
- * whenever "served" already is.
+ * Every place this page declares a Ukrainian version — an hreflang alternate, a
+ * link target, or a picker option. Deliberately excludes the page's own
+ * `<html lang>`: that is what {@link declaredServedLanguage} answers, and
+ * conflating the two would make "declared" trivially true whenever "served"
+ * already is.
  */
-function declaresUkrainianVersion(doc: DocumentEvidence): boolean {
-  const altUk = doc.alternates.some((alt) => declaredLanguageOf(alt.hreflang) === UK);
-  const linkUk = doc.links.some(
-    (link) => link.hreflang !== undefined && declaredLanguageOf(link.hreflang) === UK,
-  );
-  const pickerUk =
-    doc.picker?.options.some((option) => normalizeLanguageCode(option.label) === UK) ?? false;
-  return altUk || linkUk || pickerUk;
+function ukrainianDeclarations(doc: DocumentEvidence): readonly UkrainianDeclaration[] {
+  const alternates = doc.alternates
+    .filter((alt) => declaredLanguageOf(alt.hreflang) === UK)
+    .map((alt) => ({ href: alt.href, label: `an hreflang="${alt.hreflang}" ${alt.source} entry` }));
+  const links = doc.links
+    .filter((link) => link.hreflang !== undefined && declaredLanguageOf(link.hreflang) === UK)
+    .map((link) => ({ href: link.href, label: `the link at ${link.nodePath}` }));
+  const options = (doc.picker?.options ?? [])
+    .filter((option) => normalizeLanguageCode(option.label) === UK)
+    .map((option) => ({ href: option.href, label: `the picker entry "${snippet(option.label)}"` }));
+  return [...alternates, ...links, ...options];
+}
+
+/** A declaration as a report names it: its target, or the entry when it has none. */
+function declarationName(page: PageEvidence, { href, label }: UkrainianDeclaration): string {
+  return href !== null && declaredLocator(page, href) !== null ? href : label;
+}
+
+/**
+ * The `info` `ua/state-language-absent` publishes when it passes on declarations
+ * alone. It states what was credited and not checked, and nothing about the site.
+ */
+function uncheckedDeclarationInfo(
+  page: PageEvidence,
+  declarations: readonly UkrainianDeclaration[],
+): FindingDraft {
+  const names = new Set(declarations.map((declaration) => declarationName(page, declaration)));
+  return {
+    grounding: DECLARED,
+    verdict: INFO,
+    subject: subjectOf(page),
+    evidence: [pageRef(page)],
+    summary:
+      'This page declares a Ukrainian version that this run did not collect, so it was not ' +
+      `checked. Credited on the declaration alone: ${[...names].join(', ')}.`,
+  };
 }
 
 const WORD_SPLIT_PATTERN = /[^\p{L}\p{N}]+/u;
@@ -431,9 +467,14 @@ const stateLanguageAbsent: PackRule<'page'> = {
   run(ctx) {
     const signals = determineMarket(ctx.page);
     if (signals.length === 0) return notApplicable(MARKET_NOT_DETERMINED);
-    if (declaresUkrainianVersion(ctx.page.document)) return pass();
-    const served = declaredServedLanguage(ctx.page.document);
-    if (served === UK) return pass();
+    if (servesUkrainian(ctx.page)) return pass();
+    const declarations = ukrainianDeclarations(ctx.page.document);
+    if (declarations.length > 0) {
+      const collected = declarations.some(
+        ({ href }) => href !== null && resolveTargetPage(ctx.pages, ctx.page, href) !== null,
+      );
+      return collected ? pass() : findings(uncheckedDeclarationInfo(ctx.page, declarations));
+    }
     return findings(
       notDefaultUkrainianFail(
         ctx.page,
@@ -459,7 +500,7 @@ const stateLanguageNotDefault: PackRule<'page'> = {
   run(ctx) {
     const signals = determineMarket(ctx.page);
     if (signals.length === 0) return notApplicable(MARKET_NOT_DETERMINED);
-    if (!declaresUkrainianVersion(ctx.page.document)) return notApplicable(NO_UK_DECLARED);
+    if (ukrainianDeclarations(ctx.page.document).length === 0) return notApplicable(NO_UK_DECLARED);
 
     const tag = presentLang(ctx.page.document.htmlLang);
     if (tag !== null) {
@@ -702,8 +743,8 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
 }
 
 /**
- * Does this page declare a Ukrainian counterpart that names a target the run
- * did not collect?
+ * The Ukrainian counterparts this page declares whose targets the run did not
+ * collect, as the hrefs it declares.
  *
  * The href must **parse to a locator**. `href="#"` and `href=""` declare no
  * target at all — `declaredLocator`'s own doc says so — and reading that `null`
@@ -714,12 +755,17 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
  * `--follow` that was not passed — and the site's own markup
  * asserts the version exists. Probing the href to check is precisely what this
  * pack may not do, so the claim is credited rather than counted against the
- * site. Deliberately narrower than {@link declaresUkrainianVersion}: an
+ * site. Deliberately narrower than {@link ukrainianDeclarations}: an
  * hreflang alternate declares *this page's* counterpart, while a picker option
  * is site-wide chrome that would credit every version on any site with a
  * language menu.
  *
- * **The dangling href may go unreported on an ordinary network run.**
+ * **The credit is reported, not silent.** Where it is what keeps a rule from
+ * failing — here, and in `ua/state-language-absent`, which passes on a declared
+ * Ukrainian version for the same reason — the rule reads `pass` and carries an
+ * `info` naming what was credited and not checked.
+ *
+ * **Why the dangling href itself may go unreported on an ordinary network run.**
  * `core/hreflang-target-unresolvable` needs `traversal`, which network evidence
  * only carries when some page was reached as a declared target — so a run whose
  * declared targets all dangle, or which never followed them at all, produces no
@@ -727,12 +773,10 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
  * lifts the gate for the whole bundle, and the ubiquitous self-referential
  * `<link rel="alternate" hreflang="en" href="/">` is one, so the hole is
  * narrower than it looks — but it is not closed, and a fabricated `uk`
- * alternate on a page that declares nothing else still goes unremarked. That is
- * a deliberate, documented cost: the alternative is failing every site whose
+ * alternate on a page that declares nothing else draws no `fail` — only the
+ * `info`. That is a deliberate, documented cost: the alternative is failing every site whose
  * Ukrainian pages merely fell outside the crawl budget, and a missed violation
- * is recoverable where a false accusation carrying a statute is not. The same
- * hole is already load-bearing in `ua/state-language-absent`, which passes on a
- * declared-but-unverified Ukrainian alternate for the same reason.
+ * is recoverable where a false accusation carrying a statute is not.
  *
  * A target that answers **404** dangles in exactly that sense — but only since
  * `createPageSet` began refusing an error document on its status. While the
@@ -744,13 +788,18 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
  * target resolves, and a self-referential alternate usually does, that rule
  * reports the fabrication as a `fail` reading "returned a 404 response".
  */
-function declaresUncollectedUkrainian(page: PageEvidence, pages: readonly PageEvidence[]): boolean {
-  return page.document.alternates.some(
-    (alternate) =>
-      alternateLanguage(alternate) === UK &&
-      declaredLocator(page, alternate.href) !== null &&
-      resolveTargetPage(pages, page, alternate.href) === null,
-  );
+function uncollectedUkrainianHrefs(
+  page: PageEvidence,
+  pages: readonly PageEvidence[],
+): readonly string[] {
+  return page.document.alternates
+    .filter(
+      (alternate) =>
+        alternateLanguage(alternate) === UK &&
+        declaredLocator(page, alternate.href) !== null &&
+        resolveTargetPage(pages, page, alternate.href) === null,
+    )
+    .map((alternate) => alternate.href);
 }
 
 function servesUkrainian(page: PageEvidence): boolean {
@@ -794,14 +843,25 @@ interface UkrainianCoverage {
   readonly served: number;
   readonly credited: number;
   readonly total: number;
+  /** The pages `credited` counts, and the uncollected targets they name. */
+  readonly creditedPages: readonly PageEvidence[];
+  readonly creditedHrefs: readonly string[];
 }
 
 function ukrainianCoverage(pages: readonly PageEvidence[]): UkrainianCoverage {
   const served = pages.filter((page) => servesUkrainian(page)).length;
-  const credited = pages.filter(
-    (page) => !servesUkrainian(page) && declaresUncollectedUkrainian(page, pages),
-  ).length;
-  return { served, credited, total: served + credited };
+  const claims = pages
+    .filter((page) => !servesUkrainian(page))
+    .map((page) => ({ page, hrefs: uncollectedUkrainianHrefs(page, pages) }))
+    .filter((claim) => claim.hrefs.length > 0);
+  const credited = claims.length;
+  return {
+    served,
+    credited,
+    total: served + credited,
+    creditedPages: claims.map((claim) => claim.page),
+    creditedHrefs: [...new Set(claims.flatMap((claim) => claim.hrefs))],
+  };
 }
 
 /** Names the Ukrainian side by what it actually rests on — collected pages, and credited claims. */
@@ -812,14 +872,38 @@ function describeUkrainianCoverage(coverage: UkrainianCoverage): string {
     : `${servedClause} and ${coverage.credited} page(s) naming a Ukrainian counterpart this run did not collect`;
 }
 
+/**
+ * The `info` for the languages whose version count passes only because of the
+ * credit: one for the site, however many languages that covers.
+ */
+function creditedCoverageInfo(
+  languages: readonly string[],
+  coverage: UkrainianCoverage,
+): FindingDraft {
+  return {
+    grounding: DECLARED,
+    verdict: INFO,
+    subject: {},
+    evidence: coverage.creditedPages.map((page) => pageRef(page)),
+    summary:
+      `This run did not collect the Ukrainian version that ${coverage.credited} page(s) declare, ` +
+      `so it was not checked. The version count against ${languages.join(', ')} passes only by ` +
+      `crediting these declared targets: ${coverage.creditedHrefs.join(', ')}.`,
+  };
+}
+
 /** Sitewide: does the state-language version cover fewer of the collected versions than some other language? */
 function versionCountFindings(pages: readonly PageEvidence[]): readonly FindingDraft[] {
   const versions = versionsOf(pages);
   const counts = countOtherLanguageVersions(versions);
   const coverage = ukrainianCoverage(pages);
   const drafts: FindingDraft[] = [];
+  const passedOnCredit: string[] = [];
   for (const [language, count] of counts) {
-    if (coverage.total >= count) continue;
+    if (coverage.total >= count) {
+      if (coverage.served < count) passedOnCredit.push(language);
+      continue;
+    }
     drafts.push({
       grounding: DECLARED,
       verdict: FAIL,
@@ -836,6 +920,7 @@ function versionCountFindings(pages: readonly PageEvidence[]): readonly FindingD
         `${describeUkrainianCoverage(coverage)}. ${UA_VOLUME_PARITY_CLAUSE}.`,
     });
   }
+  if (passedOnCredit.length > 0) drafts.push(creditedCoverageInfo(passedOnCredit, coverage));
   return drafts;
 }
 

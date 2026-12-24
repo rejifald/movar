@@ -4,14 +4,14 @@
     "score": 81,
     "grade": "B"
   },
-  "loc": 67612,
+  "loc": 67741,
   "suppressions": {
     "eslint": 53,
     "fallow": 22
   },
   "coverage": {
     "lines": 98,
-    "branches": 93.3
+    "branches": 93.4
   },
   "bundle": {
     "contentKb": 49

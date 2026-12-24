@@ -666,7 +666,7 @@ struct AuditReportView: View {
             byFamily[family]?.append(
                 AuditRuleGroup(
                     rule: rule, verdict: Self.worstVerdict(findings), findings: findings,
-                    title: title(for: rule)))
+                    title: title(for: rule, findings: findings)))
         }
 
         // Tie-broken on first-seen position, because `sorted(by:)` is not stable
@@ -690,11 +690,17 @@ struct AuditReportView: View {
             }
     }
 
-    /// The rule's title in the reader's language, falling back to the kernel's.
+    /// The rule's title in the reader's language, falling back to the kernel's —
+    /// or its neutral headline, when everything in the card is unscored.
     ///
     /// A `Finding` carries only its rule ID; the English title lives on the
     /// matching `RuleResult`.
-    private func title(for rule: String) -> String {
+    private func title(for rule: String, findings: [Finding]) -> String {
+        if findings.allSatisfy(\.verdict.isObserved),
+            let neutral = HostStrings.auditUnscoredRuleTitle(rule)
+        {
+            return neutral
+        }
         let english = report.results.first { $0.rule == rule }?.title ?? rule
         return HostStrings.auditRuleTitle(rule) ?? english
     }
@@ -922,8 +928,15 @@ struct AuditRuleRow: View {
         }
     }
 
+    /// A rule title states the failure, so a row whose findings are all
+    /// unscored takes the neutral headline, as its card does.
     private var title: String {
-        HostStrings.auditRuleTitle(result.rule) ?? result.title
+        if !result.findings.isEmpty, result.findings.allSatisfy(\.verdict.isObserved),
+            let neutral = HostStrings.auditUnscoredRuleTitle(result.rule)
+        {
+            return neutral
+        }
+        return HostStrings.auditRuleTitle(result.rule) ?? result.title
     }
 
     /// Why a rule landed where it did, in the reader's language.

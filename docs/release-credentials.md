@@ -179,7 +179,17 @@ place developer voice is the right register.
 
 The same PR also bumps Safari's `MARKETING_VERSION` in
 `apps/extension/safari/Movar/Movar.xcodeproj` (see
-[docs/safari-deploy.md](safari-deploy.md)). Merge it, then tag and publish:
+[docs/safari-deploy.md](safari-deploy.md)). Merge it.
+
+Then check that GitHub's settings still match the repo, above all the `production`
+reviewers that gate every store job. Nothing else looks for drift: CI has no rights to
+read these settings.
+
+```sh
+pnpm repo:settings check   # must exit 0; it prints each difference otherwise
+```
+
+Then tag and publish:
 
 ```sh
 git tag extension-v1.3.0        # must equal apps/extension/package.json `version`
@@ -244,15 +254,19 @@ approves the deployment. The `prepare` job is deliberately **not** in the
 environment, so the build + validate + audit suite (and every dry-run) still
 runs unattended — only the four submitting jobs pause.
 
-The protection only takes effect once the Environment exists with reviewers —
-the `environment:` key in the workflow is config-as-code, but the reviewer list
-lives in repo settings and is **not** created by this repo. One-time setup:
+The protection only takes effect while the Environment has reviewers on GitHub. They
+are recorded in
+[`.github/settings/environments.json`](../.github/settings/environments.json), and the
+owner applies that file with their own `gh` login:
 
-1. **Repo Settings → Environments → New environment**, name it `production`.
-2. Tick **Required reviewers** and add the maintainer(s) who must approve a
-   store submission.
-3. (Optional) Restrict the environment to the release branches/tags under
-   **Deployment branches and tags**.
+```sh
+pnpm repo:settings check         # does GitHub match the files?
+pnpm repo:settings apply --yes   # make it match; creates the environment if it is missing
+```
+
+To add a reviewer, change the file in a PR and apply it after the merge, not in the
+dashboard: the next `check` reports a dashboard edit as drift. How the files work:
+[`.github/settings/README.md`](../.github/settings/README.md).
 
 Tradeoff: every real release now needs a manual approval click per store. That
 pause is intentional — it is the only point at which a human confirms "yes,

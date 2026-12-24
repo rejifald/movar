@@ -121,7 +121,14 @@ export async function collectNetwork(options: NetworkCollectOptions): Promise<Ev
   return {
     schemaVersion: EVIDENCE_SCHEMA_VERSION,
     // Stamped from the probes as well as the flag, so read last of all.
-    source: { kind: 'network', vantage, probes, robots, cookies: cookiePostureOf(options, probes) },
+    source: {
+      kind: 'network',
+      vantage,
+      probes,
+      robots,
+      cookies: cookiePostureOf(options, probes),
+      requestedUrls: [options.url],
+    },
     collectedAt: options.now ?? new Date().toISOString(),
     collector: { id: COLLECTOR_ID, version: '1' },
     pages: pages.pages(),

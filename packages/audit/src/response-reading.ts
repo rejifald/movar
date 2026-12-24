@@ -18,9 +18,9 @@
 
 import { declaredLanguageOf, presentLang } from './bcp47';
 import type { Classifier } from './classifier';
-import type { PageEvidence, ProbeEvidence } from './evidence';
+import type { EvidenceSource, PageEvidence, ProbeEvidence } from './evidence';
 import type { Denominator, FindingDraft, Via } from './finding';
-import { targetPages } from './locator';
+import { targetPages, tryUrl } from './locator';
 import { dominantSampleLanguage } from './text-samples';
 import { normalizeBCP47 } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
@@ -178,6 +178,32 @@ export function servingConditions(
   return answered.some((probe) => isDefaultRequest(probe)) ? 'default' : 'conditional';
 }
 
+/** One spelling per request. The query stays, since `?lang=en` asks for another page. */
+function requestUrl(value: string): string {
+  const url = tryUrl(value);
+  if (url === null) return value;
+  url.hash = '';
+  return url.href;
+}
+
+/**
+ * The probes that asked for a URL the run was told to audit, rather than for
+ * one it found by following a declared link. Only these can show what **loads
+ * by default**: following the link to `/en/` states no preference either, and
+ * rightly gives English.
+ *
+ * Matched on the URL asked for, so a homepage that redirects still counts. A
+ * bundle that does not record its requested URLs gives every probe.
+ */
+export function auditedProbes(
+  source: EvidenceSource,
+  probes: readonly ProbeEvidence[],
+): readonly ProbeEvidence[] {
+  if (source.kind !== 'network' || source.requestedUrls === undefined) return probes;
+  const requested = new Set(source.requestedUrls.map((url) => requestUrl(url)));
+  return probes.filter((probe) => requested.has(requestUrl(probe.url)));
+}
+
 /* -------------------------------------------------------------------------- */
 /* What following a declared link gives                                        */
 /* -------------------------------------------------------------------------- */
@@ -189,6 +215,9 @@ export function servingConditions(
  * Collection order must not choose between them. A URL that negotiates holds
  * one page per answer, and a run that sent `Accept-Language: en` first — or
  * whose no-preference request failed — holds the English one first.
+ *
+ * Takes every probe, not {@link auditedProbes}: the request that followed the
+ * link is exactly the one that shows where it leads.
  */
 export function pagesBehindLink(
   pages: readonly PageEvidence[],

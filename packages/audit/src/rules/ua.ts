@@ -41,8 +41,10 @@
  * **"By default" is a claim about a request, not about a page.** A run asks one
  * URL several times and keeps every answer as a page, so both of those rules
  * and `ua/state-language-not-default-by-ip` judge only responses to a request
- * that stated no preference and carried no cookies (`../response-reading`).
- * Accusing a page the site served because it was asked for English is the false
+ * that stated no preference and carried no cookies (`../response-reading`), and
+ * only at a URL the run was asked to audit: following a declared link to `/en/`
+ * states no preference and rightly gives English. Accusing a page the site
+ * served because it was asked for English, by header or by link, is the false
  * statutory accusation this pack exists to refuse.
  *
  * `ua/state-language-not-default` is the pack's one hybrid rule: it prefers
@@ -89,6 +91,7 @@ import { nodeRef, pageRef, subjectOf } from '../finding';
 import { alternateLanguage } from '../inventory';
 import type { DeclaredReading } from '../response-reading';
 import {
+  auditedProbes,
   declaredByVantage,
   declaredPageLanguage,
   findingForEvery,
@@ -158,6 +161,9 @@ const NO_DEFAULT_LANGUAGE_DETERMINABLE =
 const NOT_A_DEFAULT_RESPONSE =
   'every request answered with this page stated a language preference or carried cookies, so it is ' +
   'not evidence of what loads by default';
+const ONLY_BEHIND_A_LINK =
+  'this run got this page without stating a preference only by following a declared link, so it is ' +
+  'not evidence of what loads by default at the URL under audit';
 const UNKNOWN_CONDITIONS =
   'no request this run can adjudicate was answered with this page, so whether it loads by default ' +
   'is not known';
@@ -165,7 +171,7 @@ const PAGE_NOT_UK_SERVING =
   'the page itself does not declare Ukrainian (<html lang> is not uk) — nothing to compare its interface chrome against';
 const NO_CHROME_TEXT_SAMPLED = 'no navigation, header, or footer text was sampled on this page';
 const NO_COMPARABLE_VANTAGE =
-  'no single URL gave more than one vantage a default response that declares its language';
+  'no URL under audit gave more than one vantage a default response that declares its language';
 
 const MIN_COMPARABLE_VANTAGES = 2;
 const PERCENT_SCALE = 100;
@@ -212,15 +218,17 @@ function marketAppliesSitewide(pages: readonly PageEvidence[]): boolean {
 
 /**
  * Why a page rule about what loads by default does not apply to this page, or
- * `null` when it does. A run asks one URL several times, so a page may be only
- * what the site answers to a request for that language — and a statute about
- * the default accuses nobody on that.
+ * `null` when it does. A run asks one URL several times and may follow its
+ * declared links, so a page may be only what the site answers to a request for
+ * that language — and a statute about the default accuses nobody on that.
  */
 function defaultLoadingInapplicable(ctx: RuleContext<'page'>): string | null {
   if (determineMarket(ctx.page).length === 0) return MARKET_NOT_DETERMINED;
   const conditions = servingConditions(ctx.page, ctx.probes);
-  if (conditions === 'default') return null;
-  return conditions === 'conditional' ? NOT_A_DEFAULT_RESPONSE : UNKNOWN_CONDITIONS;
+  if (conditions === 'unknown') return UNKNOWN_CONDITIONS;
+  if (conditions === 'conditional') return NOT_A_DEFAULT_RESPONSE;
+  const audited = auditedProbes(ctx.evidence.source, ctx.probes);
+  return servingConditions(ctx.page, audited) === 'default' ? null : ONLY_BEHIND_A_LINK;
 }
 
 /** One place the page's markup declares a Ukrainian version. */
@@ -561,7 +569,7 @@ const stateLanguageNotDefault: PackRule<'page'> = {
 // --- ua/state-language-not-default-by-ip --------------------------------------
 
 /**
- * Every URL's default responses, one reading per vantage. Keyed by the URL that
+ * Each URL's default responses, one reading per vantage. Keyed by the URL that
  * was **asked for**: a site that redirects each vantage to a different language
  * gives them different final URLs, and those are still answers to one question.
  */
@@ -629,7 +637,10 @@ const stateLanguageNotDefaultByIp: PackRule<'site'> = {
   run(ctx) {
     if (!marketAppliesSitewide(ctx.pages)) return notApplicable(MARKET_NOT_DETERMINED);
 
-    const comparable = [...defaultsByUrl(ctx.pages, ctx.probes)].filter(
+    // A site may send a Kyiv reader of `/en/` to the Ukrainian page and serve
+    // Berlin the English it asked for: a split behind a link is not one of defaults.
+    const audited = auditedProbes(ctx.evidence.source, ctx.probes);
+    const comparable = [...defaultsByUrl(ctx.pages, audited)].filter(
       ([, readings]) => readings.length >= MIN_COMPARABLE_VANTAGES,
     );
     if (comparable.length === 0) return notApplicable(NO_COMPARABLE_VANTAGE);

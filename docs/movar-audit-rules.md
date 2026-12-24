@@ -428,24 +428,30 @@ Ukrainian legal-entity block, `uk-UA` hreflang, a Ukrainian postal address. Unde
 reports which signals fired, so the applicability decision is auditable.
 
 **"Loads by default" means the [default response](./glossary.md#default-response)**: the answer
-to a request that stated no `Accept-Language` and carried no cookies. A run asks one URL several
-times and keeps each distinct answer as a page, so `ua/state-language-absent`,
+to a request that stated no `Accept-Language` and carried no cookies, at a URL the run was asked to
+audit. A run asks one URL several times, may follow the links it declares, and keeps each distinct
+answer as a page, so `ua/state-language-absent`,
 `ua/state-language-not-default` and `ua/state-language-not-default-by-ip` first ask which request
 a page answered:
 
-| Situation                                                                    | Rule                                  | Before                                     | Now                                                  |
-| ---------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
-| The page answered only requests that stated a preference or carried cookies  | `ua/state-language-not-default`       | `fail`, or `pass` if Ukrainian             | `not-applicable`, with that reason                   |
-| The page answered only requests that stated a preference or carried cookies  | `ua/state-language-absent`            | `fail`, or `pass` if Ukrainian or declared | `not-applicable`, with that reason                   |
-| No adjudicable probe names the page                                          | both of the above                     | `fail` or `pass`                           | `not-applicable`, conditions unknown                 |
-| One vantage got two languages by asking for them                             | `ua/state-language-not-default-by-ip` | `fail`                                     | Not compared                                         |
-| Two vantages stated preferences, and neither made a default request          | `ua/state-language-not-default-by-ip` | `fail` or `pass`                           | `not-applicable`                                     |
-| One body reached two vantages                                                | `ua/state-language-not-default-by-ip` | `not-applicable`                           | `pass`; with a third that disagrees, all three named |
-| One URL redirects each vantage to a different language                       | `ua/state-language-not-default-by-ip` | `not-applicable`                           | `fail`, naming the URL that was asked for            |
-| The first page collected at a counterpart's URL answered a stated preference | `ua/state-language-version-lesser`    | Volume measured against that page          | Volume measured against the default response         |
+| Situation                                                                     | Rule                                                        | Before                                             | Now                                                  |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------- |
+| The page answered only requests that stated a preference or carried cookies   | `ua/state-language-not-default`                             | `fail`, or `pass` if Ukrainian                     | `not-applicable`, with that reason                   |
+| The page answered only requests that stated a preference or carried cookies   | `ua/state-language-absent`                                  | `fail`, or `pass` if Ukrainian or declared         | `not-applicable`, with that reason                   |
+| No adjudicable probe names the page                                           | `ua/state-language-not-default`, `ua/state-language-absent` | `fail` or `pass`                                   | `not-applicable`, conditions unknown                 |
+| The run got the page with a default request only by following a declared link | `ua/state-language-not-default`                             | `fail`, or `pass` if Ukrainian                     | `not-applicable`, with that reason                   |
+| The run got the page with a default request only by following a declared link | `ua/state-language-absent`                                  | `fail`, or `pass` if Ukrainian or declared         | `not-applicable`, with that reason                   |
+| One vantage got two languages by asking for them                              | `ua/state-language-not-default-by-ip`                       | `fail`                                             | Not compared                                         |
+| Two vantages stated preferences, and neither made a default request           | `ua/state-language-not-default-by-ip`                       | `fail` or `pass`                                   | `not-applicable`                                     |
+| One body reached two vantages                                                 | `ua/state-language-not-default-by-ip`                       | `not-applicable`                                   | `pass`; with a third that disagrees, all three named |
+| One URL redirects each vantage to a different language                        | `ua/state-language-not-default-by-ip`                       | `not-applicable`                                   | `fail`, naming the URL that was asked for            |
+| Two vantages differ only at a declared link's URL, not at the URL under audit | `ua/state-language-not-default-by-ip`                       | `fail`, unless a redirect gave them different URLs | `not-applicable`                                     |
+| The first page collected at a counterpart's URL answered a stated preference  | `ua/state-language-version-lesser`                          | Volume measured against that page                  | Volume measured against the default response         |
 
-A default response that is not Ukrainian fails as before, whatever other requests the same page
-answered.
+A default response at an audited URL that is not Ukrainian fails as before, whatever other requests
+the same page answered, wherever that URL redirects, and whether or not a link declares the page too.
+Evidence written before `schemaVersion` 7 does not record which URLs were asked for, so there every
+default response is still judged, including one behind a declared link.
 
 The last row is one case of a wider rule: a declared link is judged by the default response at
 its target, never by whichever page the run collected there first. When the run holds no default

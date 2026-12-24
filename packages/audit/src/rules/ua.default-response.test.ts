@@ -48,6 +48,17 @@ function judge(
   return resultFor(rule, networkEvidence(pages, probes), COMPOSED_RULESET);
 }
 
+/** {@link judge}, on a bundle that records the home page as what it was asked to audit. */
+function judgeHome(
+  rule: string,
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): RuleResult {
+  const evidence = networkEvidence(pages, probes);
+  const source = { ...evidence.source, requestedUrls: [HOME] };
+  return resultFor(rule, { ...evidence, source }, COMPOSED_RULESET);
+}
+
 const NOT_DEFAULT = 'ua/state-language-not-default';
 const ABSENT = 'ua/state-language-absent';
 
@@ -100,6 +111,12 @@ describe('the two rules about what loads by default', () => {
       );
       expect(result.verdict).toBe('not-applicable');
       expect(result.notApplicableReason).toMatch(/no request this run can adjudicate/);
+    });
+
+    it('is not-applicable to a page only a followed link gave', () => {
+      const result = judgeHome(rule, [english], [asked('en', { url: `${HOME}en/` })]);
+      expect(result.verdict).toBe('not-applicable');
+      expect(result.notApplicableReason).toMatch(/only by following a declared link/);
     });
 
     it('fails a page the default request was answered with, whatever else it answered', () => {
@@ -197,5 +214,19 @@ describe('ua/state-language-not-default-by-ip', () => {
     );
     expect(result.verdict).toBe('fail');
     expect(result.findings[0]?.subject.url).toBe(HOME);
+  });
+
+  it('compares only what the audited URL gave, never a version behind a link', () => {
+    const pages = [pageAt('uk', 'uk'), pageAt('en', 'en', [], `${HOME}en/`)];
+    // Sending a Kyiv reader of `/en/` to the Ukrainian page withholds nothing from Berlin.
+    const linked = { url: `${HOME}en/` };
+    const split = [
+      asked('uk', from(VERIFIED_UA_VANTAGE, linked)),
+      asked('en', from(CLAIMED_DE_VANTAGE, linked)),
+    ];
+    expect(judgeHome(RULE, pages, split).verdict).toBe('not-applicable');
+    expect(judge(RULE, pages, split).verdict).toBe('fail');
+    const atHome = split.map((probe) => ({ ...probe, url: HOME }));
+    expect(judgeHome(RULE, pages, atHome).verdict).toBe('fail');
   });
 });

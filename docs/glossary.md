@@ -141,7 +141,9 @@ reports on sites from the outside rather than fixing them for one user. See
   serves by default or only its answer to `Accept-Language: en`.
 - <a id="default-response"></a>**Default response** — The response to a request that stated
   no language preference and carried no cookies, so the site alone chose the language. The
-  only response a claim about what "loads by default" may rest on.
+  only response a claim about what "loads by default" may rest on, and only at a URL the run
+  was asked to audit: following a declared link to `/en/` is a default request too, and rightly
+  gives English.
 - <a id="vantage"></a>**Vantage** — The network location an observation is made _from_:
   which egress IP, and therefore which country the site thinks you are in. Part of a
   finding's identity — the same rule can legitimately pass from one vantage and fail from

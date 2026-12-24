@@ -533,7 +533,7 @@ describe('ua/state-language-not-default-by-ip', () => {
     const result = resultFor(RULE, networkEvidence([pageA, pageB], probes));
     expect(result.verdict).toBe('not-applicable');
     expect(result.notApplicableReason).toBe(
-      'no single URL gave more than one vantage a default response that declares its language',
+      'no URL under audit gave more than one vantage a default response that declares its language',
     );
   });
 

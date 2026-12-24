@@ -24,6 +24,9 @@ import {
 // franc's real trigram tables out of the test. The spies are exposed directly
 // as the mocked exports, so a call into franc is a call we can assert on.
 //
+
+type DnrUpdate = Parameters<typeof browser.declarativeNetRequest.updateDynamicRules>[0];
+type DnrRule = NonNullable<DnrUpdate['addRules']>[number];
 // Created via `vi.hoisted` so they exist before any import triggers a mock
 // factory: `@movar/settings`'s settings migration now imports `@movar/lang-detect`
 // transitively, which evaluates the mock below earlier in the module graph than
@@ -238,6 +241,93 @@ describe('onStartup', () => {
     await vi.waitFor(() => {
       expect(currentRule()).toBeDefined();
     });
+  });
+
+  it('never runs two rule syncs at once when several triggers fire together', async () => {
+    // One worker wake fires the wake chain, onStartup and (Safari) a settings
+    // change together. Overlapping read-compare-write runs both try to add
+    // rule 1; Safari rejects the second with "Rule 1 does not have a unique ID".
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const store: DnrRule[] = [];
+    async function slowUpdate(update: DnrUpdate): Promise<void> {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const remove = new Set(update.removeRuleIds);
+        for (let i = store.length - 1; i >= 0; i--) {
+          if (remove.has(store[i]!.id)) store.splice(i, 1);
+        }
+        for (const rule of update.addRules ?? []) {
+          if (store.some((r) => r.id === rule.id)) {
+            throw new Error(`Rule ${rule.id} does not have a unique ID.`);
+          }
+          store.push(rule);
+        }
+      } finally {
+        inFlight--;
+      }
+    }
+    // Loosely typed on purpose: the real method's overloads include a
+    // void-returning callback form, which an async fake can't satisfy.
+    const update: ReturnType<typeof vi.spyOn> = vi.spyOn(
+      browser.declarativeNetRequest,
+      'updateDynamicRules',
+    );
+    update.mockImplementation(slowUpdate);
+    vi.spyOn(browser.declarativeNetRequest, 'getDynamicRules').mockImplementation(() =>
+      structuredClone(store),
+    );
+    await loadBackground();
+
+    await Promise.all([
+      fakeBrowser.runtime.onStartup.trigger(),
+      fakeBrowser.storage.sync.set({ [SETTINGS_KEY]: { ...defaultSettings, priority: ['uk'] } }),
+    ]);
+
+    await vi.waitFor(() => {
+      expect(store.filter((r) => r.id === RULE_ID)).toHaveLength(1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(maxInFlight).toBe(1);
+  });
+
+  it('suspends the redirect after a resync already in flight, not underneath it', async () => {
+    await loadBackground();
+    await vi.waitFor(() => {
+      expect(googleRedirectRule()).toBeDefined();
+    });
+    // Hold the next rule read open, so a resync sits between read and write.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Loosely typed for the same reason as `update` above.
+    const read: ReturnType<typeof vi.spyOn> = vi.spyOn(
+      browser.declarativeNetRequest,
+      'getDynamicRules',
+    );
+    const reads = read.mock.calls.length;
+    read.mockImplementationOnce(async () => {
+      await held;
+      return [];
+    });
+    await fakeBrowser.runtime.onStartup.trigger();
+    await vi.waitFor(() => {
+      expect(read.mock.calls.length).toBeGreaterThan(reads);
+    });
+
+    const sendResponse = vi.fn();
+    await triggerMessage(sendResponse, { type: 'movar:suspendGoogleRedirect' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sendResponse).not.toHaveBeenCalled();
+    release();
+
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalledWith(true);
+    });
+    expect(googleRedirectRule()).toBeUndefined();
   });
 
   it('removes a stale rule on startup when paused indefinitely', async () => {

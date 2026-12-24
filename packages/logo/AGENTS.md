@@ -10,7 +10,7 @@ a surface that needs it imports a file from here.
 | File                     | Shows                                     | Used for                                                            |
 | ------------------------ | ----------------------------------------- | ------------------------------------------------------------------- |
 | `head-free.svg`          | the head, no tile                         | any mark under 48 px; toolbar icon art; `icon.svg`; site header     |
-| `head-free-idle.svg`     | the head, idle                            | toolbar icon in the paused, off and exempt states                   |
+| `head-free-idle.svg`     | the head, idle                            | toolbar icon in the attention, paused, off and exempt states        |
 | `head-round-linen.svg`   | the head on a round linen tile            | a slot of 48 px or more that shows the file as it is; store icons   |
 | `head-tile-linen.svg`    | the head on a full-bleed linen tile       | a slot the system masks: app icon, Mac icon, `apple-touch-icon.png` |
 | `head-tile-umber.svg`    | the head on a full-bleed umber tile       | the app icon's dark slot                                            |

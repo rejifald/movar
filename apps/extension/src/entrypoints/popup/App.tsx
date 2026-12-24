@@ -10,7 +10,8 @@ import { cn } from '@movar/ui';
 import type { PauseState } from '../../lib/pause';
 import type { HiddenSummary } from '../../lib/messaging';
 import type { SiteAccess } from '../../lib/site-access';
-import { hostMatchesAllowlist } from '../../lib/host-match';
+import { SITE_REASONS, standDownFor } from '../../lib/stand-down';
+import type { StandDown, StandDownState } from '../../lib/stand-down';
 import { VersionLink } from '../../lib/version-link';
 import { StatusHeader, resolveHero } from './StatusHeader';
 import type { HeroState } from './StatusHeader';
@@ -118,7 +119,7 @@ export function App() {
 
   return (
     <I18nProvider
-      uiLanguage={uiLanguageFromPriority(controller.settings.priority)}
+      uiLanguage={uiLanguageFromPriority(controller.state.settings.priority)}
       browserUiLanguage={browser.i18n.getUILanguage()}
     >
       <PopupBody {...controller} />
@@ -128,11 +129,13 @@ export function App() {
 
 /** The popup's derived view state, computed once from the live snapshot. */
 export interface PopupView {
-  /** Active host is on the exempt (allowlist) list. */
+  /** Why Movar stands down on the active tab, or null when it works there. */
+  standDown: StandDown | null;
+  /** Active host is exempt, or turned off from the crash screen, whether or not
+   *  Movar is also paused or off everywhere. */
   exempt: boolean;
-  /** Resolved active-state hero, or null when paused/off (those build their own
-   *  view in StatusHeader). Drives the contextual blocked-site report. */
-  hero: HeroState | null;
+  /** The hero StatusHeader shows. Drives the contextual blocked-site report. */
+  hero: HeroState;
   /** Whether to offer the per-site snooze affordance. */
   canSnooze: boolean;
   /** Whether to offer the permanent per-site exempt affordance. */
@@ -155,20 +158,14 @@ const WORKING_HEROES: ReadonlySet<HeroState['kind']> = new Set([
  * branchy "what does the popup show" logic is unit-tested directly and
  * `PopupBody` stays a flat render.
  *
- * The contextual blocked-site report keys off `hero.kind === 'blocked'`; the
- * hero is resolved only while Movar is active (enabled and not globally paused),
- * so the paused/off hero StatusHeader renders never spawns a stray report. A
- * snooze is offerable only on a real page that isn't already exempt or snoozed.
+ * The contextual blocked-site report keys off `hero.kind === 'blocked'`, which a
+ * paused or switched-off Movar never resolves to. The per-site actions stay on
+ * offer there, so they read the site's own reason, not the one the hero shows.
  */
 export function resolvePopupView(
-  settings: MovarSettings,
-  pause: PauseState,
+  state: StandDownState,
   hidden: HiddenSummary | null,
   reportUrl: string | null,
-  snoozedUntil: number | null,
-  /** Active host was turned off from the crash screen (cleared on the next
-   *  update) — folds into `exempt` alongside the permanent allowlist. */
-  disabledUntilUpdate = false,
   /** Host access to the active tab — `missing` resolves the no-access hero, or
    *  offers the site-access prompt when the content script answered. */
   siteAccess: SiteAccess = 'unknown',
@@ -176,21 +173,11 @@ export function resolvePopupView(
   accessPromptDeclined = false,
 ): PopupView {
   const host = reportUrl == null ? null : new URL(reportUrl).hostname;
-  const exempt =
-    host != null && (hostMatchesAllowlist(host, settings.allowlist) || disabledUntilUpdate);
-  const active = settings.enabled && !pause.paused;
-  const hero = active
-    ? resolveHero(
-        hidden,
-        exempt,
-        reportUrl !== null,
-        settings,
-        snoozedUntil,
-        disabledUntilUpdate,
-        siteAccess,
-      )
-    : null;
-  const canSnooze = reportUrl !== null && !exempt && snoozedUntil == null;
+  const standDown = standDownFor(state, host);
+  const site = standDownFor(state, host, SITE_REASONS);
+  const exempt = site?.reason === 'exempt' || site?.reason === 'until-update';
+  const hero = resolveHero(standDown, hidden, reportUrl !== null, state.settings, siteAccess);
+  const canSnooze = reportUrl !== null && site === null;
   // Exempt is offerable on a real web page that isn't already exempt AND whose
   // host reduces to a storable domain. Unlike snooze, a live snooze doesn't
   // preclude escalating to a permanent skip — but a dotless host (an intranet
@@ -201,12 +188,11 @@ export function resolvePopupView(
   // A working hero already rules out exempt, snoozed, paused and off, where
   // asking for access would buy nothing on this page.
   const offerAccess =
-    hero != null &&
     WORKING_HEROES.has(hero.kind) &&
     reportUrl !== null &&
     siteAccess === 'missing' &&
     !accessPromptDeclined;
-  return { exempt, hero, canSnooze, canExempt, offerAccess };
+  return { standDown, exempt, hero, canSnooze, canExempt, offerAccess };
 }
 
 /** Gate the two per-site pause-panel actions on the resolved view flags —
@@ -240,12 +226,9 @@ function accessPromptActions(
  * the same component that mounts `I18nProvider` would read the default context.
  */
 function PopupBody({
-  settings,
-  pause,
+  state,
   hidden,
   reportUrl,
-  snoozedUntil,
-  disabledUntilUpdate,
   siteAccess,
   accessPromptDeclined,
   onTurnOn,
@@ -266,17 +249,9 @@ function PopupBody({
   onResumeSite,
 }: Readonly<PopupController>) {
   const { t, locale } = useI18n();
-  const view = resolvePopupView(
-    settings,
-    pause,
-    hidden,
-    reportUrl,
-    snoozedUntil,
-    disabledUntilUpdate,
-    siteAccess,
-    accessPromptDeclined,
-  );
-  const { exempt, hero } = view;
+  const { settings, pause } = state;
+  const view = resolvePopupView(state, hidden, reportUrl, siteAccess, accessPromptDeclined);
+  const { standDown, exempt, hero } = view;
 
   return (
     // `data-testid` is the stable hook the screenshot pipeline's clip guard
@@ -291,12 +266,9 @@ function PopupBody({
     >
       <StatusHeader
         settings={settings}
-        pause={pause}
+        standDown={standDown}
         hidden={hidden}
-        exempt={exempt}
-        disabledUntilUpdate={disabledUntilUpdate}
         hasPage={reportUrl !== null}
-        snoozedUntil={snoozedUntil}
         siteAccess={siteAccess}
         isIOS={isIOS}
         actions={{ onReloadTab, onGrantAccess, onEnableForSite, onTurnOn, onResumeSite }}
@@ -306,7 +278,7 @@ function PopupBody({
         actions={accessPromptActions(view, { onGrantAccess, onGrantSiteAccess, onDeclineAccess })}
       />
 
-      {hero?.kind === 'blocked' ? (
+      {hero.kind === 'blocked' ? (
         <BlockedSiteReport
           t={t}
           ctx={buildReportContext({ settings, pause, reportUrl, locale, exempt })}

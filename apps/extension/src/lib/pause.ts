@@ -1,3 +1,9 @@
+/**
+ * What stops Movar for a while: the global pause, the per-site snooze and the
+ * crash screen's "off until the next update". This file stores them, expires
+ * them and arms their alarms. Whether one of them covers a given host is
+ * stand-down.ts's answer, and other files read them through it.
+ */
 import { browser } from 'wxt/browser';
 import { requestWorkerWrite } from './messaging';
 import { createSerialQueue } from './serial-queue';
@@ -91,22 +97,6 @@ export async function resumeIfExpired(): Promise<boolean> {
   return true;
 }
 
-/** Subscribe to pause state changes (timed or indefinite). Returns an
- *  unsubscribe function. The handler receives the freshly-read PauseState
- *  rather than a raw diff — pause changes always require a follow-up
- *  read anyway (timed expiry vs explicit set) so this keeps callers simple. */
-export function onPauseChange(handler: (next: PauseState) => void): () => void {
-  const listener: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
-    if (area !== 'local') return;
-    if (!(PAUSED_UNTIL_KEY in changes || PAUSED_INDEFINITELY_KEY in changes)) return;
-    void getPauseState().then(handler);
-  };
-  browser.storage.onChanged.addListener(listener);
-  return () => {
-    browser.storage.onChanged.removeListener(listener);
-  };
-}
-
 // ─── Per-site snooze ────────────────────────────────────────────────────────
 
 /** One live (non-expired) host snooze. */
@@ -163,12 +153,6 @@ export async function getSnoozedHosts(): Promise<SnoozedHost[]> {
     .map(([host, until]) => ({ host, until }));
 }
 
-/** The epoch-ms a host's snooze ends, or null when it isn't snoozed / expired. */
-export async function isHostSnoozed(host: string): Promise<number | null> {
-  const until = (await readSnoozeMap())[host];
-  return typeof until === 'number' && until > Date.now() ? until : null;
-}
-
 /** Write one host's snooze and re-arm the sweep alarm, so the host auto-recovers
  *  at expiry; `until: null` ends the snooze (no-op if there is none). The worker
  *  runs this for `movar:setSnooze`. */
@@ -217,20 +201,6 @@ export async function sweepExpiredSnoozes(): Promise<boolean> {
   });
 }
 
-/** Subscribe to snooze-map changes (a host snoozed or resumed/swept). Returns an
- *  unsubscribe function. The handler re-reads the map itself — like
- *  {@link onPauseChange}, a change always needs a follow-up read. */
-export function onSnoozeChange(handler: () => void): () => void {
-  const listener: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
-    if (area !== 'local' || !(SNOOZED_HOSTS_KEY in changes)) return;
-    handler();
-  };
-  browser.storage.onChanged.addListener(listener);
-  return () => {
-    browser.storage.onChanged.removeListener(listener);
-  };
-}
-
 // ─── Disabled until update (crash screen) ──────────────────────────────────
 
 /**
@@ -244,7 +214,8 @@ export function onSnoozeChange(handler: () => void): () => void {
  */
 const DISABLED_UNTIL_UPDATE_HOSTS_KEY = 'movar:disabledUntilUpdateHosts';
 
-async function readDisabledUntilUpdateHosts(): Promise<string[]> {
+/** Every host currently disabled until the next update. */
+export async function getDisabledUntilUpdateHosts(): Promise<string[]> {
   const local = await browser.storage.local.get(DISABLED_UNTIL_UPDATE_HOSTS_KEY);
   const raw = local[DISABLED_UNTIL_UPDATE_HOSTS_KEY];
   // Tolerate a malformed/absent value (storage.local can hold anything) — the
@@ -254,35 +225,45 @@ async function readDisabledUntilUpdateHosts(): Promise<string[]> {
   return raw.filter((h): h is string => typeof h === 'string');
 }
 
-/** Whether `host` is currently disabled from the crash screen. */
-export async function isHostDisabledUntilUpdate(host: string): Promise<boolean> {
-  return (await readDisabledUntilUpdateHosts()).includes(host);
-}
-
-/** Every currently disabled-until-update host (for DNR resync). */
-export async function getDisabledUntilUpdateHosts(): Promise<string[]> {
-  return readDisabledUntilUpdateHosts();
-}
-
 /** Disable `host` until the next Movar update. Idempotent. */
 export async function disableHostUntilUpdate(host: string): Promise<void> {
-  const hosts = await readDisabledUntilUpdateHosts();
+  const hosts = await getDisabledUntilUpdateHosts();
   if (hosts.includes(host)) return;
   await browser.storage.local.set({ [DISABLED_UNTIL_UPDATE_HOSTS_KEY]: [...hosts, host] });
 }
 
-/** Re-enable `host` now ("Turn on for this site"), ahead of the next update.
- *  No-op if it wasn't disabled. */
-export async function enableHostNow(host: string): Promise<void> {
-  const hosts = await readDisabledUntilUpdateHosts();
-  if (!hosts.includes(host)) return;
-  await browser.storage.local.set({
-    [DISABLED_UNTIL_UPDATE_HOSTS_KEY]: hosts.filter((h) => h !== host),
-  });
+/** Re-enable the listed hosts now, ahead of the next update. No-op when none of
+ *  them is disabled. */
+export async function enableHostsNow(hosts: readonly string[]): Promise<void> {
+  const disabled = await getDisabledUntilUpdateHosts();
+  const rest = disabled.filter((h) => !hosts.includes(h));
+  if (rest.length === disabled.length) return;
+  await browser.storage.local.set({ [DISABLED_UNTIL_UPDATE_HOSTS_KEY]: rest });
 }
 
 /** Clear every disabled-until-update host in one shot — called once per
  *  Movar update, before the extension resyncs its DNR rules. */
 export async function clearDisabledUntilUpdateHosts(): Promise<void> {
   await browser.storage.local.remove(DISABLED_UNTIL_UPDATE_HOSTS_KEY);
+}
+
+// ─── Change notice ──────────────────────────────────────────────────────────
+
+/** Subscribe to every change this file can store: the pause, the snooze map and
+ *  the crash-screen list. Returns an unsubscribe function. The handler reads
+ *  what it needs itself (see stand-down.ts). */
+export function onPauseStorageChange(handler: () => void): () => void {
+  const keys = [
+    PAUSED_UNTIL_KEY,
+    PAUSED_INDEFINITELY_KEY,
+    SNOOZED_HOSTS_KEY,
+    DISABLED_UNTIL_UPDATE_HOSTS_KEY,
+  ];
+  const listener: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
+    if (area === 'local' && keys.some((key) => key in changes)) handler();
+  };
+  browser.storage.onChanged.addListener(listener);
+  return () => {
+    browser.storage.onChanged.removeListener(listener);
+  };
 }

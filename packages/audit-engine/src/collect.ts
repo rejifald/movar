@@ -179,7 +179,13 @@ export async function collectMatrix(options: CollectOptions): Promise<Evidence> 
 
   return {
     schemaVersion: EVIDENCE_SCHEMA_VERSION,
-    source: { kind: 'network', vantage: LOCAL_VANTAGE, probes, robots: 'not-applicable' },
+    source: {
+      kind: 'network',
+      vantage: LOCAL_VANTAGE,
+      probes,
+      robots: 'not-applicable',
+      requestedUrls: [options.url],
+    },
     collectedAt: options.now ?? new Date().toISOString(),
     collector: { id: options.collectorId, version: COLLECTOR_VERSION },
     pages: pages.pages(),

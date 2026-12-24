@@ -1,15 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { Classifier } from './classifier';
-import type { PageEvidence, TextNodeSample } from './evidence';
-import type { Determination } from './served-language';
+import type { PageEvidence, ProbeEvidence, TextNodeSample } from './evidence';
+import type { GroundedFindingDraft } from './finding';
+import type { Determination } from './response-reading';
 import {
-  classifiedPageLanguage,
+  declaredByVantage,
   declaredPageLanguage,
+  findingForEvery,
+  isDefaultRequest,
   mergedDenominator,
+  pagesBehindLink,
+  readResponses,
   servedLanguage,
-} from './served-language';
+  servingConditions,
+} from './response-reading';
 import { CLASSIFIER_CANDIDATES } from './text-samples';
-import { makeDocument, makePage } from '../test/fixtures';
+import {
+  CLAIMED_DE_VANTAGE,
+  LOCAL_VANTAGE,
+  makeDocument,
+  makePage,
+  makeProbe,
+} from '../test/fixtures';
 import type { LanguageCode } from '@movar/lang-detect';
 
 /** The classifier seam, stubbed: the kernel's arithmetic is what is under test. */
@@ -50,10 +62,10 @@ function pageWith(
   });
 }
 
-describe('classifiedPageLanguage', () => {
+describe('servedLanguage, when nothing is declared', () => {
   it('offers the classifier every profiled language', () => {
     let offered: readonly LanguageCode[] = [];
-    classifiedPageLanguage(pageWith(SAMPLES), (_text, candidates) => {
+    servedLanguage(pageWith(SAMPLES), (_text, candidates) => {
       offered = candidates;
       return null;
     });
@@ -61,15 +73,15 @@ describe('classifiedPageLanguage', () => {
   });
 
   it('is null when no text was sampled at all', () => {
-    expect(classifiedPageLanguage(pageWith([]), alwaysClassifies('ru'))).toBeNull();
+    expect(servedLanguage(pageWith([]), alwaysClassifies('ru'))).toBeNull();
   });
 
   it('is null when the classifier had no confident answer for any sample', () => {
-    expect(classifiedPageLanguage(pageWith(SAMPLES), () => null)).toBeNull();
+    expect(servedLanguage(pageWith(SAMPLES), () => null)).toBeNull();
   });
 
   it('reports the dominant language as a classified determination', () => {
-    const determination = classifiedPageLanguage(pageWith(SAMPLES), alwaysClassifies('ru'));
+    const determination = servedLanguage(pageWith(SAMPLES), alwaysClassifies('ru'));
     expect(determination?.language).toBe('ru');
     expect(determination?.via).toBe('classified');
   });
@@ -84,8 +96,8 @@ describe('classifiedPageLanguage', () => {
   describe('the denominator', () => {
     it('counts the population the collector examined, not the truncated sample', () => {
       const page = pageWith(SAMPLES, { examined: 4000, sampled: 2, cappedAt: 2 });
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
-      expect(determination?.denominator).toEqual({ examined: 4000, matched: 2 });
+      const determination = servedLanguage(page, alwaysClassifies('ru'));
+      expect(determination).toMatchObject({ denominator: { examined: 4000, matched: 2 } });
     });
 
     /**
@@ -97,15 +109,15 @@ describe('classifiedPageLanguage', () => {
     it('falls back to the sample length on a bundle stored before schemaVersion 3', () => {
       const page = pageWith(SAMPLES);
       expect(page.document.textSampling).toBeUndefined();
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
-      expect(determination?.denominator).toEqual({ examined: 2, matched: 2 });
+      const determination = servedLanguage(page, alwaysClassifies('ru'));
+      expect(determination).toMatchObject({ denominator: { examined: 2, matched: 2 } });
     });
 
     /** An uncapped page: population and sample agree, so nothing moves. */
     it('agrees with the sample length when the cap never bit', () => {
       const page = pageWith(SAMPLES, { examined: 2, sampled: 2 });
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
-      expect(determination?.denominator).toEqual({ examined: 2, matched: 2 });
+      const determination = servedLanguage(page, alwaysClassifies('ru'));
+      expect(determination).toMatchObject({ denominator: { examined: 2, matched: 2 } });
     });
 
     /**
@@ -123,8 +135,8 @@ describe('classifiedPageLanguage', () => {
         },
       ];
       const page = pageWith(mixed, { examined: 9000, sampled: 3, cappedAt: 3 });
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
-      expect(determination?.denominator).toEqual({ examined: 9000, matched: 3 });
+      const determination = servedLanguage(page, alwaysClassifies('ru'));
+      expect(determination).toMatchObject({ denominator: { examined: 9000, matched: 3 } });
     });
   });
 
@@ -150,7 +162,6 @@ describe('classifiedPageLanguage', () => {
         { nodePath: 'main > p.b', text: 'Це', inheritedLang: null },
         { nodePath: 'main > pre > code', text: SAMPLES[0]?.text ?? '', inheritedLang: null },
       ]);
-      expect(classifiedPageLanguage(page, alwaysClassifies('uk'))).toBeNull();
       expect(servedLanguage(page, alwaysClassifies('uk'))).toBeNull();
     });
 
@@ -159,8 +170,8 @@ describe('classifiedPageLanguage', () => {
         [...SAMPLES, { nodePath: 'main > p.short', text: 'Ні', inheritedLang: null }],
         { examined: 3, sampled: 3 },
       );
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
-      expect(determination?.denominator).toEqual({ examined: 3, matched: 2 });
+      const determination = servedLanguage(page, alwaysClassifies('ru'));
+      expect(determination).toMatchObject({ denominator: { examined: 3, matched: 2 } });
     });
 
     it('drops a run of proper nouns, which is a brand and not prose', () => {
@@ -171,7 +182,7 @@ describe('classifiedPageLanguage', () => {
           inheritedLang: null,
         },
       ]);
-      expect(classifiedPageLanguage(page, alwaysClassifies('uk'))).toBeNull();
+      expect(servedLanguage(page, alwaysClassifies('uk'))).toBeNull();
     });
 
     it('drops a code element even when its text would otherwise classify', () => {
@@ -179,7 +190,7 @@ describe('classifiedPageLanguage', () => {
         { nodePath: 'main > pre > code', text: SAMPLES[0]?.text ?? '', inheritedLang: null },
         { nodePath: 'main > samp', text: SAMPLES[1]?.text ?? '', inheritedLang: null },
       ]);
-      expect(classifiedPageLanguage(page, alwaysClassifies('ru'))).toBeNull();
+      expect(servedLanguage(page, alwaysClassifies('ru'))).toBeNull();
     });
   });
 });
@@ -188,7 +199,7 @@ describe('servedLanguage', () => {
   it('prefers the response’s own declaration over the classifier', () => {
     const page = makePage({ document: makeDocument({ htmlLang: 'uk', textNodes: SAMPLES }) });
     const determination = servedLanguage(page, alwaysClassifies('ru'));
-    expect(determination).toEqual({ language: 'uk', via: 'declared' });
+    expect(determination).toEqual({ tag: 'uk', language: 'uk', via: 'declared' });
   });
 
   /** A declared determination owes no denominator — the markup is the witness. */
@@ -200,7 +211,7 @@ describe('servedLanguage', () => {
         textSampling: { examined: 4000, sampled: 2, cappedAt: 2 },
       }),
     });
-    expect(servedLanguage(page, alwaysClassifies('ru'))?.denominator).toBeUndefined();
+    expect(servedLanguage(page, alwaysClassifies('ru'))).not.toHaveProperty('denominator');
   });
 
   it('falls back to the classifier, population denominator and all, when nothing is declared', () => {
@@ -230,7 +241,7 @@ describe('mergedDenominator', () => {
       pageWith(SAMPLES, { examined: 4000, sampled: 2, cappedAt: 2 }),
       pageWith(SAMPLES, { examined: 4000, sampled: 2, cappedAt: 2 }),
     ].flatMap((page) => {
-      const determination = classifiedPageLanguage(page, alwaysClassifies('ru'));
+      const determination = servedLanguage(page, alwaysClassifies('ru'));
       return determination === null ? [] : [determination];
     });
 
@@ -238,7 +249,7 @@ describe('mergedDenominator', () => {
   });
 
   it('stays undefined when every determination came from a declaration', () => {
-    expect(mergedDenominator([{ language: 'uk', via: 'declared' }])).toBeUndefined();
+    expect(mergedDenominator([{ tag: 'uk', language: 'uk', via: 'declared' }])).toBeUndefined();
   });
 });
 
@@ -249,8 +260,125 @@ describe('declaredPageLanguage', () => {
     }
   });
 
-  it('normalizes the tag it does find', () => {
+  it('gives the tag as written, trimmed, and the language it names', () => {
     const page = makePage({ document: makeDocument({ htmlLang: ' uk-UA ' }) });
-    expect(declaredPageLanguage(page)).toBe('uk');
+    expect(declaredPageLanguage(page)).toEqual({ tag: 'uk-UA', language: 'uk' });
+  });
+});
+
+const HOME = 'https://example.com.ua/';
+
+function homePage(id: string, htmlLang: string | null): PageEvidence {
+  return makePage({ id, url: HOME, document: makeDocument({ htmlLang }) });
+}
+
+function asked(pageId: string, overrides: Partial<ProbeEvidence> = {}): ProbeEvidence {
+  return makeProbe({ id: `to-${pageId}`, pageId, url: HOME, acceptLanguage: null, ...overrides });
+}
+
+describe('readResponses', () => {
+  it('joins each request to the page it was answered with, one page to many requests', () => {
+    const uk = homePage('uk', 'uk-UA');
+    const readings = readResponses([uk], [asked('uk'), asked('uk', { acceptLanguage: 'en' })]);
+    expect(readings.map(({ page }) => page)).toEqual([uk, uk]);
+    expect(readings.map(({ requested }) => requested)).toEqual([null, 'en']);
+    expect(readings[0]?.declared).toEqual({ tag: 'uk-UA', language: 'uk' });
+  });
+
+  it('reads no page and no declaration off a response that carried none', () => {
+    const { pageId: _none, ...bare } = asked('uk');
+    for (const probe of [bare, asked('not-in-the-bundle')]) {
+      expect(readResponses([homePage('uk', 'uk')], [probe])).toEqual([
+        { probe, page: null, requested: null, declared: null },
+      ]);
+    }
+  });
+
+  it.each([
+    ['uk-UA,uk;q=0.9,en;q=0.8', 'uk'],
+    ['en;q=0.5', 'en'],
+    ['', null],
+    ['tlh', null],
+  ])('holds the site to the leading preference of "%s"', (acceptLanguage, requested) => {
+    expect(readResponses([], [asked('uk', { acceptLanguage })])[0]?.requested).toBe(requested);
+  });
+});
+
+describe('declaredByVantage', () => {
+  it('keeps the first reading of each vantage that declares a language', () => {
+    const pages = [homePage('silent', null), homePage('uk', 'uk'), homePage('en', 'en')];
+    const probes = [
+      asked('silent', { vantage: LOCAL_VANTAGE }),
+      asked('uk', { vantage: LOCAL_VANTAGE }),
+      asked('en', { vantage: LOCAL_VANTAGE }),
+      asked('uk', { vantage: CLAIMED_DE_VANTAGE }),
+    ];
+    const readings = declaredByVantage(readResponses(pages, probes));
+    expect(readings.map(({ probe }) => probe.vantage.id)).toEqual(['local', 'berlin-proxy']);
+    expect(readings.map(({ page }) => page.id)).toEqual(['uk', 'uk']);
+  });
+});
+
+describe('the default response', () => {
+  it('answers a request with no stated preference and no cookies, and no other', () => {
+    expect(isDefaultRequest(asked('uk'))).toBe(true);
+    expect(isDefaultRequest(asked('uk', { acceptLanguage: 'uk' }))).toBe(false);
+    expect(isDefaultRequest(asked('uk', { cookieState: 'warm' }))).toBe(false);
+  });
+
+  it('asks every request a page answered, not the first', () => {
+    const page = homePage('uk', 'uk');
+    const stated = asked('uk', { acceptLanguage: 'uk' });
+    expect(servingConditions(page, [stated, asked('uk')])).toBe('default');
+    expect(servingConditions(page, [stated])).toBe('conditional');
+    expect(servingConditions(page, [asked('other')])).toBe('unknown');
+  });
+});
+
+describe('pagesBehindLink', () => {
+  const en = homePage('en', 'en');
+  const uk = homePage('uk', 'uk');
+  const stated = asked('en', { acceptLanguage: 'en' });
+
+  it('is the default response, wherever collection put it', () => {
+    const probes = [stated, asked('uk')];
+    expect(pagesBehindLink([en, uk], probes, en, HOME)).toEqual([uk]);
+    expect(pagesBehindLink([uk, en], probes, en, HOME)).toEqual([uk]);
+  });
+
+  it('is every page there when none is known to be the default', () => {
+    expect(pagesBehindLink([en, uk], [stated], en, HOME)).toEqual([en, uk]);
+  });
+
+  it('is empty when nothing was collected there', () => {
+    expect(pagesBehindLink([en, uk], [stated], en, `${HOME}de/`)).toEqual([]);
+  });
+});
+
+function draft(overrides: Partial<GroundedFindingDraft> = {}): GroundedFindingDraft {
+  return {
+    grounding: 'declared',
+    verdict: 'fail',
+    subject: {},
+    evidence: [],
+    summary: 'declared',
+    ...overrides,
+  };
+}
+
+describe('findingForEvery', () => {
+  const pages = [homePage('a', 'en'), homePage('b', 'en')];
+  it('is null when any candidate does not support the finding, or there is none', () => {
+    expect(findingForEvery(pages, (page) => (page.id === 'a' ? draft() : null))).toBeNull();
+    expect(findingForEvery([], () => draft())).toBeNull();
+  });
+
+  it('gives the weakest of the drafts', () => {
+    const classified = draft({ via: 'classified', denominator: { examined: 1, matched: 1 } });
+    expect(findingForEvery(pages, (page) => (page.id === 'a' ? draft() : classified))).toBe(
+      classified,
+    );
+    const info = draft({ verdict: 'info' });
+    expect(findingForEvery(pages, (page) => (page.id === 'a' ? draft() : info))).toBe(info);
   });
 });

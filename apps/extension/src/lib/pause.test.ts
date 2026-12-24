@@ -4,14 +4,10 @@ import { HOUR_MS } from './time';
 import {
   clearDisabledUntilUpdateHosts,
   disableHostUntilUpdate,
-  enableHostNow,
+  enableHostsNow,
   getDisabledUntilUpdateHosts,
   getPauseState,
   getSnoozedHosts,
-  isHostDisabledUntilUpdate,
-  isHostSnoozed,
-  onPauseChange,
-  onSnoozeChange,
   pauseFor,
   RESUME_ALARM,
   resume,
@@ -83,57 +79,14 @@ describe('resume', () => {
   });
 });
 
-describe('onPauseChange', () => {
-  it('fires with the fresh state when a local pause key changes', async () => {
-    await pauseFor('indefinite');
-    const handler = vi.fn();
-    onPauseChange(handler);
-    void fakeBrowser.storage.onChanged.trigger(
-      { 'movar:pausedIndefinitely': { newValue: true } },
-      'local',
-    );
-    await vi.waitFor(() => {
-      expect(handler).toHaveBeenCalled();
-    });
-    expect(handler.mock.calls[0]![0]).toMatchObject({ paused: true, indefinite: true });
-  });
-
-  it('ignores changes outside the local area', () => {
-    const handler = vi.fn();
-    onPauseChange(handler);
-    void fakeBrowser.storage.onChanged.trigger({ 'movar:pausedUntil': { newValue: 1 } }, 'sync');
-    expect(handler).not.toHaveBeenCalled();
-  });
-
-  it('ignores unrelated local keys', () => {
-    const handler = vi.fn();
-    onPauseChange(handler);
-    void fakeBrowser.storage.onChanged.trigger({ 'movar:events': { newValue: [] } }, 'local');
-    expect(handler).not.toHaveBeenCalled();
-  });
-
-  it('stops firing after unsubscribe', () => {
-    const handler = vi.fn();
-    const unsubscribe = onPauseChange(handler);
-    unsubscribe();
-    void fakeBrowser.storage.onChanged.trigger({ 'movar:pausedUntil': { newValue: 1 } }, 'local');
-    expect(handler).not.toHaveBeenCalled();
-  });
-});
-
 describe('per-site snooze', () => {
   it('snoozeHost stores a host until + arms the sweep alarm at expiry', async () => {
     await snoozeHost('news.example.com');
-    expect(await isHostSnoozed('news.example.com')).toBe(NOW + SNOOZE_DURATION_MS);
+    expect(await getSnoozedHosts()).toEqual([
+      { host: 'news.example.com', until: NOW + SNOOZE_DURATION_MS },
+    ]);
     const alarm = await fakeBrowser.alarms.get(SNOOZE_ALARM);
     expect(alarm?.scheduledTime).toBe(NOW + SNOOZE_DURATION_MS);
-  });
-
-  it('isHostSnoozed is null for an unknown host and for an expired window', async () => {
-    expect(await isHostSnoozed('nope.example.com')).toBeNull();
-    await snoozeHost('a.example.com');
-    vi.setSystemTime(NOW + SNOOZE_DURATION_MS + 1);
-    expect(await isHostSnoozed('a.example.com')).toBeNull();
   });
 
   it('getSnoozedHosts filters out expired entries on read', async () => {
@@ -156,7 +109,7 @@ describe('per-site snooze', () => {
   it('unsnoozeHost removes the entry and clears the alarm when none remain', async () => {
     await snoozeHost('x.example.com');
     await unsnoozeHost('x.example.com');
-    expect(await isHostSnoozed('x.example.com')).toBeNull();
+    expect(await getSnoozedHosts()).toEqual([]);
     expect(await fakeBrowser.alarms.get(SNOOZE_ALARM)).toBeFalsy();
   });
 
@@ -214,56 +167,27 @@ describe('per-site snooze', () => {
     ]);
     expect(set).not.toHaveBeenCalled();
   });
-
-  it('onSnoozeChange fires for the snooze key only', async () => {
-    const handler = vi.fn();
-    onSnoozeChange(handler);
-    void fakeBrowser.storage.onChanged.trigger({ 'movar:snoozedHosts': { newValue: {} } }, 'local');
-    await vi.waitFor(() => {
-      expect(handler).toHaveBeenCalledTimes(1);
-    });
-    void fakeBrowser.storage.onChanged.trigger({ 'movar:events': { newValue: [] } }, 'local');
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('disabled until update (crash screen)', () => {
-  it('is false for a host that was never disabled', async () => {
-    expect(await isHostDisabledUntilUpdate('news.example')).toBe(false);
-  });
-
-  it('marks a host disabled', async () => {
-    await disableHostUntilUpdate('news.example');
-    expect(await isHostDisabledUntilUpdate('news.example')).toBe(true);
-  });
-
   it('is idempotent — disabling twice does not duplicate the entry', async () => {
     await disableHostUntilUpdate('news.example');
     await disableHostUntilUpdate('news.example');
     expect(await getDisabledUntilUpdateHosts()).toEqual(['news.example']);
   });
 
-  it('does not affect other hosts', async () => {
-    await disableHostUntilUpdate('news.example');
-    expect(await isHostDisabledUntilUpdate('other.example')).toBe(false);
-  });
-
-  it('enableHostNow removes a disabled host', async () => {
-    await disableHostUntilUpdate('news.example');
-    await enableHostNow('news.example');
-    expect(await isHostDisabledUntilUpdate('news.example')).toBe(false);
-  });
-
-  it('enableHostNow is a no-op for a host that was never disabled', async () => {
-    await enableHostNow('news.example');
-    expect(await getDisabledUntilUpdateHosts()).toEqual([]);
-  });
-
-  it('enableHostNow leaves other disabled hosts untouched', async () => {
+  it('enableHostsNow removes the listed hosts and leaves the others', async () => {
     await disableHostUntilUpdate('a.example');
     await disableHostUntilUpdate('b.example');
-    await enableHostNow('a.example');
+    await disableHostUntilUpdate('c.example');
+    await enableHostsNow(['a.example', 'c.example']);
     expect(await getDisabledUntilUpdateHosts()).toEqual(['b.example']);
+  });
+
+  it('enableHostsNow writes nothing when none of the hosts was disabled', async () => {
+    const set = vi.spyOn(fakeBrowser.storage.local, 'set');
+    await enableHostsNow(['news.example']);
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('tolerates a malformed stored value rather than throwing', async () => {

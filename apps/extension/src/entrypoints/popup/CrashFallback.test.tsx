@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing';
 import { messagesEn, messagesUk } from '@movar/i18n';
-import { isHostDisabledUntilUpdate } from '../../lib/pause';
+import { getDisabledUntilUpdateHosts } from '../../lib/pause';
 import { PopupCrashFallback } from './CrashFallback';
 
 /** Mirrors the spy widening in use-popup-controller.test.ts: wxt's fake-browser
@@ -88,7 +88,7 @@ describe('PopupCrashFallback', () => {
       );
 
       await waitFor(async () => {
-        expect(await isHostDisabledUntilUpdate('news.example')).toBe(true);
+        expect(await getDisabledUntilUpdateHosts()).toEqual(['news.example']);
       });
       expect(reloadSpy).toHaveBeenCalledWith(TAB_ID);
       expect(closeSpy).toHaveBeenCalledTimes(1);
@@ -106,7 +106,7 @@ describe('PopupCrashFallback', () => {
       );
 
       await waitFor(async () => {
-        expect(await isHostDisabledUntilUpdate('news.example')).toBe(true);
+        expect(await getDisabledUntilUpdateHosts()).toEqual(['news.example']);
       });
       expect(closeSpy).toHaveBeenCalledTimes(1);
     });

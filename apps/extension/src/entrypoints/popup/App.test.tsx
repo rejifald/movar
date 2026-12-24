@@ -7,7 +7,8 @@ import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import { messagesEn, messagesUk } from '@movar/i18n';
 import type { HiddenSummary } from '../../lib/messaging';
-import type { PauseState } from '../../lib/pause';
+import type { StandDownState } from '../../lib/stand-down';
+import { PAUSED, standDownState } from '../../lib/stand-down.test-utils';
 import { App, resolvePopupView } from './App';
 
 const TAB_ID = 7;
@@ -62,10 +63,8 @@ const fullHidden: HiddenSummary = {
   switchSuppressed: false,
 };
 
-const NO_PAUSE: PauseState = { paused: false, until: null, indefinite: false };
-function settings(o: Partial<MovarSettings> = {}): MovarSettings {
-  return { ...defaultSettings, ...o };
-}
+/** x.com on a timed break. */
+const SNOOZED: Partial<StandDownState> = { snoozed: [{ host: 'x.com', until: 99 }] };
 function hid(o: Partial<HiddenSummary> = {}): HiddenSummary {
   return {
     languages: [],
@@ -79,98 +78,83 @@ function hid(o: Partial<HiddenSummary> = {}): HiddenSummary {
   };
 }
 
+const PAGE = 'https://x.com/';
+
 describe('resolvePopupView', () => {
   it('offers snooze on a fresh web page; a blocked language spawns the blocked hero', () => {
     const view = resolvePopupView(
-      settings({ blocked: ['ru'] }),
-      NO_PAUSE,
+      standDownState({ blocked: ['ru'] }),
       hid({ pageLang: 'ru' }),
-      'https://x.com/',
-      null,
+      PAGE,
     );
     expect(view.exempt).toBe(false);
     expect(view.hero).toEqual({ kind: 'blocked', language: 'ru' });
     expect(view.canSnooze).toBe(true);
   });
 
-  it('shows the snoozed hero and hides the snooze affordance when the host is snoozed', () => {
-    const view = resolvePopupView(settings(), NO_PAUSE, hid(), 'https://x.com/', 99);
-    expect(view.hero).toEqual({ kind: 'snoozed', until: 99 });
-    expect(view.canSnooze).toBe(false);
-  });
+  it.each([PAGE, 'https://news.x.com/'])(
+    'shows the snoozed hero and hides the snooze affordance on a snoozed site: %s',
+    (url) => {
+      const view = resolvePopupView(standDownState({}, SNOOZED), hid(), url);
+      expect(view.hero).toEqual({ kind: 'snoozed', until: 99 });
+      expect(view.canSnooze).toBe(false);
+    },
+  );
 
   it('marks exempt and hides the snooze affordance on an allowlisted site', () => {
-    const view = resolvePopupView(
-      settings({ allowlist: ['x.com'] }),
-      NO_PAUSE,
-      hid(),
-      'https://x.com/',
-      null,
-    );
+    const view = resolvePopupView(standDownState({ allowlist: ['x.com'] }), hid(), PAGE);
     expect(view.exempt).toBe(true);
     expect(view.canSnooze).toBe(false);
   });
 
-  it('resolves no hero while globally paused or off', () => {
-    const paused = resolvePopupView(
-      settings(),
-      { paused: true, until: null, indefinite: true },
-      hid(),
-      'https://x.com/',
-      null,
-    );
-    expect(paused.hero).toBeNull();
-    const off = resolvePopupView(
-      settings({ enabled: false }),
-      NO_PAUSE,
-      hid(),
-      'https://x.com/',
-      null,
-    );
-    expect(off.hero).toBeNull();
+  it('shows the paused or off hero, never the page’s own, while Movar is stopped', () => {
+    const blockedPage = hid({ pageLang: 'ru' });
+    const paused = resolvePopupView(standDownState({}, PAUSED), blockedPage, PAGE);
+    expect(paused.hero.kind).toBe('paused');
+    const off = resolvePopupView(standDownState({ enabled: false }), blockedPage, PAGE);
+    expect(off.hero.kind).toBe('off');
+  });
+
+  it('still knows the site is exempt while Movar is paused everywhere', () => {
+    const view = resolvePopupView(standDownState({ allowlist: ['x.com'] }, PAUSED), hid(), PAGE);
+    expect(view.exempt).toBe(true);
+    expect(view.canSnooze).toBe(false);
+    expect(view.canExempt).toBe(false);
   });
 
   it('offers no snooze on a non-web tab', () => {
-    const view = resolvePopupView(settings(), NO_PAUSE, null, null, null);
+    const view = resolvePopupView(standDownState(), null, null);
     expect(view.canSnooze).toBe(false);
     expect(view.exempt).toBe(false);
   });
 
   it('marks exempt when the host was turned off from the crash screen, even off the allowlist', () => {
-    const view = resolvePopupView(settings(), NO_PAUSE, hid(), 'https://x.com/', null, true);
+    const view = resolvePopupView(standDownState({}, { untilUpdate: ['x.com'] }), hid(), PAGE);
     expect(view.exempt).toBe(true);
     expect(view.canSnooze).toBe(false);
     expect(view.hero).toEqual({ kind: 'exempt', untilUpdate: true });
   });
 
-  it('ignores disabledUntilUpdate on a non-web tab', () => {
-    const view = resolvePopupView(settings(), NO_PAUSE, null, null, null, true);
-    expect(view.exempt).toBe(false);
-  });
-
   it('offers the permanent exempt affordance on a fresh web page, hides it once exempt', () => {
-    expect(resolvePopupView(settings(), NO_PAUSE, hid(), 'https://x.com/', null).canExempt).toBe(
-      true,
-    );
+    expect(resolvePopupView(standDownState(), hid(), PAGE).canExempt).toBe(true);
     // Already allowlisted → no exempt affordance (the exempt hero offers re-enable).
-    expect(
-      resolvePopupView(settings({ allowlist: ['x.com'] }), NO_PAUSE, hid(), 'https://x.com/', null)
-        .canExempt,
-    ).toBe(false);
+    expect(resolvePopupView(standDownState({ allowlist: ['x.com'] }), hid(), PAGE).canExempt).toBe(
+      false,
+    );
   });
 
   it('still offers exempt while the host is snoozed (escalate a break into a permanent skip)', () => {
-    const view = resolvePopupView(settings(), NO_PAUSE, hid(), 'https://x.com/', 99);
+    const view = resolvePopupView(standDownState({}, SNOOZED), hid(), PAGE);
     expect(view.canSnooze).toBe(false); // snoozed, so no snooze affordance…
     expect(view.canExempt).toBe(true); // …but exempt is still on offer
   });
 
   it('offers no exempt on a non-web tab', () => {
-    expect(resolvePopupView(settings(), NO_PAUSE, null, null, null).canExempt).toBe(false);
+    expect(resolvePopupView(standDownState(), null, null).canExempt).toBe(false);
   });
 
   it('offers exempt on localhost', () => {
-    const view = resolvePopupView(settings(), NO_PAUSE, hid(), 'http://localhost:3000/', null);
+    const view = resolvePopupView(standDownState(), hid(), 'http://localhost:3000/');
     expect(view.canExempt).toBe(true);
   });
 
@@ -179,83 +163,42 @@ describe('resolvePopupView', () => {
     // drops at the settings boundary — offering the action there would reload
     // the tab without exempting it. Snooze, which doesn't touch the allowlist,
     // is unaffected.
-    const view = resolvePopupView(settings(), NO_PAUSE, hid(), 'http://intranet/', null);
+    const view = resolvePopupView(standDownState(), hid(), 'http://intranet/');
     expect(view.canExempt).toBe(false);
     expect(view.canSnooze).toBe(true);
   });
 });
 
 /** A page Movar works on (served English) without host access. */
-function workingWithoutAccess(o: Partial<MovarSettings> = {}) {
-  return resolvePopupView(
-    settings(o),
-    NO_PAUSE,
-    hid({ pageLang: 'en' }),
-    'https://x.com/',
-    null,
-    false,
-    'missing',
-  );
+function offersAccess(state: StandDownState): boolean {
+  return resolvePopupView(state, hid({ pageLang: 'en' }), PAGE, 'missing').offerAccess;
 }
 
 describe('resolvePopupView — site-access prompt', () => {
   it('offers the prompt where Movar works on the page without host access', () => {
-    expect(workingWithoutAccess().offerAccess).toBe(true);
+    expect(offersAccess(standDownState())).toBe(true);
   });
 
   it('does not offer it once access is held or unknown', () => {
     for (const access of ['granted', 'unknown'] as const) {
-      expect(
-        resolvePopupView(settings(), NO_PAUSE, hid(), 'https://x.com/', null, false, access)
-          .offerAccess,
-      ).toBe(false);
+      expect(resolvePopupView(standDownState(), hid(), PAGE, access).offerAccess).toBe(false);
     }
   });
 
   it('does not offer it on a host where the user pressed Deny', () => {
-    const view = resolvePopupView(
-      settings(),
-      NO_PAUSE,
-      hid(),
-      'https://x.com/',
-      null,
-      false,
-      'missing',
-      true,
-    );
+    const view = resolvePopupView(standDownState(), hid(), PAGE, 'missing', true);
     expect(view.offerAccess).toBe(false);
   });
 
   it('does not offer it where Movar is inert: exempt, snoozed, paused, off', () => {
-    expect(workingWithoutAccess({ allowlist: ['x.com'] }).offerAccess).toBe(false);
-    expect(workingWithoutAccess({ enabled: false }).offerAccess).toBe(false);
-    expect(
-      resolvePopupView(settings(), NO_PAUSE, hid(), 'https://x.com/', 99, false, 'missing')
-        .offerAccess,
-    ).toBe(false);
-    expect(
-      resolvePopupView(
-        settings(),
-        { paused: true, until: null, indefinite: true },
-        hid(),
-        'https://x.com/',
-        null,
-        false,
-        'missing',
-      ).offerAccess,
-    ).toBe(false);
+    expect(offersAccess(standDownState({ allowlist: ['x.com'] }))).toBe(false);
+    expect(offersAccess(standDownState({ enabled: false }))).toBe(false);
+    expect(offersAccess(standDownState({}, SNOOZED))).toBe(false);
+    expect(offersAccess(standDownState({}, PAUSED))).toBe(false);
   });
 
   it('does not offer it when the content script is silent (the no-access hero covers that)', () => {
-    const view = resolvePopupView(
-      settings(),
-      NO_PAUSE,
-      null,
-      'https://x.com/',
-      null,
-      false,
-      'missing',
-    );
+    const view = resolvePopupView(standDownState(), null, PAGE, 'missing');
     expect(view.hero).toEqual({ kind: 'noAccess' });
     expect(view.offerAccess).toBe(false);
   });

@@ -85,6 +85,13 @@ layers** that run in order on every page; the first that succeeds stops the seco
   marked so Movar does nothing on them (no redirect, no filtering). "Allowlist" is the
   code identifier; "exempt sites" is the UI label. (Movar avoids the words
   whitelist/blacklist.)
+- <a id="stand-down"></a>**Stand down** — Movar doing nothing on a host, for one stated
+  reason: **paused** or **off** (everywhere), turned off **until the next update** from
+  the popup's crash screen, **[exempt](#allowlist)**, or **snoozed** (a timed break on
+  one site). When several hold, the first in that order is the one shown. A stored host
+  covers its subdomains too, whatever the reason. The network rules, the content script,
+  the toolbar button and the popup all take the answer from
+  `apps/extension/src/lib/stand-down.ts`.
 - <a id="correction"></a>**Correction** — One language action Movar applied to a page
   (a redirect or a concealment). The options-page insights section counts them
   ("7 corrections this week").

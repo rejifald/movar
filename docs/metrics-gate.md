@@ -118,21 +118,28 @@ a required status check. The config is committed as code at
   `main`, not on PRs, so it is deliberately not a merge gate.)
 - **`bypass_actors: []`** — applies to admins too, so even the owner must add
   the override label rather than silently force-merging a regression. The
-  committed JSON is config-as-code, not auto-synced: after editing
-  `bypass_actors` you must re-apply it to GitHub with the PUT command below, or
-  the live ruleset keeps its previous (possibly admin-bypassing) state.
+  committed JSON is config-as-code, not auto-synced: after a PR that edits it
+  merges, the owner applies it with the command below, or the live ruleset keeps
+  its previous (possibly admin-bypassing) state.
 
 ### Applying / updating it
 
-```sh
-# Create (first time):
-gh api -X POST repos/{owner}/{repo}/rulesets \
-  --input .github/rulesets/main-metrics-gate.json
+The ruleset is one of the repository settings kept as files (the rest are in
+[`.github/settings/`](../.github/settings/README.md)). One command compares them with
+GitHub and writes the difference, with the owner's own `gh` login:
 
-# Update (after editing the JSON — needs the ruleset id from `gh api repos/{owner}/{repo}/rulesets`):
-gh api -X PUT repos/{owner}/{repo}/rulesets/<id> \
-  --input .github/rulesets/main-metrics-gate.json
+```sh
+pnpm repo:settings check         # exit 0 = GitHub matches the files, 1 = it differs, 2 = error
+pnpm repo:settings apply         # print the plan, write nothing
+pnpm repo:settings apply --yes   # print the plan, then write what differs
 ```
+
+It finds the ruleset by its `name`: it updates the one that exists and creates it only
+when none has that name. A live field the JSON doesn't name is listed as unmanaged and
+keeps its value; a live rule or bypass actor the JSON doesn't have is a difference, and
+`apply` removes it. CI can't run `check` (a workflow's `GITHUB_TOKEN` has no
+administration permission), so it is a step in
+[cutting a release](release-credentials.md#cutting-a-release).
 
 > **Rollout order:** land `metrics-gate.yml` on `main` **before** activating the
 > ruleset. If `metrics-gate` is required before the workflow exists on `main`,

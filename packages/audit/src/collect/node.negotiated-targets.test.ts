@@ -33,6 +33,10 @@ function html(lang: string, head = '', body = 'body'): Stub {
   };
 }
 
+function redirectTo(location: string): Stub {
+  return { status: 302, headers: { location } };
+}
+
 const RULESET = withPack(CORE_RULESET, ...UA_PACK_FAMILIES);
 
 function verdictOf(evidence: Evidence, rule: string): RuleResult {
@@ -116,6 +120,46 @@ describe('a declared target whose URL also answered a stated preference', () => 
     );
     const result = verdictOf(evidence, 'ua/state-language-version-lesser');
     expect(result.findings.filter((finding) => finding.summary.includes('% less'))).toEqual([]);
+  });
+
+  describe('core/switch-bounces, on a URL that redirects a stated preference', () => {
+    /** `/` is Ukrainian by default, and sends `Accept-Language: en` to `/en/`. */
+    const negotiating = routed({
+      [`- ${HOME}`]: html('uk', UK_FIRST_SET, 'українською'),
+      [`en ${HOME}`]: redirectTo(EN),
+      [`uk ${HOME}`]: html('uk', UK_FIRST_SET, 'українською'),
+      [EN]: html('en', UK_FIRST_SET, 'english version'),
+    });
+
+    it('passes on the default request, whichever header the run sent first', async () => {
+      const evidence = await collect(['en', null], negotiating);
+      expect(verdictOf(evidence, 'core/switch-bounces').findings).toEqual([]);
+      expect(verdictOf(evidence, 'core/switch-bounces').verdict).toBe('pass');
+    });
+
+    it('passes when the no-preference request failed and one request got through', async () => {
+      let calls = 0;
+      const evidence = await collect([null, 'en', 'uk'], async (url, init) => {
+        calls += 1;
+        await tick();
+        if (calls === 1) throw new Error('connection reset');
+        return negotiating(url, init);
+      });
+      expect(verdictOf(evidence, 'core/switch-bounces').findings).toEqual([]);
+      expect(verdictOf(evidence, 'core/switch-bounces').verdict).toBe('pass');
+    });
+
+    it('fails a target whose default request redirects back to the source page', async () => {
+      const evidence = await collect(
+        ['en', null],
+        routed({
+          [`en ${HOME}`]: html('uk', UK_FIRST_SET, 'українською'),
+          [`- ${HOME}`]: redirectTo(EN),
+          [EN]: html('en', UK_FIRST_SET, 'english version'),
+        }),
+      );
+      expect(verdictOf(evidence, 'core/switch-bounces').verdict).toBe('fail');
+    });
   });
 
   /** No default response was collected: the pages disagree, so nothing is shown. */

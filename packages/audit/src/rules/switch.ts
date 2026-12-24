@@ -51,19 +51,13 @@ import type {
 import type { EvidenceRef, FindingDraft, FindingSubject, GroundedFindingDraft } from '../finding';
 import { nodeRef, pageRef } from '../finding';
 import type { Locator } from '../locator';
-import {
-  declaredLocator,
-  locatorOf,
-  parseLocator,
-  resolveTargetPage,
-  sameLocation,
-  tryUrl,
-} from '../locator';
+import { locatorOf, parseLocator, resolveTargetPage, sameLocation, tryUrl } from '../locator';
 import type { Determination } from '../response-reading';
 import {
   declaredPageLanguage,
   findingForEvery,
   pagesBehindLink,
+  probesBehindLink,
   servedLanguage,
 } from '../response-reading';
 import type { CoreRule, RuleContext, RuleFamily, RuleOutcome } from '../rule';
@@ -338,21 +332,6 @@ function finalDestination(chain: readonly RedirectHop[]): Destination | null {
   return locator === null ? null : { href, locator };
 }
 
-function probeForTarget(
-  probes: readonly ProbeEvidence[],
-  from: PageEvidence,
-  href: string,
-): ProbeEvidence | null {
-  const target = declaredLocator(from, href);
-  if (target === null) return null;
-  return (
-    probes.find((probe) => {
-      const locator = parseLocator(probe.url);
-      return locator !== null && sameLocation(locator, target);
-    }) ?? null
-  );
-}
-
 /**
  * A bounce is the chain landing back where the switch started: the source page
  * itself, or another URL marked with the source language rather than the one
@@ -432,10 +411,36 @@ function bounceFinding(
 }
 
 /**
+ * What one request for a declared target met: a chain the collector never saw
+ * the end of, a bounce, or `null` when it finished anywhere else.
+ */
+function chainFault(
+  probe: ProbeEvidence,
+  page: PageEvidence,
+  source: Locator,
+  sourceLanguage: string,
+  target: SwitchTarget,
+): { readonly truncated: boolean; readonly draft: FindingDraft } | null {
+  if (probe.redirectChainTruncated === true) {
+    return { truncated: true, draft: unfinishedChainFinding(page, target, probe) };
+  }
+  const destination = finalDestination(probe.redirectChain);
+  if (destination === null || !isBounce(destination, source, sourceLanguage, target)) return null;
+  return {
+    truncated: false,
+    draft: bounceFinding(page, target, probe, destination, sourceLanguage),
+  };
+}
+
+/**
  * One declared target's bounce check: not (yet) probed, probed but clean, a
  * chain the collector never saw the end of, or a `switch-bounces` finding.
  * Split out of `run` for the same reason as {@link noEffectFindingForTarget} —
  * the loop states only the counters, not each target's own decision.
+ *
+ * One URL may have been asked several ways, so the target is at fault only if
+ * every candidate request (`probesBehindLink`) is: one that finished elsewhere
+ * reached the version.
  *
  * A truncated chain counts as **followed**, and it is the one case where that
  * must not settle into silence: the target was followed, eleven hops of it, so
@@ -450,16 +455,17 @@ function bounceOutcomeForTarget(
   sourceLanguage: string,
   target: SwitchTarget,
 ): { readonly followed: boolean; readonly draft: FindingDraft | null } {
-  const probe = probeForTarget(probes, page, target.href);
-  if (probe === null) return { followed: false, draft: null };
-  if (probe.redirectChainTruncated === true) {
-    return { followed: true, draft: unfinishedChainFinding(page, target, probe) };
-  }
-  const destination = finalDestination(probe.redirectChain);
-  if (destination === null || !isBounce(destination, source, sourceLanguage, target)) {
+  const faults = probesBehindLink(probes, page, target.href).map((probe) =>
+    chainFault(probe, page, source, sourceLanguage, target),
+  );
+  if (faults.length === 0) return { followed: false, draft: null };
+  const found = faults.filter((fault) => fault !== null);
+  if (found.length < faults.length) {
+    // A request finished cleanly, so neither a bounce nor an unseen end stands.
     return { followed: true, draft: null };
   }
-  return { followed: true, draft: bounceFinding(page, target, probe, destination, sourceLanguage) };
+  const reported = found.find((fault) => fault.truncated) ?? found[0];
+  return { followed: true, draft: reported?.draft ?? null };
 }
 
 const switchBounces: CoreRule<'page'> = {

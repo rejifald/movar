@@ -20,7 +20,7 @@ import { declaredLanguageOf, presentLang } from './bcp47';
 import type { Classifier } from './classifier';
 import type { EvidenceSource, PageEvidence, ProbeEvidence } from './evidence';
 import type { Denominator, FindingDraft, Via } from './finding';
-import { targetPages, tryUrl } from './locator';
+import { declaredLocator, parseLocator, sameLocation, targetPages, tryUrl } from './locator';
 import { dominantSampleLanguage } from './text-samples';
 import { normalizeBCP47 } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
@@ -227,6 +227,29 @@ export function pagesBehindLink(
 ): readonly PageEvidence[] {
   const there = targetPages(pages, from, href);
   const defaults = there.filter((page) => servingConditions(page, probes) === 'default');
+  return defaults.length > 0 ? defaults : there;
+}
+
+/**
+ * The probes that asked for a declared href's location, chosen as
+ * {@link pagesBehindLink} chooses pages: the default requests there, or every
+ * request there when the run holds no default one.
+ *
+ * For a rule that reads what the request met on the way (a redirect chain, a
+ * status), which a probe that produced no page still shows.
+ */
+export function probesBehindLink(
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+): readonly ProbeEvidence[] {
+  const target = declaredLocator(from, href);
+  if (target === null) return [];
+  const there = probes.filter((probe) => {
+    const locator = parseLocator(probe.url);
+    return locator !== null && sameLocation(locator, target);
+  });
+  const defaults = there.filter((probe) => isDefaultRequest(probe));
   return defaults.length > 0 ? defaults : there;
 }
 

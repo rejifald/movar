@@ -138,6 +138,25 @@ describe('core/hreflang-target-unresolvable', () => {
     expect(resultFor(RULE, networkEvidence([uk, ANCHOR], [probe])).verdict).toBe('fail');
   });
 
+  /** A stated preference asked first must not decide what the default request met. */
+  it('reads the default request’s probe, not the first one at the target', () => {
+    const url = 'https://example.com/ru/';
+    const uk = pageAt('https://example.com/uk/', [link('ru', url)], { id: 'uk' });
+    const stated = makeProbe({ id: 'probe-stated', url, acceptLanguage: 'en', status: 404 });
+    const byDefault = makeProbe({
+      id: 'probe-default',
+      url,
+      acceptLanguage: null,
+      status: 302,
+      redirectChain: [{ url, status: 302, location: 'https://example.com/ru/1' }],
+      redirectChainTruncated: true,
+    });
+    const result = resultFor(RULE, networkEvidence([uk, ANCHOR], [stated, byDefault]));
+
+    expect(result.findings).toEqual([]);
+    expect(result.verdict).toBe('not-applicable');
+  });
+
   it('resolves targets on a filesystem build with no fetch involved', () => {
     const uk = makeBuildPage({
       id: 'uk',

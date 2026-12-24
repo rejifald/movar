@@ -458,7 +458,9 @@ its target, never by whichever page the run collected there first. When the run 
 response there, a finding needs every page collected at that URL to support it. The same holds for
 `core/hreflang-target-wrong-language`, `core/hreflang-not-reciprocal` and `core/switch-no-effect`,
 which could `fail` a correct site when a stated preference was asked first or the no-preference
-request failed.
+request failed. `core/switch-bounces` and `core/hreflang-target-unresolvable` choose the requests
+at a declared link's URL the same way: the default ones, or every one when the run holds none. A
+bounce is reported only when each of them bounces.
 
 **`ua/state-language-absent` is the rule the neutral core structurally cannot produce.**
 Section B's declared-only discipline exists to stop the tool inferring that a hidden

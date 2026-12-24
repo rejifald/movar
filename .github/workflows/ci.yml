@@ -299,8 +299,8 @@ jobs:
   # at all. `scripts/ci-gate.test.sh` runs the step below against each result.
   #
   # "The ruleset never has to change" is load-bearing, not just tidy: the live
-  # GitHub ruleset is applied BY HAND (`gh api -X PUT`, see docs/metrics-gate.md
-  # and the caveat in scripts/check-release-governance.mts), so a gate that
+  # GitHub ruleset changes only when the owner runs `pnpm repo:settings apply`
+  # (see docs/metrics-gate.md), so a gate that
   # depended on editing that JSON would enforce nothing until someone remembered
   # to push it. Listing `safari-archive` here gates it the moment this file
   # merges, with no GitHub-side step.

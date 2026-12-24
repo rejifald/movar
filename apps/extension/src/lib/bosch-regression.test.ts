@@ -75,15 +75,18 @@ describe('bosch-centre.com.ua regression', () => {
     expect(classifyLanguageElement(anchor!)).toBeNull();
   });
 
-  it('filterPickers hides only the form, never <body>', () => {
-    filterPickers(findLanguagePickers(), ['uk', 'en'], undefined, testContentPresenter);
+  it('filterPickers hides only the Russian entry of the form, never <body>', () => {
+    const hidden = filterPickers(findLanguagePickers(), ['ru'], testContentPresenter);
 
     expect(Object.hasOwn(document.body.dataset, 'movarHidden')).toBe(false);
     expect(document.body.style.display).not.toBe('none');
 
     const form = document.querySelector<HTMLElement>('#form-language')!;
-    expect(form.style.display).toBe('none');
-    const host = form.previousElementSibling as HTMLElement | null;
-    expect(host?.dataset['movarKind']).toBe('picker-container');
+    expect(form.style.display).not.toBe('none');
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const link of hidden) {
+      expect(link.language).toBe('ru');
+      expect(form.contains(link.el)).toBe(true);
+    }
   });
 });

@@ -181,6 +181,14 @@ How blocked content actually gets hidden, and what the user sees.
   like YouTube videos. Its wording is governed by [copy.md](copy.md).
 - <a id="hide"></a>**Hide** — The irreversible conceal mode: `display: none` on the
   card, no overlay.
+- <a id="concealment-record"></a>**Concealment record** — What Movar notes on an element
+  before changing it: the site's own inline `display`, border width, option state or text,
+  kept in `data-movar-original-*` attributes. Undo reads the record instead of guessing, so
+  the page comes back as the site wrote it. Owned by `concealment.ts`.
+- <a id="inserted-stamped"></a>**Inserted / stamped** — The two ways Movar leaves a trace on
+  a page. An **inserted** node is one Movar added (a curtain, a tooltip, the live region, a
+  separator span); a **stamped** element is the site's own, carrying a Movar mark. Only
+  inserted nodes count as Movar's when it decides whether the page has changed.
 - <a id="conceal-mode"></a>**Conceal mode** — The user setting that picks `curtain`
   (blur) or `hide` globally. See [content-filtering-modes.md](content-filtering-modes.md).
 - <a id="content-modification"></a>**Content modification** (`contentModification`) —

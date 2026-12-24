@@ -30,8 +30,8 @@
  *          for icon legibility. The whole chip is a button — clicking it
  *          invokes the first action. Description copy lives in the
  *          aria-label and the host `title` attribute instead of in the
- *          DOM. Used by replace-mode curtains over picker containers,
- *          where the slot is too narrow for a pill.
+ *          DOM. Used by the replace-mode curtain standing in a hidden
+ *          picker row, where the slot is too narrow for a pill.
  *
  * Both skins render inside an isolated shadow root, so site CSS doesn't
  * leak in.
@@ -1005,8 +1005,8 @@ function revertCoverSideEffects(target: HTMLElement, restore: CoverRestore): voi
 function applyReplaceSideEffects(target: HTMLElement): ReplaceRestore {
   const inlineDisplay = target.style.getPropertyValue('display');
   const inlineDisplayPriority = target.style.getPropertyPriority('display');
-  // Use !important to defeat site stylesheets that set display on the picker
-  // container — same approach as picker.ts hideElement.
+  // Use !important to defeat site stylesheets that set display on the row —
+  // same approach as concealment.ts hideElement.
   target.style.setProperty('display', 'none', 'important');
   return { inlineDisplay, inlineDisplayPriority };
 }

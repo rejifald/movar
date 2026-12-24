@@ -4,11 +4,6 @@ import type { ContentStrings } from './content-strings';
  *  keys fail the build. Bundled in the worker, not the content script — the
  *  content fetches it only when Ukrainian is the active UI locale. */
 export const contentStringsUk: ContentStrings = {
-  pickerHidden: {
-    chipLabel: 'Мовар — {endonym}. Натисніть, щоб показати перемикач мов.',
-    chipLabelNoLang: 'Мовар приховав перемикач мов — натисніть, щоб показати',
-    show: 'Показати',
-  },
   pickerEntry: {
     label: 'Мовар: приховано',
     chipLabel: 'Мовар приховав варіант {endonym} — натисніть, щоб показати',

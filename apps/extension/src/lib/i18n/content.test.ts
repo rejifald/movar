@@ -26,7 +26,7 @@ describe('content i18n facade', () => {
     setContentLocale('en');
     await loadContentMessages();
     expect(send).not.toHaveBeenCalled();
-    expect(getContentMessages().pickerHidden.show).toBe('Show');
+    expect(getContentMessages().pickerEntry.show).toBe('Show');
   });
 
   it('fetches the active locale from the worker and caches it for sync reads', async () => {
@@ -34,7 +34,7 @@ describe('content i18n facade', () => {
     setContentLocale('uk');
     await loadContentMessages();
     expect(send).toHaveBeenCalledWith({ type: 'movar:contentStrings', locale: 'uk' });
-    expect(getContentMessages().pickerHidden.show).toBe('Показати');
+    expect(getContentMessages().pickerEntry.show).toBe('Показати');
     expect(getContentMessages().contentHidden.descriptionForLanguage('ru')).toBe(
       'Російською мовою',
     );
@@ -44,7 +44,7 @@ describe('content i18n facade', () => {
     spySendMessage().mockRejectedValue(new Error('no receiver'));
     setContentLocale('uk');
     await loadContentMessages();
-    expect(getContentMessages().pickerHidden.show).toBe('Show');
+    expect(getContentMessages().pickerEntry.show).toBe('Show');
   });
 
   it('fetches at most once across repeated load calls (idempotent)', async () => {
@@ -62,10 +62,10 @@ describe('content i18n facade', () => {
     setContentLocale('uk');
 
     await loadContentMessages();
-    expect(getContentMessages().pickerHidden.show).toBe('Show');
+    expect(getContentMessages().pickerEntry.show).toBe('Show');
 
     await loadContentMessages();
     expect(send).toHaveBeenCalledTimes(2);
-    expect(getContentMessages().pickerHidden.show).toBe('Показати');
+    expect(getContentMessages().pickerEntry.show).toBe('Показати');
   });
 });

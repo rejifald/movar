@@ -9,7 +9,7 @@ import {
   filterWithTestPresenter as filterPickers,
   describeNodes,
 } from './picker-filter.test-utils';
-import { restoreOriginalBorders } from './picker-filter';
+import { restoreElement } from './concealment';
 
 describe('filterPickers — orphan edge-border cleanup', () => {
   // The fourth divider shape: the separator is not a node at all but a CSS
@@ -27,7 +27,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
         ><a id="ru" value="RU">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ua = document.querySelector<HTMLElement>('#ua')!;
     expect(ua.style.getPropertyValue('border-right-width')).toBe('0px');
     expect(ua.style.getPropertyPriority('border-right-width')).toBe('important');
@@ -40,7 +40,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
         ><span id="ua" value="UA" style="border-left: 1px solid #e0e0e0">UA</span>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(
       document.querySelector<HTMLElement>('#ua')!.style.getPropertyValue('border-left-width'),
     ).toBe('0px');
@@ -54,7 +54,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
         ><a id="en" value="EN">EN</a><a id="ru" value="RU">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ua = document.querySelector<HTMLElement>('#ua')!;
     expect(ua.hasAttribute(BORDER_ATTR)).toBe(false);
     expect(ua.style.getPropertyValue('border-right-width')).toBe('1px');
@@ -71,7 +71,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
         ><a id="ru" class="entry" value="RU">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ua = document.querySelector<HTMLElement>('#ua')!;
     expect(ua.style.getPropertyValue('border-right-width')).toBe('0px');
     // Empty snapshot → teardown must removeProperty rather than restore a value.
@@ -99,9 +99,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
       { el: ru, language: 'ru' as const },
     ];
 
-    filterPickers([{ container, links, allLinks: links, layout: 'inline' }], ['uk'], {
-      blocked: ['ru'],
-    });
+    filterPickers([{ container, links, allLinks: links, layout: 'inline' }], ['ru']);
 
     // RU still gets hidden — only the border measurement is skipped, so UA
     // keeps the site's own 1px rule untouched and carries no snapshot.
@@ -116,7 +114,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
         <span id="ua" value="UA">UA</span><a id="ru" value="RU">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#ua')!.hasAttribute(BORDER_ATTR)).toBe(false);
   });
 
@@ -127,8 +125,8 @@ describe('filterPickers — orphan edge-border cleanup', () => {
         ><a id="ru" value="RU">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru']);
     // The snapshot still holds the SITE's value, not our zero — a second pass
     // must not overwrite it with the width it just wrote.
     expect(document.querySelector<HTMLElement>('#ua')!.getAttribute(BORDER_ATTR)).toBe('2px');
@@ -141,7 +139,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
         ><a id="ru" value="RU">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const ua = document.querySelector<HTMLElement>('#ua')!;
     ua.focus();
     getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
@@ -162,7 +160,7 @@ describe('filterPickers — bare-text orphan separator trimming', () => {
     // to trim down from — including the &nbsp; padding that real sites use.
     const activeSpan = document.querySelector<HTMLSpanElement>('#header-languages > span')!;
     expect(activeSpan.textContent).toBe('UA  |  ');
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLAnchorElement>('#ru-link')!.style.display).toBe('none');
     expect(activeSpan.textContent).toBe('UA');
     // Original text snapshotted on the element for clearAllModifications.
@@ -177,7 +175,7 @@ describe('filterPickers — bare-text orphan separator trimming', () => {
       </li>
     `);
     const activeSpan = document.querySelector<HTMLSpanElement>('#header-languages > span')!;
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(activeSpan.textContent).toBe('UA');
   });
 
@@ -186,23 +184,7 @@ describe('filterPickers — bare-text orphan separator trimming', () => {
     // text untouched, no matter how many separator chars it contains.
     setup001ComUaPicker();
     const activeSpan = document.querySelector<HTMLSpanElement>('#header-languages > span')!;
-    filterPickers(findLanguagePickers(), ['uk', 'ru'], { blocked: [] });
-    expect(activeSpan.textContent).toBe('UA  |  ');
-    expect(activeSpan.hasAttribute('data-movar-original-text')).toBe(false);
-  });
-
-  it('does not trim when the surviving link is inside a chip-curtained container', () => {
-    // Strict mode: 1 survivor → container gets a chip curtain → in-container
-    // cleanup is skipped so the chip's click-to-restore returns the picker
-    // exactly as the site rendered it.
-    setup001ComUaPicker();
-    const activeSpan = document.querySelector<HTMLSpanElement>('#header-languages > span')!;
-    filterPickers(findLanguagePickers(), ['uk', 'en']); // strict mode
-    // Container is curtained (chip sibling-before, container display:none).
-    const container = document.querySelector<HTMLElement>('#header-languages')!;
-    expect(container.style.display).toBe('none');
-    // Span text is untouched — the curtain hides the whole container, and
-    // detaching the curtain must restore the picker verbatim.
+    filterPickers(findLanguagePickers(), []);
     expect(activeSpan.textContent).toBe('UA  |  ');
     expect(activeSpan.hasAttribute('data-movar-original-text')).toBe(false);
   });
@@ -223,7 +205,7 @@ describe('filterPickers — text-node separator trimming (spizhenko pattern)', (
 
   it('hides the separator between hidden RU and visible EN (and trailing | after UA)', () => {
     setBody(PICKER_HTML('https://e.com/ru', 'https://e.com/en'));
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const container = document.querySelector<HTMLElement>('#picker')!;
     expect(describeNodes(container)).toEqual([
@@ -236,7 +218,7 @@ describe('filterPickers — text-node separator trimming (spizhenko pattern)', (
 
   it('hides both surrounding separators when only UA survives', () => {
     setBody(PICKER_HTML('https://e.com/ru', 'https://e.com/en'));
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru', 'en'] });
+    filterPickers(findLanguagePickers(), ['ru', 'en']);
 
     const container = document.querySelector<HTMLElement>('#picker')!;
     expect(describeNodes(container)).toEqual([
@@ -255,7 +237,7 @@ describe('filterPickers — text-node separator trimming (spizhenko pattern)', (
     setBody(
       `<div id="picker"><a id="ru" href="https://e.com/ru">RU</a>${NBSP}|${NBSP}<a id="en" href="https://e.com/en">EN</a>${NBSP}|${NBSP}UA</div>`,
     );
-    filterPickers(findLanguagePickers(), ['uk', 'ru'], { blocked: ['en'] });
+    filterPickers(findLanguagePickers(), ['en']);
 
     const container = document.querySelector<HTMLElement>('#picker')!;
     expect(describeNodes(container)).toEqual([
@@ -268,7 +250,7 @@ describe('filterPickers — text-node separator trimming (spizhenko pattern)', (
 
   it('leaves all text nodes alone when no links got hidden', () => {
     setBody(PICKER_HTML('https://e.com/ru', 'https://e.com/en'));
-    filterPickers(findLanguagePickers(), ['uk', 'ru', 'en'], { blocked: [] });
+    filterPickers(findLanguagePickers(), []);
 
     const container = document.querySelector<HTMLElement>('#picker')!;
     expect(describeNodes(container)).toEqual([
@@ -281,7 +263,7 @@ describe('filterPickers — text-node separator trimming (spizhenko pattern)', (
 
   it('snapshots the original text on the wrapper for restore', () => {
     setBody(PICKER_HTML('https://e.com/ru', 'https://e.com/en'));
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const container = document.querySelector<HTMLElement>('#picker')!;
     const spans = container.querySelectorAll<HTMLElement>('[data-movar-kind="text-divider"]');
@@ -292,7 +274,7 @@ describe('filterPickers — text-node separator trimming (spizhenko pattern)', (
 
   it('does not re-classify the marker span as a new picker entry on the next pass', () => {
     setBody(PICKER_HTML('https://e.com/ru', 'https://e.com/en'));
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     // MutationObserver-style re-fire: rerun detection on the now-mutated DOM.
     // classifyContainerChildren must skip text-divider spans so the next
@@ -316,7 +298,7 @@ describe('filterPickers — separators the cleanup passes must leave standing', 
     );
     const container = document.querySelector<HTMLElement>('#picker')!;
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     // UA | EN is structure and stays a bare text node; only the `|` that now
     // dangles after EN is wrapped and emptied.
@@ -337,7 +319,7 @@ describe('filterPickers — separators the cleanup passes must leave standing', 
     );
     const container = document.querySelector<HTMLElement>('#picker')!;
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(container.firstChild?.nodeType).toBe(Node.TEXT_NODE);
     expect(container.firstChild?.nodeValue).toBe('Мова: ');
@@ -352,7 +334,7 @@ describe('filterPickers — separators the cleanup passes must leave standing', 
     );
     const container = document.querySelector<HTMLElement>('#picker')!;
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(describeNodes(container)).toEqual([
       'el:a:UA',
@@ -375,7 +357,7 @@ describe('filterPickers — separators the cleanup passes must leave standing', 
     const ua = document.querySelector<HTMLElement>('#ua')!;
     const before = ua.textContent;
 
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(document.querySelector<HTMLElement>('#ru')!.style.display).toBe('none');
     expect(ua.textContent).toBe(before);
@@ -396,14 +378,14 @@ describe('filterPickers — an edge-border snapshot survives a later pass', () =
       </div>
     `);
     const ua = document.querySelector<HTMLElement>('#ua')!;
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(ua.style.getPropertyValue('border-right-width')).toBe('0px');
 
     ua.classList.add('is-active');
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(ua.getAttribute('data-movar-original-border-right')).toBe('1px');
-    restoreOriginalBorders(ua);
+    restoreElement(ua);
     expect(ua.style.getPropertyValue('border-right-width')).toBe('1px');
     expect(ua.style.getPropertyPriority('border-right-width')).toBe('');
   });

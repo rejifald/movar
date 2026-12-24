@@ -23,9 +23,12 @@ export const HIDDEN_ATTR = 'data-movar-hidden';
 export const ORIGINAL_DISPLAY_ATTR = 'data-movar-original-display';
 export const ORIGINAL_DISPLAY_PRIORITY_ATTR = 'data-movar-original-display-priority';
 /** Snapshot of a picker-link leaf's textContent before we trimmed an orphan
- *  separator from it. Restored by content.ts clearAllModifications so
- *  "Show everything on this page" returns the leaf to verbatim site state. */
+ *  separator from it, or an `<option>`'s label before we marked it. Written and
+ *  read back by the extension's concealment.ts, like every snapshot below. */
 export const ORIGINAL_TEXT_ATTR = 'data-movar-original-text';
+/** Names the boolean attribute (`hidden` or `disabled`) the site had already set
+ *  on an `<option>` before Movar concealed it, so the undo leaves it set. */
+export const ORIGINAL_OPTION_STATE_ATTR = 'data-movar-original-option-state';
 /**
  * Per-side snapshots of a surviving picker entry's inline border width, taken
  * before we zeroed a separator rule that faced a now-hidden neighbour.
@@ -50,7 +53,7 @@ export const ORIGINAL_BORDER_ATTRS = {
 /** Marker placed on a picker container after the user clicks "Show hidden
  *  options" in the survivor tooltip. filterPickers skips marked containers
  *  so MutationObserver re-runs don't undo the restore. Cleared by
- *  clearAllModifications (popup's "Show everything") so global restore
+ *  teardownContentModification (popup's "Show everything") so global restore
  *  resets per-picker memory too. */
 export const RESTORED_ATTR = 'data-movar-restored';
 /** `data-movar-kind` value for a span that wraps a separator-bearing text
@@ -229,18 +232,6 @@ export interface Picker {
    *  hand-built test fixtures that only set `links` keep compiling;
    *  consumers fall back to `links` when it's absent. */
   allLinks?: ClassifiedLink[];
-}
-
-export interface FilterResult {
-  hiddenLinks: ClassifiedLink[];
-  hiddenContainers: HTMLElement[];
-}
-
-export interface FilterOptions {
-  /** Explicitly blocked languages — distinct from "not in priority". When
-   *  provided, only blocked languages are stripped; languages outside the
-   *  keep list but not blocked are tolerated. */
-  blocked?: LanguageCode[];
 }
 
 /**

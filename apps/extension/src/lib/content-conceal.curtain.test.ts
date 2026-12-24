@@ -24,7 +24,6 @@ const failingCurtainPresenter: ContentPresenter = {
   attachContentCurtain: () => null,
   detachCurtains: () => {},
   detachCurtainOf: () => {},
-  attachPickerContainerCurtain: () => null,
   attachPickerEntryCurtain: () => null,
   pickerHiddenOptionLabel: () => 'Movar: hidden',
   copyRevision: () => 'en',

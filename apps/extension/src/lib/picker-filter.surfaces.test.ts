@@ -58,13 +58,13 @@ describe('filterPickers — list-shaped pickers get an in-row chip, never toolti
   // other language meant dodging eight of them.
   it('attaches no survivor tooltips to a listbox picker', () => {
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getTooltipHosts()).toHaveLength(0);
   });
 
   it('stands a chip in the hidden row instead, marked as Movar rather than as an option', () => {
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const host = expectEntryCurtained('#opt-ru');
     expect(host.dataset['skin']).toBe('chip');
@@ -94,7 +94,7 @@ describe('filterPickers — list-shaped pickers get an in-row chip, never toolti
       if (row.id === 'opt-ru') continue;
       Object.defineProperty(row, 'offsetHeight', { value: 28, configurable: true });
     }
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('28px');
   });
@@ -103,14 +103,14 @@ describe('filterPickers — list-shaped pickers get an in-row chip, never toolti
     // Every offsetHeight is 0 here (jsdom's default), which is also the real
     // case of a list rendered but not laid out. No floor beats a 0px one.
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('');
   });
 
   it('leaves every surviving row untouched and clickable', () => {
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     for (const code of ['de', 'en', 'fr', 'uk']) {
       expect(document.querySelector<HTMLElement>(`#opt-${code}`)!.style.display).toBe('');
     }
@@ -118,7 +118,7 @@ describe('filterPickers — list-shaped pickers get an in-row chip, never toolti
 
   it('restores the picker in place when the chip is clicked', () => {
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const host = expectEntryCurtained('#opt-ru');
     host.shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!.click();
@@ -136,9 +136,9 @@ describe('filterPickers — list-shaped pickers get an in-row chip, never toolti
 
   it('stays at one chip across MutationObserver re-fires', () => {
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getEntryCurtainHosts()).toHaveLength(1);
   });
 
@@ -152,7 +152,7 @@ describe('filterPickers — list-shaped pickers get an in-row chip, never toolti
         </ul>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getEntryCurtainHosts()).toHaveLength(1);
     expect(document.querySelector<HTMLElement>('#opt-ru')!.style.display).toBe('none');
     expect(document.querySelector<HTMLElement>('#opt-ru-ua')!.style.display).toBe('none');
@@ -170,7 +170,7 @@ describe('filterPickers — list-shaped pickers get an in-row chip, never toolti
         </ul>
       </nav>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getEntryCurtainHosts()).toHaveLength(0);
     expect(getTooltipHosts().length).toBeGreaterThan(0);
   });
@@ -185,11 +185,11 @@ describe('filterPickers — surfaces survive the sweeps that do not know about t
 
   it('re-marks a list row after a sweep', () => {
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getEntryCurtainHosts()).toHaveLength(1);
 
     sweepInjectedHosts();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(getEntryCurtainHosts()).toHaveLength(1);
   });
@@ -200,13 +200,13 @@ describe('filterPickers — surfaces survive the sweeps that do not know about t
     // is the option's own label — so the sweep cannot reach it, and the
     // re-filter must not double-apply or re-snapshot.
     setupSelectPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getMarkedOptions()).toHaveLength(1);
 
     sweepInjectedHosts();
     expect(getMarkedOptions()).toHaveLength(1);
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(getMarkedOptions()).toHaveLength(1);
@@ -215,11 +215,11 @@ describe('filterPickers — surfaces survive the sweeps that do not know about t
 
   it('re-marks an inline strip after a sweep', () => {
     setupTwoLanguagePicker();
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getTooltipHosts().length).toBeGreaterThan(0);
 
     sweepInjectedHosts();
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(getTooltipHosts().length).toBeGreaterThan(0);
   });
@@ -232,20 +232,20 @@ describe('filterPickers — a conceal-mode flip takes every surface with it', ()
 
   it('drops the survivor tooltip when the presenter goes away', () => {
     setupTwoLanguagePicker();
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getTooltipHosts().length).toBeGreaterThan(0);
 
-    filterPickersWithPresenter(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickersWithPresenter(findLanguagePickers(), ['ru']);
 
     expect(getTooltipHosts()).toHaveLength(0);
   });
 
   it('drops the in-row chip when the presenter goes away', () => {
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getEntryCurtainHosts()).toHaveLength(1);
 
-    filterPickersWithPresenter(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickersWithPresenter(findLanguagePickers(), ['ru']);
 
     expect(getEntryCurtainHosts()).toHaveLength(0);
   });
@@ -254,10 +254,10 @@ describe('filterPickers — a conceal-mode flip takes every surface with it', ()
     // Same contract as the in-row chip above: no visible presentation means no
     // explanation is owed, so the mark comes off and the option hides outright.
     setupSelectPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getMarkedOptions()).toHaveLength(1);
 
-    filterPickersWithPresenter(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickersWithPresenter(findLanguagePickers(), ['ru']);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(getMarkedOptions()).toHaveLength(0);
@@ -284,7 +284,7 @@ describe('filterPickers — a layout verdict that changes takes its old surface 
         </ul>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getTooltipHosts().length).toBeGreaterThan(0);
     expect(getEntryCurtainHosts()).toHaveLength(0);
 
@@ -292,7 +292,7 @@ describe('filterPickers — a layout verdict that changes takes its old surface 
     const list = document.querySelector<HTMLElement>('#picker')!;
     list.setAttribute('role', 'listbox');
     for (const row of list.children) row.setAttribute('role', 'option');
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(getEntryCurtainHosts()).toHaveLength(1);
     expect(getTooltipHosts()).toHaveLength(0);
@@ -305,13 +305,13 @@ describe('filterPickers — a layout verdict that changes takes its old surface 
     // 'inline' on the next. The chips have to come down with it, or they stand
     // in rows that are no longer rows.
     const list = setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(getEntryCurtainHosts()).toHaveLength(1);
     expect(getTooltipHosts()).toHaveLength(0);
 
     list.removeAttribute('role');
     for (const row of list.children) row.removeAttribute('role');
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(getEntryCurtainHosts()).toHaveLength(0);
     expect(getTooltipHosts().length).toBeGreaterThan(0);
@@ -326,7 +326,7 @@ describe('filterPickers — restore covers rows the Picker snapshot never saw', 
     // `display:none !important` back onto an entry with no HIDDEN_ATTR — gone,
     // and unreachable by any later pass or sweep.
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const first = expectEntryCurtained('#opt-ru');
 
     const list = document.querySelector<HTMLElement>('#picker')!;
@@ -336,7 +336,7 @@ describe('filterPickers — restore covers rows the Picker snapshot never saw', 
     added.setAttribute('value', 'be');
     added.textContent = 'Беларуская';
     list.append(added);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru', 'be'] });
+    filterPickers(findLanguagePickers(), ['ru', 'be']);
     expect(getEntryCurtainHosts()).toHaveLength(2);
 
     first.shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!.click();
@@ -357,14 +357,14 @@ describe('filterPickers — a chip measured in a closed dropdown gets its height
     // runs, where every row measures 0. Keyed only on its language, the chip
     // kept the floorless height it was born with forever.
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('');
 
     // The dropdown opens: the rows now have a box.
     for (const row of document.querySelectorAll<HTMLElement>('li[role="option"]')) {
       Object.defineProperty(row, 'offsetHeight', { value: 28, configurable: true });
     }
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('28px');
     expect(getEntryCurtainHosts()).toHaveLength(1);
@@ -384,7 +384,7 @@ describe('filterPickers — a chip in a grouped list measures rows, not whatever
     stubHeight('#opt-uk', 28);
     stubHeight('#opt-en', 28);
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('28px');
   });
@@ -399,7 +399,7 @@ describe('filterPickers — a chip in a grouped list measures rows, not whatever
     }
     Object.defineProperty(rows[0]!, 'offsetHeight', { value: 52, configurable: true });
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('28px');
   });
@@ -420,7 +420,7 @@ describe('filterPickers — a chip in a grouped list measures rows, not whatever
     stubHeight('#group-head', 37);
     stubHeight('#opt-uk', 37);
 
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('37px');
   });
@@ -444,14 +444,14 @@ describe('filterPickers — a chip measured against rows of mixed height', () =>
     // row comes first.
     setupListboxPicker();
     measure({ sq: 30, de: 20 });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('20px');
   });
 
   it('takes the smaller height when the smaller row comes first', () => {
     setupListboxPicker();
     measure({ sq: 20, de: 30 });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('20px');
   });
 });
@@ -469,7 +469,7 @@ describe('filterPickers — one chip of several restores the whole list', () => 
     be.setAttribute('value', 'be');
     be.textContent = 'Беларуская';
     list.append(be);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru', 'be'] });
+    filterPickers(findLanguagePickers(), ['ru', 'be']);
     expect(getEntryCurtainHosts()).toHaveLength(2);
 
     expectEntryCurtained('#opt-ru')

@@ -185,12 +185,7 @@ describe('yato.com.ua regression — search-breaking picker mis-detection', () =
     // The fix must not stop Movar doing its actual job: on a correctly-detected
     // uk page it filters the picker, hiding the blocked (ru) option while
     // leaving the uk one.
-    filterPickers(
-      findLanguagePickers(),
-      [...defaultSettings.priority],
-      { blocked: [...defaultSettings.blocked] },
-      testContentPresenter,
-    );
+    filterPickers(findLanguagePickers(), [...defaultSettings.blocked], testContentPresenter);
     const ruLi = document.querySelector<HTMLAnchorElement>('a[data-code="ru-ru"]')?.closest('li');
     const ukLi = document.querySelector<HTMLAnchorElement>('a[data-code="uk-ua"]')?.closest('li');
     expect(ruLi?.getAttribute('data-movar-hidden')).not.toBeNull();

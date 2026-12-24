@@ -30,9 +30,8 @@ The extension runs a **two-layer pipeline** on every page:
      (`hideUselessDividers`), a CSS BORDER on the survivor's edge
      (`hideOrphanEdgeBorders`), separator characters inside a label
      (`trimOrphanSeparators`), and a separator TEXT NODE
-     (`trimContainerTextSeparators`). In blocked-only mode — the production
-     path — the container is never curtained; what Movar adds instead is one
-     surface, picked by the picker's `layout`:
+     (`trimContainerTextSeparators`). The container itself always stays; what
+     Movar adds is one surface, picked by the picker's `layout`:
      - `'list'` (an ARIA listbox/menu — a dropdown of `role="option"` rows):
        a chip curtain standing in the hidden row's own slot, sized to it
        (`markHiddenEntries`). A hover tooltip is wrong here — the rows are
@@ -75,8 +74,21 @@ shared `src/lib/status-resolver.ts`). It never runs page-side logic.
 
 - All `@movar/*` **model packages** stay pure (no DOM writes, no overlays, no
   i18n). Everything that touches the DOM or injects UI lives in this package:
-  `curtain.ts`, `tooltip.ts`, `content-conceal.ts`, `picker-filter.ts`, and
-  the `i18n/` catalogue.
+  `curtain.ts`, `tooltip.ts`, `concealment.ts`, `content-conceal.ts`,
+  `picker-filter.ts`, and the `i18n/` catalogue.
+- **A change to an element the site owns goes through `src/lib/concealment.ts`**
+  — an inline `display` or border width, an `<option>`'s state and label, a
+  trimmed separator. Each call records what it replaced, and undo
+  (`restoreElement` / `restorePicker` / `restorePage`) reads that record, so a
+  caller never writes the inverse. Nothing else sets or clears
+  `data-movar-hidden`. A new way to conceal needs a row in the table in
+  `concealment.test.ts`: hide, undo, and the DOM serialises as before. Curtains
+  and tooltips undo their own side effects and must be down first.
+- **Movar's own mutations are told from the site's by what Movar INSERTED, not
+  by what it stamped** (`MOVAR_OWNED_SELECTOR` in `src/lib/movar-markers.ts`). A
+  new kind of node Movar adds to the page belongs in that selector, or every
+  pass schedules the next; a new mark on a site element never does, or what the
+  site streams into that element goes unread.
 - **Zero network egress in the shipped artifact.** `assertNoNetworkEgress`
   (`wxt.config.ts`, `build:done`) scans every emitted `.js`/`.html` for
   `fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon` / `EventSource` and
@@ -130,8 +142,10 @@ src/
     content-modification.ts — settings-free facade for the hiding feature; imported by the features/conceal dynamic capability chunk
     capabilities.ts         — resolveNeeds(host, settings): which dynamic chunks this page needs
     capability-loader.ts    — provisionCapabilities(needs): loads the chunks via runtime.getURL
+    concealment.ts        — takes site elements out of sight and puts them back; owns the record undo reads
     content-conceal.ts    — applyContentFilter: card concealment
     picker-filter.ts      — filterPickers: picker-entry concealment
+    movar-markers.ts      — `data-movar-*` names, split into inserted nodes and stamps
     curtain.ts            — DOM overlay primitive (cover/replace, pill/chip skins)
     tooltip.ts            — inline tooltip overlay for hidden picker entries
     is-touch.ts           — touch-device detection for curtain behaviour

@@ -448,6 +448,10 @@ when either side's sample was truncated by the collector's node cap
 that pair instead — above the cap every page measures the same, and a parity or a deficit
 read off two truncated sums is a fact about the collector, not about the site being cited.
 
+**A declared but uncollected Ukrainian version is credited, and the credit is reported.** When it
+is what keeps `ua/state-language-absent` or `ua/state-language-version-lesser` from failing, the
+rule reads `pass` and carries one `info` naming what was credited and not checked.
+
 ---
 
 ## Non-rule report states

@@ -20,7 +20,7 @@ import { makeLanguageDisplay } from '@movar/i18n';
 import { cn } from '@movar/ui';
 import { hostOf, prettyTarget } from '../audit/target';
 import { exportReport, openAuditedSite } from '../bridge';
-import { familyTitleFor, ruleTitleFor } from '../i18n';
+import { familyTitleFor, ruleTitleFor, unscoredTitleFor } from '../i18n';
 import type { HostLocale, HostMessages } from '../i18n';
 
 /**
@@ -233,6 +233,22 @@ function worstVerdict(findings: readonly Finding[]): Finding['verdict'] {
     }
   }
   return worst;
+}
+
+/**
+ * The title over what a rule reported. A rule title states the failure, so where
+ * every finding is unscored it gives way to the rule's neutral headline, if any.
+ */
+function headlineFor(
+  locale: HostLocale,
+  ruleId: string,
+  fallbackTitle: string,
+  findings: readonly Finding[],
+): string {
+  const unscored =
+    findings.length > 0 && findings.every((finding) => UNSCORED_VERDICTS.has(finding.verdict));
+  const neutral = unscored ? unscoredTitleFor(locale, ruleId) : undefined;
+  return neutral ?? ruleTitleFor(locale, ruleId, fallbackTitle);
 }
 
 /** One catalogue family's worth of grouped findings. */
@@ -773,7 +789,9 @@ function FindingCard({
           <span className="audit-finding-scale">{copy.pageCount(subjects.length)}</span>
         ) : null}
       </p>
-      <p className="audit-finding-summary">{ruleTitleFor(locale, group.rule, fallbackTitle)}</p>
+      <p className="audit-finding-summary">
+        {headlineFor(locale, group.rule, fallbackTitle, group.findings)}
+      </p>
       {/* An unscored card's title is a QUESTION — "what language loads with no
           stated preference" — and the answer is the kernel's own measurement.
           Leaving that behind a disclosure made these cards read as a shrug: the
@@ -934,7 +952,7 @@ function RuleRow({
   orphanSummaries: readonly string[];
 }>): JSX.Element {
   const count = result.findings.length;
-  const title = ruleTitleFor(locale, result.rule, result.title);
+  const title = headlineFor(locale, result.rule, result.title, result.findings);
   const why = whyLineFor(result, copy);
 
   // EVERY row opens, including the passes. One interaction for all thirty-five

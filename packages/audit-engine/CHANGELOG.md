@@ -1,5 +1,15 @@
 # @movar/audit-engine
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [c09932d]
+- Updated dependencies [3f5f64d]
+- Updated dependencies [beff57a]
+- Updated dependencies [af87b13]
+  - @movar/audit@0.2.3
+
 ## 0.2.0
 
 ### Minor Changes

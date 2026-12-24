@@ -1,5 +1,14 @@
 # @movar/audit
 
+## 0.2.3
+
+### Patch Changes
+
+- c09932d: Movar Audit reads pages in the encoding they were written in. A page in windows-1251, still common on older Ukrainian sites, was read as if it were UTF-8 by the command-line audit, and by the Safari app when only the page's own markup named the encoding, so its text came out as unreadable characters and its language could not be judged. Both now check the byte-order mark, the response header and the page's `<meta>` tag, in that order, before falling back to UTF-8. A redirect to an address with unencoded Cyrillic in it is followed correctly too.
+- 3f5f64d: The audit no longer says it checked a sitemap: no collector reads one. A language menu entry that no hreflang link or `Link` header declares (`core/picker-option-undeclared`) is now a warning, not a failure, because the site may declare that language in its sitemap.
+- beff57a: A Ukrainian version a page declares but the audit did not open is now said so. When that declaration is what keeps a Ukrainian rule from failing, the rule still passes and carries a note naming what was not checked. In the Mac and iPhone app, such notes have their own headlines instead of the rule's failure title.
+- af87b13: Every classification in the audit now runs against every language the classifier has a profile for. The serving, switch and `ua/state-language-not-default` rules used to limit it to the languages a site declares, which read Russian text on a Ukrainian and English site as Ukrainian. A language the site does not declare is now reported as that language, and `inventoryCandidates` is no longer exported. `core/serving-declared-never-served` now names only the languages its own requests were answered in, not every language the page served.
+
 ## 0.2.2
 
 ### Patch Changes

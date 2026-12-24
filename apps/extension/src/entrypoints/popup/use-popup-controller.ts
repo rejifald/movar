@@ -1,22 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { isStorableDomain, normaliseDomain } from '@movar/settings';
-import type { ConcealMode, MovarSettings } from '@movar/settings';
+import type { ConcealMode } from '@movar/settings';
 import type { HiddenSummary, SettingsChange } from '../../lib/messaging';
 import { activeTabId, activeTabUrl, reloadActiveTab } from '../../lib/active-tab';
-import {
-  enableHostNow,
-  getPauseState,
-  isHostDisabledUntilUpdate,
-  isHostSnoozed,
-  pauseFor,
-  resume,
-  snoozeHost,
-  unsnoozeHost,
-} from '../../lib/pause';
-import type { PauseDuration, PauseState } from '../../lib/pause';
+import { pauseFor, resume, snoozeHost, unsnoozeHost } from '../../lib/pause';
+import type { PauseDuration } from '../../lib/pause';
 import { useSettings } from '../../lib/use-settings';
-import { hostMatchesAllowlist } from '../../lib/host-match';
+import { endSnooze, readStandDown, standDownFor, turnSiteBackOn } from '../../lib/stand-down';
+import type { StandDownState } from '../../lib/stand-down';
 import {
   canRequestSiteAccess,
   declineAccessPrompt,
@@ -64,15 +56,11 @@ async function retrySwitchInActiveTab(): Promise<void> {
  *  bootstrap-on-mount wiring is one cohesive unit and the handlers below read
  *  as a flat action list. */
 interface PopupSnapshot {
-  settings: MovarSettings;
-  pause: PauseState;
+  /** What bears on Movar standing down, its `settings` kept live by
+   *  `useSettings`. */
+  state: StandDownState;
   hidden: HiddenSummary | null;
   reportUrl: string | null;
-  /** Epoch-ms the active host's snooze ends, or null when not snoozed. */
-  snoozedUntil: number | null;
-  /** Active host was turned off from the crash screen (cleared on the next
-   *  Movar update). */
-  disabledUntilUpdate: boolean;
   /** Host access to the active tab: its origin when the URL is known, else every
    *  site. `unknown` when neither the content script nor the URL says which page
    *  this is. */
@@ -81,10 +69,9 @@ interface PopupSnapshot {
   accessPromptDeclined: boolean;
   /** Store one settings change; resolves to whether it was stored. */
   changeSettings: (change: SettingsChange) => Promise<boolean>;
-  setPause: (next: PauseState) => void;
+  /** Re-read `state` after a write. */
+  refreshState: () => Promise<void>;
   setHidden: (next: HiddenSummary | null) => void;
-  setSnoozedUntil: (next: number | null) => void;
-  setDisabledUntilUpdate: (next: boolean) => void;
   setSiteAccess: (next: SiteAccess) => void;
   setAccessPromptDeclined: (next: boolean) => void;
 }
@@ -94,26 +81,31 @@ function hostOf(reportUrl: string | null): string | null {
   return reportUrl == null ? null : new URL(reportUrl).hostname;
 }
 
-/** State + bootstrap for the popup. Loads pause state and the active tab's
- *  per-page snapshot into independent slots on mount (settings load, and stay
+/** What the popup shows until its first read lands. */
+const NOTHING_STORED: Omit<StandDownState, 'settings'> = {
+  pause: { paused: false, until: null, indefinite: false },
+  snoozed: [],
+  untilUpdate: [],
+};
+
+/** State + bootstrap for the popup. Loads the stand-down state and the active
+ *  tab's per-page snapshot into independent slots on mount (settings load, and stay
  *  current, through `useSettings`), and hands back the setters the controller's
  *  handlers refresh through. */
 function usePopupSnapshot(): PopupSnapshot {
   const { settings, change: changeSettings } = useSettings();
-  const [pause, setPause] = useState<PauseState>({
-    paused: false,
-    until: null,
-    indefinite: false,
-  });
+  const [stored, setStored] = useState(NOTHING_STORED);
   const [hidden, setHidden] = useState<HiddenSummary | null>(null);
   const [reportUrl, setReportUrl] = useState<string | null>(null);
-  const [snoozedUntil, setSnoozedUntil] = useState<number | null>(null);
-  const [disabledUntilUpdate, setDisabledUntilUpdate] = useState(false);
   const [siteAccess, setSiteAccess] = useState<SiteAccess>('unknown');
   const [accessPromptDeclined, setAccessPromptDeclined] = useState(false);
 
+  const refreshState = useCallback(async () => {
+    setStored(await readStandDown());
+  }, []);
+
   const refresh = useCallback(async () => {
-    setPause(await getPauseState());
+    await refreshState();
     const summary = await sendToActiveTab<HiddenSummary>({ type: 'movar:getHidden' });
     setHidden(summary);
     const url = await activeTabUrl();
@@ -124,12 +116,10 @@ function usePopupSnapshot(): PopupSnapshot {
     setSiteAccess(summary == null || url != null ? await readSiteAccess(url) : 'unknown');
     const host = hostOf(url);
     setAccessPromptDeclined(host == null ? false : await isAccessPromptDeclined(host));
-    setSnoozedUntil(host == null ? null : await isHostSnoozed(host));
-    setDisabledUntilUpdate(host == null ? false : await isHostDisabledUntilUpdate(host));
-  }, []);
+  }, [refreshState]);
 
   useEffect(() => {
-    // Initial load: pull pause state and the active tab's per-page
+    // Initial load: pull the stand-down state and the active tab's per-page
     // snapshot into React state on mount. The new react-hooks rule wants
     // useSyncExternalStore here, but that pattern doesn't fit the popup's
     // bootstrap (storage reads are async, several keys land into independent
@@ -140,19 +130,14 @@ function usePopupSnapshot(): PopupSnapshot {
   }, [refresh]);
 
   return {
-    settings,
-    pause,
+    state: { ...stored, settings },
     hidden,
     reportUrl,
-    snoozedUntil,
-    disabledUntilUpdate,
     siteAccess,
     accessPromptDeclined,
     changeSettings,
-    setPause,
+    refreshState,
     setHidden,
-    setSnoozedUntil,
-    setDisabledUntilUpdate,
     setSiteAccess,
     setAccessPromptDeclined,
   };
@@ -162,15 +147,10 @@ function usePopupSnapshot(): PopupSnapshot {
  *  callbacks its child surfaces invoke. The shape mirrors `PopupBodyProps` so
  *  `App` can spread it straight onto the view. */
 export interface PopupController {
-  settings: MovarSettings;
-  pause: PauseState;
+  /** What bears on Movar standing down, settings included. */
+  state: StandDownState;
   hidden: HiddenSummary | null;
   reportUrl: string | null;
-  /** Epoch-ms the active host's snooze ends, or null when not snoozed. */
-  snoozedUntil: number | null;
-  /** Active host was turned off from the crash screen (cleared on the next
-   *  Movar update). */
-  disabledUntilUpdate: boolean;
   /** Host access to the active tab; `missing` picks the no-access hero, or the
    *  site-access prompt when the content script answered. */
   siteAccess: SiteAccess;
@@ -212,18 +192,14 @@ export interface PopupController {
  */
 export function usePopupController(): PopupController {
   const {
-    settings,
-    pause,
+    state,
     hidden,
     reportUrl,
-    snoozedUntil,
-    disabledUntilUpdate,
     siteAccess,
     accessPromptDeclined,
     changeSettings,
-    setPause,
+    refreshState,
     setHidden,
-    setSnoozedUntil,
     setSiteAccess,
     setAccessPromptDeclined,
   } = usePopupSnapshot();
@@ -236,12 +212,12 @@ export function usePopupController(): PopupController {
 
   const handlePause = async (duration: PauseDuration) => {
     await pauseFor(duration);
-    setPause(await getPauseState());
+    await refreshState();
   };
 
   const handleResume = async () => {
     await resume();
-    setPause(await getPauseState());
+    await refreshState();
   };
 
   const handleRestore = async () => {
@@ -249,20 +225,13 @@ export function usePopupController(): PopupController {
     setHidden(next);
   };
 
-  // "Turn on for this site": drop every exempt entry that matches the active
-  // host (exact or pattern) AND any crash-screen disable, persist, then
-  // reload — un-exempting alone does nothing until reload, since the content
-  // script skips exempt/crash-disabled hosts at load. Also clears any live
-  // per-host snooze so it can't re-expose itself and leave Movar inert until
-  // the stale window expires (#298).
+  // "Turn on for this site": clear whatever keeps Movar off this host, then
+  // reload, since the content script reads exempt and crash-disabled hosts only
+  // at load.
   const handleEnableForSite = async () => {
-    if (reportUrl == null || reportUrl === '') return;
-    const host = new URL(reportUrl).hostname;
-    const remove = settings.allowlist.filter((entry) => hostMatchesAllowlist(host, [entry]));
-    if (!(await changeSettings({ allowlist: { add: [], remove } }))) return;
-    await enableHostNow(host);
-    await unsnoozeHost(host);
-    await reloadActiveTab();
+    const host = hostOf(reportUrl);
+    if (host == null) return;
+    if (await turnSiteBackOn(host, changeSettings)) await reloadActiveTab();
   };
 
   // "Always skip this site": permanently exempt the active host — normalise it
@@ -272,13 +241,14 @@ export function usePopupController(): PopupController {
   // handleEnableForSite.
   // No-op on a non-web tab or a host already covered by an existing entry (the
   // popup only surfaces this on an eligible page anyway — belt and suspenders).
-  // Also clears any live per-host snooze — this can escalate a timed break
-  // into a permanent skip (see canExempt in App.tsx), and leaving the snooze
-  // live would re-expose it once the host is later un-exempted, keeping Movar
-  // inert until the stale window expires (#298).
+  // Also ends this host's own snooze — this can escalate a timed break into a
+  // permanent skip (see canExempt in App.tsx), and leaving the snooze live would
+  // re-expose it once the host is later un-exempted, keeping Movar inert until
+  // the stale window expires (#298). A parent site's snooze stays: skipping
+  // `news.example.com` must not wake Movar on `example.com`.
   const handleExemptSite = async () => {
     const host = hostOf(reportUrl);
-    if (host == null || hostMatchesAllowlist(host, settings.allowlist)) return;
+    if (host == null || standDownFor(state, host, ['exempt'])) return;
     // Don't reload for a host the settings boundary would drop (a dotless
     // intranet name; only `localhost` is storable, see DOMAIN_PATTERN) — the
     // popup already gates the affordance on this, so this is the
@@ -297,7 +267,7 @@ export function usePopupController(): PopupController {
     const host = hostOf(reportUrl);
     if (host == null) return;
     await snoozeHost(host);
-    setSnoozedUntil(await isHostSnoozed(host));
+    await refreshState();
   };
 
   // "Allow access" on the no-access hero, and "All sites" / "This site" on the
@@ -329,17 +299,14 @@ export function usePopupController(): PopupController {
   const handleResumeSite = async () => {
     const host = hostOf(reportUrl);
     if (host == null) return;
-    await unsnoozeHost(host);
-    setSnoozedUntil(null);
+    await endSnooze(host);
+    await refreshState();
   };
 
   return {
-    settings,
-    pause,
+    state,
     hidden,
     reportUrl,
-    snoozedUntil,
-    disabledUntilUpdate,
     siteAccess,
     accessPromptDeclined,
     onTurnOn: () => void handleTurnOn(),

@@ -36,7 +36,7 @@ describe('pause listener', () => {
   it('does not re-apply on a "resume" write when the tab was never paused', async () => {
     const mod = installConceal();
     const live = { current: hide };
-    h.runtime.installPauseListener(live);
+    h.runtime.installStandDownListener(live);
     await h.runtime.applyOnce(hide);
     mod.applyContentModification.mockClear();
 
@@ -60,7 +60,7 @@ describe('snooze listener', () => {
   it('ignores a snooze of some other host', async () => {
     const mod = installConceal();
     const live = { current: hide };
-    h.runtime.installSnoozeListener(live);
+    h.runtime.installStandDownListener(live);
     await h.runtime.applyOnce(hide);
     mod.applyContentModification.mockClear();
 

@@ -43,7 +43,7 @@ async function captureAcceptLanguageRule(
   update: ReturnType<typeof spyUpdate>,
   priority: LanguageCode[],
 ): Promise<unknown> {
-  await syncAcceptLanguageRule({ ...defaultSettings, priority }, true);
+  await syncAcceptLanguageRule({ ...defaultSettings, priority }, true, []);
   const rule = structuredClone(update.mock.calls[0]![0].addRules![0]);
   update.mockClear();
   return rule;
@@ -115,7 +115,7 @@ describe('syncAcceptLanguageRule', () => {
   it('installs a modifyHeaders rule for the active, enabled, non-empty case', async () => {
     const update = spyUpdate();
     const settings = { ...defaultSettings, priority: ['uk', 'en'], allowlist: [] };
-    await syncAcceptLanguageRule(settings, true);
+    await syncAcceptLanguageRule(settings, true, []);
 
     expect(update).toHaveBeenCalledTimes(1);
     const arg = update.mock.calls[0]![0] as Parameters<
@@ -136,48 +136,31 @@ describe('syncAcceptLanguageRule', () => {
     expect(rule.condition.resourceTypes).toEqual(['main_frame', 'sub_frame']);
   });
 
-  it('excludes allowlisted domains from the rule condition', async () => {
+  it('excludes exactly the hosts it is given', async () => {
+    // The allowlist arrives in that list (stand-down.ts `excludedHosts`); the
+    // rule never reads it from the settings itself.
     const update = spyUpdate();
     await syncAcceptLanguageRule(
-      { ...defaultSettings, priority: ['uk'], allowlist: ['example.com', 'foo.test'] },
+      { ...defaultSettings, priority: ['uk'], allowlist: ['unlisted.test'] },
       true,
+      ['example.com', 'foo.test'],
     );
     const rule = (update.mock.calls[0]![0].addRules ?? [])[0]!;
     expect(rule.condition.excludedRequestDomains).toEqual(['example.com', 'foo.test']);
   });
 
-  it('omits excludedRequestDomains entirely when the allowlist is empty', async () => {
+  it('omits excludedRequestDomains entirely when no host is excluded', async () => {
     // An empty `excludedRequestDomains: []` would be a meaningless key; the
     // rule should not carry it at all.
     const update = spyUpdate();
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'], allowlist: [] }, true);
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'], allowlist: [] }, true, []);
     const rule = (update.mock.calls[0]![0].addRules ?? [])[0]!;
     expect('excludedRequestDomains' in rule.condition).toBe(false);
   });
 
-  it('excludes snoozed hosts (timed) alongside the allowlist (permanent), deduped', async () => {
-    const update = spyUpdate();
-    await syncAcceptLanguageRule(
-      { ...defaultSettings, priority: ['uk'], allowlist: ['example.com'] },
-      true,
-      ['news.example.com', 'example.com'], // overlaps the allowlist → deduped
-    );
-    const rule = (update.mock.calls[0]![0].addRules ?? [])[0]!;
-    expect(rule.condition.excludedRequestDomains).toEqual(['example.com', 'news.example.com']);
-  });
-
-  it('excludes a snoozed host even when the allowlist is empty', async () => {
-    const update = spyUpdate();
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'], allowlist: [] }, true, [
-      'snoozed.example.com',
-    ]);
-    const rule = (update.mock.calls[0]![0].addRules ?? [])[0]!;
-    expect(rule.condition.excludedRequestDomains).toEqual(['snoozed.example.com']);
-  });
-
   it('removes the rule (no addRules) when inactive — paused / toggled off at runtime', async () => {
     const update = spyUpdate();
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, false);
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, false, []);
 
     expect(update).toHaveBeenCalledTimes(1);
     const arg = update.mock.calls[0]![0];
@@ -188,7 +171,11 @@ describe('syncAcceptLanguageRule', () => {
 
   it('removes the rule when the extension is disabled (settings.enabled=false)', async () => {
     const update = spyUpdate();
-    await syncAcceptLanguageRule({ ...defaultSettings, enabled: false, priority: ['uk'] }, true);
+    await syncAcceptLanguageRule(
+      { ...defaultSettings, enabled: false, priority: ['uk'] },
+      true,
+      [],
+    );
     const arg = update.mock.calls[0]![0];
     expect(arg.removeRuleIds).toEqual([RULE_ID]);
     expect('addRules' in arg).toBe(false);
@@ -198,7 +185,7 @@ describe('syncAcceptLanguageRule', () => {
     // With an empty priority list there is no Accept-Language to assert, so the
     // header rewrite must be torn down rather than installed with a bogus value.
     const update = spyUpdate();
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: [] }, true);
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: [] }, true, []);
     const arg = update.mock.calls[0]![0];
     expect(arg.removeRuleIds).toEqual([RULE_ID]);
     expect('addRules' in arg).toBe(false);
@@ -209,9 +196,9 @@ describe('syncAcceptLanguageRule', () => {
     // RULE_ID first, replaying the operations yields a single rule, never two —
     // an install never stacks on top of a stale copy.
     const update = spyUpdate();
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, false);
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, false, []);
     expect(rulesAfter(update)).toHaveLength(0);
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, true);
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, true, []);
     const rules = rulesAfter(update) as { id: number }[];
     expect(rules).toHaveLength(1);
     expect(rules[0]!.id).toBe(RULE_ID);
@@ -222,8 +209,8 @@ describe('syncAcceptLanguageRule', () => {
     // sync): each names RULE_ID in removeRuleIds, so the second replaces the
     // first in place instead of producing a duplicate.
     const update = spyUpdate();
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, true);
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, true);
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, true, []);
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, true, []);
     expect(rulesAfter(update)).toHaveLength(1);
   });
 });
@@ -476,7 +463,7 @@ describe('syncGoogleSearchRedirectRule', () => {
 
   it('installs the redirect rule for the active, enabled, non-empty case', async () => {
     const update = spyUpdate();
-    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk', 'en'] }, true);
+    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk', 'en'] }, true, []);
 
     expect(update).toHaveBeenCalledTimes(1);
     const arg = update.mock.calls[0]![0] as Parameters<
@@ -490,12 +477,12 @@ describe('syncGoogleSearchRedirectRule', () => {
     ]);
   });
 
-  it('excludes allowlisted + snoozed hosts, deduped', async () => {
+  it('excludes exactly the hosts it is given', async () => {
     const update = spyUpdate();
     await syncGoogleSearchRedirectRule(
-      { ...defaultSettings, priority: ['uk'], allowlist: ['google.de'] },
+      { ...defaultSettings, priority: ['uk'], allowlist: ['unlisted.test'] },
       true,
-      ['google.fr', 'google.de'],
+      ['google.de', 'google.fr'],
     );
     const rule = (update.mock.calls[0]![0].addRules ?? [])[0]!;
     expect(rule.condition.excludedRequestDomains).toEqual(['google.de', 'google.fr']);
@@ -507,7 +494,7 @@ describe('syncGoogleSearchRedirectRule', () => {
     ['empty priority', { ...defaultSettings, priority: [] as LanguageCode[] }, true],
   ])('removes the rule (no addRules) when %s', async (_label, settings, active) => {
     const update = spyUpdate();
-    await syncGoogleSearchRedirectRule(settings, active);
+    await syncGoogleSearchRedirectRule(settings, active, []);
     const arg = update.mock.calls[0]![0];
     expect(arg.removeRuleIds).toEqual(GOOGLE_RULE_IDS);
     expect('addRules' in arg).toBe(false);
@@ -516,7 +503,7 @@ describe('syncGoogleSearchRedirectRule', () => {
   it('removes rather than installs on Safari (queryTransform not trusted there)', async () => {
     vi.stubEnv('BROWSER', 'safari');
     const update = spyUpdate();
-    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk'] }, true);
+    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk'] }, true, []);
     const arg = update.mock.calls[0]![0];
     expect(arg.removeRuleIds).toEqual(GOOGLE_RULE_IDS);
     expect('addRules' in arg).toBe(false);
@@ -529,7 +516,7 @@ describe('syncGoogleSearchRedirectRule', () => {
     const update = spyUpdate();
     update.mockRejectedValueOnce(new Error('rule with id 2 is invalid'));
     await expect(
-      syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk'] }, true),
+      syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk'] }, true, []),
     ).resolves.toBeUndefined();
     // First call carried the rejected install; the follow-up sweeps rule 2.
     expect(update).toHaveBeenCalledTimes(2);
@@ -541,14 +528,14 @@ describe('syncGoogleSearchRedirectRule', () => {
       new Error('declarativeNetRequest unavailable'),
     );
     await expect(
-      syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk'] }, true),
+      syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk'] }, true, []),
     ).resolves.toBeUndefined();
   });
 
   it('coexists with the Accept-Language rule — distinct ids, no clash', async () => {
     const update = spyUpdate();
-    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, true);
-    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk'] }, true);
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, true, []);
+    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk'] }, true, []);
     const rules = rulesAfter(update) as { id: number }[];
     expect(rules.map((r) => r.id).toSorted((a, b) => a - b)).toEqual([1, ...GOOGLE_RULE_IDS]);
   });
@@ -563,7 +550,7 @@ describe('syncGoogleSearchRedirectRule', () => {
     // A slept SW that wakes mid-retry re-runs resync → syncGoogleSearchRedirectRule
     // for the fully-active case. It must NOT re-add rule 2: doing so re-applies
     // `lr` pre-request and bounces the retry back to the pinned zero-result URL.
-    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk', 'en'] }, true);
+    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk', 'en'] }, true, []);
 
     // The only write allowed is the idempotent ensure-absent sweep, never an
     // install. (Pre-#301 this call re-added rule 2 — addRules present — so this
@@ -581,7 +568,7 @@ describe('syncGoogleSearchRedirectRule', () => {
     await clearGoogleRedirectSuspension();
     update.mockClear();
 
-    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk', 'en'] }, true);
+    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk', 'en'] }, true, []);
 
     expect(update).toHaveBeenCalledTimes(1);
     expect(update.mock.calls[0]![0].addRules).toEqual([
@@ -598,7 +585,7 @@ describe('syncGoogleSearchRedirectRule', () => {
       new Error('session storage unavailable'),
     );
     const update = spyUpdate();
-    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk', 'en'] }, true);
+    await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: ['uk', 'en'] }, true, []);
 
     expect(update.mock.calls[0]![0].addRules).toEqual([
       buildGoogleSearchRedirectRule(['uk', 'en']),
@@ -665,7 +652,7 @@ describe('redundant-write skip (idempotent resync)', () => {
       const installed = await captureAcceptLanguageRule(update, ['uk', 'en']);
 
       const read = spyGetDynamicRules().mockResolvedValue([installed]);
-      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, true);
+      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, true, []);
       expect(read).toHaveBeenCalledTimes(1);
       expect(update).not.toHaveBeenCalled();
     });
@@ -675,7 +662,7 @@ describe('redundant-write skip (idempotent resync)', () => {
       // Only the OTHER rule is installed — the check is scoped to rule id 1,
       // not "any dynamic rules exist".
       spyGetDynamicRules().mockResolvedValue([buildGoogleSearchRedirectRule(PRIORITY)]);
-      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, false);
+      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, false, []);
       expect(update).not.toHaveBeenCalled();
     });
 
@@ -684,7 +671,7 @@ describe('redundant-write skip (idempotent resync)', () => {
       const installed = await captureAcceptLanguageRule(update, ['uk', 'en']);
 
       spyGetDynamicRules().mockResolvedValue([installed]);
-      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['en'] }, true);
+      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['en'] }, true, []);
       expect(update).toHaveBeenCalledTimes(1);
       const arg = update.mock.calls[0]![0];
       expect(arg.removeRuleIds).toEqual([1]);
@@ -696,7 +683,7 @@ describe('redundant-write skip (idempotent resync)', () => {
       const installed = await captureAcceptLanguageRule(update, ['uk', 'en']);
 
       spyGetDynamicRules().mockResolvedValue([installed]);
-      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, false);
+      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, false, []);
       expect(update).toHaveBeenCalledTimes(1);
       expect(update.mock.calls[0]![0]).toEqual({ removeRuleIds: [1] });
     });
@@ -711,14 +698,14 @@ describe('redundant-write skip (idempotent resync)', () => {
       spyGetDynamicRules().mockResolvedValue([
         { ...(installed as Record<string, unknown>), isUrlFilterCaseSensitive: false },
       ]);
-      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, true);
+      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, true, []);
       expect(update).toHaveBeenCalledTimes(1);
     });
 
     it('falls back to the unconditional write when the rules read fails', async () => {
       const update = spyUpdate();
       spyGetDynamicRules().mockRejectedValue(new Error('declarativeNetRequest unavailable'));
-      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, true);
+      await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk', 'en'] }, true, []);
       expect(update).toHaveBeenCalledTimes(1);
     });
   });
@@ -730,7 +717,7 @@ describe('redundant-write skip (idempotent resync)', () => {
         structuredClone(buildGoogleSearchRedirectRule(PRIORITY)),
         structuredClone(buildGoogleSearchDeferRule()),
       ]);
-      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, true);
+      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, true, []);
       expect(update).not.toHaveBeenCalled();
     });
 
@@ -741,14 +728,18 @@ describe('redundant-write skip (idempotent resync)', () => {
       vi.stubEnv('BROWSER', 'safari');
       const update = spyUpdate();
       spyGetDynamicRules().mockResolvedValue([]);
-      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, true);
+      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, true, []);
       expect(update).not.toHaveBeenCalled();
     });
 
     it('skips the removal when inactive and already absent — rule 1 still listed', async () => {
       const update = spyUpdate();
       spyGetDynamicRules().mockResolvedValue([{ id: 1 }]);
-      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, false);
+      await syncGoogleSearchRedirectRule(
+        { ...defaultSettings, priority: [...PRIORITY] },
+        false,
+        [],
+      );
       expect(update).not.toHaveBeenCalled();
     });
 
@@ -758,7 +749,7 @@ describe('redundant-write skip (idempotent resync)', () => {
         buildGoogleSearchRedirectRule(PRIORITY, ['google.de']),
         buildGoogleSearchDeferRule(),
       ]);
-      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, true);
+      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, true, []);
       expect(update).toHaveBeenCalledTimes(1);
       expect(update.mock.calls[0]![0].addRules).toEqual([
         buildGoogleSearchRedirectRule(PRIORITY),
@@ -769,7 +760,7 @@ describe('redundant-write skip (idempotent resync)', () => {
     it('still writes when only the defer rule is missing (an install from an older build)', async () => {
       const update = spyUpdate();
       spyGetDynamicRules().mockResolvedValue([buildGoogleSearchRedirectRule(PRIORITY)]);
-      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, true);
+      await syncGoogleSearchRedirectRule({ ...defaultSettings, priority: [...PRIORITY] }, true, []);
       expect(update).toHaveBeenCalledTimes(1);
     });
   });

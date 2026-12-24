@@ -21,9 +21,8 @@ import type { ActionIconState } from '@movar/ui/action-icon-svg';
 
 import { webPageUrl } from './active-tab';
 import type { HiddenSummary, MovarMessage } from './messaging';
-import { getPauseState, isHostDisabledUntilUpdate, isHostSnoozed } from './pause';
-import { getSettings } from './settings';
 import { readSiteAccess } from './site-access';
+import { readStandDown } from './stand-down';
 import { resolveActionIconState } from './status-resolver';
 
 /** Fill of the `!` badge. Copies the theme's `danger`; a literal because one badge has to
@@ -158,25 +157,12 @@ async function resolveState(
   // Chromium case) falls back to the address the content script reports, so
   // a snoozed or exempt site still reads as such on the toolbar.
   const target = url == null ? webPageUrl(summary?.url) : webPageUrl(url);
-  const [settings, pause] = await Promise.all([getSettings(), getPauseState()]);
-  const host = target == null ? null : new URL(target).hostname;
-  const [snoozedUntil, disabledUntilUpdate] = await Promise.all([
-    host == null ? null : isHostSnoozed(host),
-    host == null ? false : isHostDisabledUntilUpdate(host),
-  ]);
+  const standDown = await readStandDown();
   // Host access matters only when nothing answered — it splits "reload" from
   // "Movar can't see this page" (both `attention`), and makes an unreadable tab
   // Movar has no access to read as `attention` rather than a plain non-web tab.
   const siteAccess = summary == null ? await readSiteAccess(target) : 'unknown';
-  const state = resolveActionIconState(
-    settings,
-    pause.paused,
-    summary,
-    target,
-    snoozedUntil,
-    disabledUntilUpdate,
-    siteAccess,
-  );
+  const state = resolveActionIconState(standDown, summary, target, siteAccess);
   return { state, summary, isPull };
 }
 
@@ -232,8 +218,8 @@ export async function refreshTabById(tabId: number): Promise<void> {
   }
 }
 
-/** Refresh the active tab in every window — a global change (settings, pause,
- *  snooze) moved, so the currently-visible icons must catch up. Background tabs
+/** Refresh the active tab in every window — a reason to stand down may have come
+ *  or gone, so the currently-visible icons must catch up. Background tabs
  *  refresh lazily when next activated. */
 export async function refreshActiveTabs(): Promise<void> {
   const tabs = await browser.tabs.query({ active: true });

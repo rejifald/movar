@@ -19,18 +19,15 @@ import { BRAND_NAME } from '@movar/brand';
 import { iconSize } from '@movar/theme';
 import { BrandLockup, Button, Text } from '@movar/ui';
 import type { HiddenSummary } from '../../lib/messaging';
-import type { PauseState } from '../../lib/pause';
 import type { SiteAccess } from '../../lib/site-access';
-import { getActivityState, resolveHero } from '../../lib/status-resolver';
-import type { ActivityState, HeroState } from '../../lib/status-resolver';
+import type { StandDown } from '../../lib/stand-down';
+import { resolveHero } from '../../lib/status-resolver';
+import type { HeroState } from '../../lib/status-resolver';
 import { useI18n, makeLanguageDisplay } from '@movar/i18n';
 import type { Messages, ResolvedLocale } from '@movar/i18n';
 
-// `resolveHero`/`HeroState` (and the `getActivityState`/`ActivityState` used
-// below) moved to the shared, React-free `status-resolver` so the background can
-// reuse them to drive the toolbar icon without bundling React. Re-exported here
-// so the popup's existing importers (App, tests) keep their `./StatusHeader`
-// import path unchanged.
+// Re-exported so the popup's importers (App, tests) keep one import path for the
+// hero, which lives in the React-free `status-resolver` the background shares.
 export { resolveHero } from '../../lib/status-resolver';
 export type { HeroState } from '../../lib/status-resolver';
 
@@ -38,7 +35,11 @@ export type { HeroState } from '../../lib/status-resolver';
  *  of the component so the JSX path stays linear. Date is formatted in the
  *  popup locale rather than the browser's implicit Intl default so weekday/
  *  month names match the surrounding UI. */
-function formatPausedUntil(state: PauseState, t: Messages, locale: ResolvedLocale): string {
+function formatPausedUntil(
+  state: Extract<HeroState, { kind: 'paused' }>,
+  t: Messages,
+  locale: ResolvedLocale,
+): string {
   if (state.indefinite) return t.pausedIndefinitely;
   if (state.until != null) return t.pausedUntilDate(new Date(state.until).toLocaleString(locale));
   return t.pausedNoEnd;
@@ -91,6 +92,23 @@ interface HeroViewCtx {
  *  narrows each builder's `hero` to its own variant — so the table replaces the
  *  switch without losing either guarantee, and the dispatch stays branch-free. */
 const HERO_VIEWS = {
+  // Carries the "Turn Movar on" CTA, since the popup has no global toggle.
+  off: (_hero, { t, actions }) => ({
+    icon: Power,
+    tone: 'muted',
+    title: t.offTitle,
+    detail: t.offMessage,
+    cta: { label: t.status.turnOn, onClick: actions.onTurnOn },
+    showChain: false,
+  }),
+  // No CTA: the pause panel below the hero carries the resume button.
+  paused: (hero, { t, locale }) => ({
+    icon: Pause,
+    tone: 'muted',
+    title: t.pausedTitle,
+    detail: formatPausedUntil(hero, t, locale),
+    showChain: false,
+  }),
   served: (hero, { t, displayName }) => ({
     icon: Check,
     tone: 'accent',
@@ -191,32 +209,6 @@ function badgeClass(tone: HeroView['tone']): string {
     : `${base} bg-surface-3 text-ink-soft`;
 }
 
-/** Hero view for the paused state — same icon + title + subtitle shape as the
- *  active states (muted, since Movar isn't acting). Subtitle carries the
- *  resume timing via `formatPausedUntil`. */
-function pausedView(pause: PauseState, t: Messages, locale: ResolvedLocale): HeroView {
-  return {
-    icon: Pause,
-    tone: 'muted',
-    title: t.pausedTitle,
-    detail: formatPausedUntil(pause, t, locale),
-    showChain: false,
-  };
-}
-
-/** Hero view for the off (globally disabled) state — carries the "Turn Movar
- *  on" CTA, since the corner no longer has a toggle. */
-function offView(t: Messages, actions: HeroActions): HeroView {
-  return {
-    icon: Power,
-    tone: 'muted',
-    title: t.offTitle,
-    detail: t.offMessage,
-    cta: { label: t.status.turnOn, onClick: actions.onTurnOn },
-    showChain: false,
-  };
-}
-
 /** Hero view for the crash fallback — modelled on the `reload` hero (muted
  *  badge + a single terminal CTA, no language chain), but carries the crash copy
  *  and reloads the popup itself rather than the active tab. Rendered by a crashed
@@ -253,23 +245,13 @@ export interface StatusHeaderProps {
    *  unreadable. */
   crashed?: boolean;
   settings: MovarSettings;
-  pause: PauseState;
+  /** Why Movar stands down on the active tab, or null when it works there. */
+  standDown: StandDown | null;
   /** Live per-page snapshot from the active tab, or null when no content
    *  script answered (non-web tab, exempt site, fresh install before reload). */
   hidden: HiddenSummary | null;
-  /** Active tab's host is on the exempt (allowlist) list, or turned off from
-   *  the crash screen. */
-  exempt: boolean;
-  /** Whether `exempt` is true because of a crash-screen disable (cleared on
-   *  the next update) rather than the permanent allowlist — picks the exempt
-   *  hero's detail copy. Ignored unless `exempt`. Defaults false so callers
-   *  that never set a site inert this way (crash fallback, most tests) don't
-   *  need to pass it. */
-  disabledUntilUpdate?: boolean;
   /** There's an http(s) page in the active tab (vs chrome://, store, new tab). */
   hasPage: boolean;
-  /** Epoch-ms the active host's snooze ends, or null when not snoozed. */
-  snoozedUntil: number | null;
   /** Host access to the active tab; `missing` resolves the no-access hero.
    *  Defaults `unknown` (today's reload prompt) for callers that never read it. */
   siteAccess?: SiteAccess;
@@ -283,12 +265,9 @@ export interface StatusHeaderProps {
 export function StatusHeader({
   crashed = false,
   settings,
-  pause,
+  standDown,
   hidden,
-  exempt,
-  disabledUntilUpdate = false,
   hasPage,
-  snoozedUntil,
   siteAccess = 'unknown',
   isIOS = false,
   actions,
@@ -297,7 +276,7 @@ export function StatusHeader({
 
   // Crash fallback: the popup's ErrorBoundary mounts a crashed StatusHeader (see
   // popup/CrashFallback) so a failed popup still reads as Movar. Render the crash
-  // hero WITHOUT touching settings/pause/hidden — a render crash may have left
+  // hero WITHOUT touching settings/standDown/hidden — a render crash may have left
   // those unreadable, so this branch stays as inert as the minimal panel it
   // replaces. Uniquely keeps the brand band the live states dropped — a crash
   // leaves no working status hero to carry the Movar identity.
@@ -317,92 +296,25 @@ export function StatusHeader({
     );
   }
 
-  const state = getActivityState(settings.enabled, pause.paused);
+  const hero = resolveHero(standDown, hidden, hasPage, settings, siteAccess);
+  // The accent gradient means Movar is on; a pause or the global off drops it.
+  const isOn = hero.kind !== 'off' && hero.kind !== 'paused';
+  const displayName = makeLanguageDisplay(locale);
+  const view = heroView(hero, { t, displayName, actions, locale, isIOS });
 
   // No brand bar: the popup opens straight onto the status hero. Identity is
   // redundant here (the user just clicked the Movar toolbar icon), and dropping
   // it reclaims the vertical space for the status the popup exists to show.
   return (
-    <ActivityBody
-      state={state}
-      pause={pause}
-      hero={
-        state === 'active'
-          ? resolveHero(
-              hidden,
-              exempt,
-              hasPage,
-              settings,
-              snoozedUntil,
-              disabledUntilUpdate,
-              siteAccess,
-            )
-          : null
-      }
-      actions={actions}
-      isIOS={isIOS}
-      priority={settings.priority}
-      locale={locale}
-      t={t}
-    />
-  );
-}
-
-interface ActivityBodyProps {
-  state: ActivityState;
-  pause: PauseState;
-  /** Resolved active-state hero; null when paused/off (those build their own
-   *  view here). */
-  hero: HeroState | null;
-  actions: HeroActions;
-  isIOS: boolean;
-  priority: LanguageCode[];
-  locale: ResolvedLocale;
-  t: Messages;
-}
-
-/** The lower band. Every activity state — active, paused, off — renders through
- *  the same `HeroBody` (icon + title + subtitle) so they read consistently;
- *  only active states add a CTA or the priority chain beneath. The accent
- *  gradient stays reserved for the active state. */
-/** Pick the hero view for the current activity state. active+hero, paused, and
- *  off are mutually exclusive, so a flat guard chain keeps each branch shallow
- *  (and `ActivityBody` itself trivial) instead of a chained ternary. */
-function resolveActivityView(
-  state: ActivityState,
-  hero: HeroState | null,
-  pause: PauseState,
-  ctx: HeroViewCtx,
-): HeroView {
-  if (state === 'active' && hero) return heroView(hero, ctx);
-  if (state === 'paused') return pausedView(pause, ctx.t, ctx.locale);
-  return offView(ctx.t, ctx.actions);
-}
-
-function ActivityBody({
-  state,
-  pause,
-  hero,
-  actions,
-  isIOS,
-  priority,
-  locale,
-  t,
-}: Readonly<ActivityBodyProps>) {
-  const active = state === 'active';
-  const displayName = makeLanguageDisplay(locale);
-  const view = resolveActivityView(state, hero, pause, { t, displayName, actions, locale, isIOS });
-
-  return (
     <section
       className="border-border border-b px-5 py-5"
       style={{
-        background: active
+        background: isOn
           ? 'linear-gradient(180deg, var(--accent-surface), transparent)'
           : undefined,
       }}
     >
-      <HeroBody view={view} priority={priority} displayName={displayName} t={t} />
+      <HeroBody view={view} priority={settings.priority} displayName={displayName} t={t} />
     </section>
   );
 }

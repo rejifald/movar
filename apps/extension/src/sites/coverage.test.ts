@@ -185,7 +185,7 @@ describe('manifest parity is N/A (broad grant + global DNR rule)', () => {
     const update = vi
       .spyOn(browser.declarativeNetRequest, 'updateDynamicRules')
       .mockResolvedValue();
-    await syncAcceptLanguageRule(defaultSettings, true);
+    await syncAcceptLanguageRule(defaultSettings, true, []);
 
     const addedRule = update.mock.calls
       .flatMap((call) => (call[0] as { addRules?: { condition?: object }[] }).addRules ?? [])

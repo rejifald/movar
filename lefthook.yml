@@ -125,8 +125,14 @@ pre-push:
       # (cross-platform baseline drift; Linux baselines are authoritative
       # on CI) and the content-script spec (already covered well by unit
       # + the CI offline job). Gated by a glob so docs-only / marketing
-      # pushes don't pay the headed-Chromium tax.
-      glob: '{apps/extension,apps/e2e,packages/{shared,rules,lang-detect,ui}}/**/*'
+      # pushes don't pay the headed-Chromium tax. The packages listed are the
+      # `@movar/*` dependencies of apps/extension: keep the two in step.
+      #
+      # A setup timeout on a loaded machine (a different test each run) is not
+      # your change: wait, or push with `LEFTHOOK_EXCLUDE=e2e-fast git push`.
+      # CI's `e2e-offline` job still runs these specs. Don't use `--no-verify`:
+      # it also skips `build` and `metrics`.
+      glob: '{apps/extension,apps/e2e,packages/{app-shell,brand,browser-ui,events,fonts,host-match,i18n,lang-detect,lang-pickers,logo,options-ui,page-content,page-language,page-mode,settings,theme,ui}}/**'
       run: pnpm test:e2e:fast
 commit-msg:
   commands:

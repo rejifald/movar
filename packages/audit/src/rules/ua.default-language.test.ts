@@ -13,6 +13,11 @@ import {
 } from '../../test/fixtures';
 import { resultFor, capped, ukMarketPage, UK_ALTERNATE } from './ua.test-utils';
 
+/** A picker whose one entry offers Ukrainian, at `href`. */
+function makePickerWith(href: string | null): ReturnType<typeof makePicker> {
+  return makePicker({ options: [{ label: 'uk', href, active: false, nodePath: 'nav > a.uk' }] });
+}
+
 /** One page, with a single probe attached so `http` capability is satisfied. */
 function evidenceFor(page: PageEvidence): Evidence {
   return networkEvidence([page], [makeProbe({ pageId: page.id, url: page.url ?? '' })]);
@@ -85,6 +90,56 @@ describe('ua/state-language-absent', () => {
       }),
     });
     expect(resultFor(RULE, evidenceFor(page)).verdict).toBe('pass');
+  });
+
+  it.each([
+    ['an alternate', { alternates: [UK_ALTERNATE] }, UK_ALTERNATE.href],
+    ['a link', { links: [{ href: '/uk/', nodePath: 'nav > a.uk', hreflang: 'uk' }] }, '/uk/'],
+    ['a picker entry', { picker: makePickerWith('/uk/') }, '/uk/'],
+    ['a picker entry with no href', { picker: makePickerWith(null) }, 'the picker entry "uk"'],
+    [
+      'a picker entry with a bare fragment',
+      { picker: makePickerWith('#') },
+      'the picker entry "uk"',
+    ],
+    [
+      'an alternate with an empty href',
+      { alternates: [{ hreflang: 'uk', href: '', source: 'header' as const }] },
+      'an hreflang="uk" header entry',
+    ],
+    [
+      'a link with a bare fragment',
+      { links: [{ href: '#', nodePath: 'nav > a.uk', hreflang: 'uk' }] },
+      'the link at nav > a.uk',
+    ],
+  ])('passes with one info naming %s that was not collected', (_, declaration, name) => {
+    const page = ukMarketPage({ document: makeDocument({ htmlLang: 'ru', ...declaration }) });
+    const result = resultFor(RULE, evidenceFor(page));
+    expect(result.verdict).toBe('pass');
+    expect(result.findings.map((finding) => finding.verdict)).toEqual(['info']);
+    expect(result.findings[0]?.summary).toContain(`on the declaration alone: ${name}.`);
+  });
+
+  it('reports no info when the page serves Ukrainian itself', () => {
+    const page = ukMarketPage({
+      document: makeDocument({ htmlLang: 'uk', alternates: [UK_ALTERNATE] }),
+    });
+    expect(resultFor(RULE, evidenceFor(page)).findings).toEqual([]);
+  });
+
+  it('reports no info when a declared Ukrainian target was collected', () => {
+    const page = ukMarketPage({
+      id: 'ru',
+      document: makeDocument({ htmlLang: 'ru', alternates: [UK_ALTERNATE] }),
+    });
+    const uk = ukMarketPage({
+      id: 'uk',
+      url: UK_ALTERNATE.href,
+      document: makeDocument({ htmlLang: 'uk' }),
+    });
+    const result = resultFor(RULE, networkEvidence([page, uk], [makeProbe({ pageId: 'ru' })]));
+    expect(result.verdict).toBe('pass');
+    expect(result.findings).toEqual([]);
   });
 
   it('fires when the page carries no <html lang> attribute at all, not just a non-Ukrainian one', () => {

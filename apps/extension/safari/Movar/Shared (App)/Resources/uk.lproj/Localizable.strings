@@ -338,6 +338,10 @@
 "audit.family.E. Content language" = "Який вигляд має сам текст";
 "audit.family.F. ua jurisdiction pack" = "За українським законом";
 
+/* Headlines for a rule that reported only unscored findings. */
+"audit.ruleUnscored.ua/state-language-absent" = "Версію державною мовою заявлено, але не перевірено";
+"audit.ruleUnscored.ua/state-language-version-lesser" = "Обсяг версії державною мовою перевірено не повністю";
+
 /* Rule titles. The kernel is not localised; these restate it for the UI
    only — nothing here feeds adjudication. */
 "audit.rule.core/lang-missing" = "У <html> немає lang";

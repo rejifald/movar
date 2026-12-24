@@ -42,21 +42,13 @@ The extension runs a **two-layer pipeline** on every page:
        Its action is never in the page's own tab order: Tab goes to it from the
        last of neighbouring survivors, and on into the page from there
        (`routeTab` in `tooltip.ts`).
-     - `'native'` (a native `<select>`): a **badge beside the control**
-       (`markNativeControl` → `attachCurtain` mode `'badge'`). The browser
-       draws the popup outside the document — an `<option>` may not contain an
-       element and reports a 0x0 box, so it can take neither a chip nor a
-       hover. The badge is built to be **incapable of getting in the way**: its
-       host is appended to `document.body` (the site's tree gains no sibling,
-       so `select + X`, `:last-child`, `nth-child` and flex gap counts keep
-       working, and nothing shifts), it is `pointer-events: none` (it cannot
-       take a click even where it overlaps — which is also what makes position
-       tracking safe: drift is cosmetic, never functional), and it is
-       `aria-hidden` with no `tabindex`, so it adds no tab stop and no second
-       announcement. Everything interactive hangs off the CONTROL instead,
-       which the visitor is already aiming at and which is already in the tab
-       order: hover or focus it and the tooltip opens (detail + restore) and
-       the badge expands to its label via `data-expanded`.
+     - `'native'` (a native `<select>`): the option itself, disabled and
+       relabelled in place (`concealOption`). The browser draws the popup
+       outside the document — an `<option>` may not contain an element and
+       reports a 0x0 box, so it can take neither a chip nor a hover, but it
+       does hold text. Nothing is drawn on the page, and the option stays in
+       the list so the site's own indexes into it still hold. The way back is
+       the popup's "Show everything on this page".
 
    Re-annotation on every one of these paths is **idempotent** — a
    MutationObserver re-fire that would rebuild an identical surface is skipped.
@@ -145,6 +137,7 @@ src/
     concealment.ts        — takes site elements out of sight and puts them back; owns the record undo reads
     content-conceal.ts    — applyContentFilter: card concealment
     picker-filter.ts      — filterPickers: picker-entry concealment
+    inline-style.ts       — reads and puts back one inline property exactly; shared by concealment + curtain
     movar-markers.ts      — `data-movar-*` names, split into inserted nodes and stamps
     curtain.ts            — DOM overlay primitive (cover/replace, pill/chip skins)
     tooltip.ts            — inline tooltip overlay for hidden picker entries

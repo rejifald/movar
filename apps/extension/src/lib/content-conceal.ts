@@ -211,6 +211,14 @@ function isVisibleElement(el: Element, ignoreHeadings = false): boolean {
   if (isHiddenElement(el)) return false;
   if (ignoreHeadings && isHeadingLabel(el)) return false;
   if (VISUAL_LEAF_TAGS.has(el.tagName.toLowerCase())) return true;
+  return hasVisibleContentInside(el, ignoreHeadings);
+}
+
+/** True when something inside `el` would show if `el` itself did. Whether `el`
+ *  is on show is a separate question: an outer card's curtain marks its children
+ *  `aria-hidden`, and a site keeps closed panels in the page, and neither says
+ *  there is nothing in them. */
+function hasVisibleContentInside(el: Element, ignoreHeadings = false): boolean {
   if (el.shadowRoot !== null && hasVisibleContent(el.shadowRoot, ignoreHeadings)) return true;
   return [...el.childNodes].some((child) => hasVisibleContent(child, ignoreHeadings));
 }
@@ -271,7 +279,7 @@ function concealEmptyAncestors(el: HTMLElement): void {
   let parent = el.parentElement;
   while (parent !== null && parent !== document.body && parent !== document.documentElement) {
     if (parent.hasAttribute(HIDDEN_ATTR)) return;
-    if (hasVisibleContent(parent, /* ignoreHeadings */ true)) return;
+    if (hasVisibleContentInside(parent, /* ignoreHeadings */ true)) return;
     hideElement(parent, `${EMPTY_CONTAINER_REASON_PREFIX}empty`);
     parent = parent.parentElement;
   }

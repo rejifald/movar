@@ -26,6 +26,7 @@ import {
 } from '@movar/lang-pickers/types';
 import type { Picker } from '@movar/lang-pickers/types';
 import type { ContentPresenter } from './content-presenter';
+import { readInline, removeInline, restoreInline } from './inline-style';
 import { HIDDEN_ATTR, TEXT_DIVIDER_SELECTOR } from './movar-markers';
 
 /** Prefix of the {@link HIDDEN_ATTR} reason on everything the card filter hides,
@@ -146,8 +147,8 @@ export function restoreElement(el: HTMLElement): void {
   }
   // Before the text: whether an option was marked or hidden is read off it.
   restoreHidden(el);
-  restoreInline(el, BORDERS.left);
-  restoreInline(el, BORDERS.right);
+  undoOverride(el, BORDERS.left);
+  undoOverride(el, BORDERS.right);
   const text = el.getAttribute(ORIGINAL_TEXT_ATTR);
   if (text === null) return;
   el.removeAttribute(ORIGINAL_TEXT_ATTR);
@@ -188,29 +189,22 @@ export function restorePage(presenter?: ContentPresenter): void {
  *  Movar's value is already in place under an earlier record, which stands:
  *  recording again would keep our own value as the site's. */
 function overrideInline(el: HTMLElement, { property, value, attrs }: InlineOverride): boolean {
-  const current = el.style.getPropertyValue(property);
-  const priority = el.style.getPropertyPriority(property);
-  if (el.hasAttribute(attrs.value) && current === value && priority === 'important') return false;
-  el.setAttribute(attrs.value, current);
-  el.setAttribute(attrs.priority, priority);
+  const was = readInline(el, property);
+  const isOurs = was.value === value && was.priority === 'important';
+  if (el.hasAttribute(attrs.value) && isOurs) return false;
+  el.setAttribute(attrs.value, was.value);
+  el.setAttribute(attrs.priority, was.priority);
   el.style.setProperty(property, value, 'important');
   return true;
 }
 
-function restoreInline(el: HTMLElement, { property, attrs }: InlineOverride): void {
-  const original = el.getAttribute(attrs.value);
-  if (original === null) return;
+function undoOverride(el: HTMLElement, { property, attrs }: InlineOverride): void {
+  const value = el.getAttribute(attrs.value);
+  if (value === null) return;
   const priority = el.getAttribute(attrs.priority) ?? '';
   el.removeAttribute(attrs.value);
   el.removeAttribute(attrs.priority);
-  if (original === '') removeInline(el, property);
-  else el.style.setProperty(property, original, priority);
-}
-
-/** CSSOM leaves `style=""` behind, which the site did not write. */
-function removeInline(el: HTMLElement, property: string): void {
-  el.style.removeProperty(property);
-  if (el.getAttribute('style') === '') el.removeAttribute('style');
+  restoreInline(el, property, { value, priority });
 }
 
 function restoreHidden(el: HTMLElement): void {
@@ -219,7 +213,7 @@ function restoreHidden(el: HTMLElement): void {
   const recorded = el.hasAttribute(DISPLAY.attrs.value);
   if (!stamped && !recorded) return;
   el.removeAttribute(HIDDEN_ATTR);
-  if (recorded) restoreInline(el, DISPLAY);
+  if (recorded) undoOverride(el, DISPLAY);
   // An older build hid cards without a record. A marked option has none either,
   // but there its `display` was never touched.
   else if (!marked) removeInline(el, DISPLAY.property);

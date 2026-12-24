@@ -137,40 +137,13 @@ use `pnpm --filter @movar/extension build:safari:app` (development-signed macOS
 build — it needs a team, because the App Group entitlement is profile-restricted;
 see [safari-deploy.md](./safari-deploy.md) § "Local build").
 
-## Changesets version PR — `CHANGESETS_TOKEN` (optional)
-
-The **Version** workflow
-([`.github/workflows/changesets.yml`](../.github/workflows/changesets.yml)) opens
-a `chore: version packages` PR whenever pending changesets land on `main` (see
-[Cutting a release](#cutting-a-release) below). It runs on the built-in
-`GITHUB_TOKEN` out of the box, with one caveat:
-
-> A PR opened by `GITHUB_TOKEN` does **not** trigger `on: pull_request` workflows
-> (GitHub's anti-recursion rule). So CI and the **metrics-gate** never run on the
-> version PR, and the branch ruleset's required checks stay pending — leaving it
-> unmergeable.
-
-To let the version PR run its checks, add a token that isn't the built-in one:
-
-1. Create a **fine-grained PAT** (Settings → Developer settings → Fine-grained
-   tokens) scoped to this repo with **Contents: Read and write** and **Pull
-   requests: Read and write**. A GitHub App installation token works too.
-2. Store it as the repo secret **`CHANGESETS_TOKEN`**:
-
-   ```sh
-   gh secret set CHANGESETS_TOKEN
-   ```
-
-The workflow prefers `CHANGESETS_TOKEN` and falls back to `GITHUB_TOKEN`. Without
-it you can still merge the version PR by re-triggering its checks by hand (close
-→ reopen the PR).
-
 ## Cutting a release
 
 Versions and changelogs are managed by **Changesets**. Each behavior-changing PR
 carries a changeset (`pnpm changeset`).
 
-Cutting the release is one command plus one piece of writing:
+Cutting the release is one command plus one piece of writing, on a branch you
+push and open a PR from yourself (no workflow opens it):
 
 ```sh
 git checkout -b release/extension-v1.3.0
@@ -206,7 +179,17 @@ place developer voice is the right register.
 
 The same PR also bumps Safari's `MARKETING_VERSION` in
 `apps/extension/safari/Movar/Movar.xcodeproj` (see
-[docs/safari-deploy.md](safari-deploy.md)). Merge it, then tag and publish:
+[docs/safari-deploy.md](safari-deploy.md)). Merge it.
+
+Then check that GitHub's settings still match the repo, above all the `production`
+reviewers that gate every store job. Nothing else looks for drift: CI has no rights to
+read these settings.
+
+```sh
+pnpm repo:settings check   # must exit 0; it prints each difference otherwise
+```
+
+Then tag and publish:
 
 ```sh
 git tag extension-v1.3.0        # must equal apps/extension/package.json `version`
@@ -271,15 +254,19 @@ approves the deployment. The `prepare` job is deliberately **not** in the
 environment, so the build + validate + audit suite (and every dry-run) still
 runs unattended — only the four submitting jobs pause.
 
-The protection only takes effect once the Environment exists with reviewers —
-the `environment:` key in the workflow is config-as-code, but the reviewer list
-lives in repo settings and is **not** created by this repo. One-time setup:
+The protection only takes effect while the Environment has reviewers on GitHub. They
+are recorded in
+[`.github/settings/environments.json`](../.github/settings/environments.json), and the
+owner applies that file with their own `gh` login:
 
-1. **Repo Settings → Environments → New environment**, name it `production`.
-2. Tick **Required reviewers** and add the maintainer(s) who must approve a
-   store submission.
-3. (Optional) Restrict the environment to the release branches/tags under
-   **Deployment branches and tags**.
+```sh
+pnpm repo:settings check         # does GitHub match the files?
+pnpm repo:settings apply --yes   # make it match; creates the environment if it is missing
+```
+
+To add a reviewer, change the file in a PR and apply it after the merge, not in the
+dashboard: the next `check` reports a dashboard edit as drift. How the files work:
+[`.github/settings/README.md`](../.github/settings/README.md).
 
 Tradeoff: every real release now needs a manual approval click per store. That
 pause is intentional — it is the only point at which a human confirms "yes,

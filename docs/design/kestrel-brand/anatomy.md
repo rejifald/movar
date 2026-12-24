@@ -259,9 +259,6 @@ package first and mirror its shape.
   `67177e8f085c` · `head-tile-linen.svg` `a4cda299738c` · `head-tile-umber.svg` `22374984f759` ·
   `head-tinted.svg` `ac0d0d0cb6b4` · `head-idle.svg` `8d745bb6c72c` · `bird-plain.svg` `3c299b9bcff7` · `bird-contour-light.svg`
   `391036c7f854`. Never edit one by hand.
-- **The two glyph files are cut from the head's own shapes** (decision 20 and the owner's rule in §2): some are
-  filled with `currentColor`, some left open, none is added or changed. Each shape is written
-  once in `<defs>` and painted through `<use>`; the files carry a `<mask>`, and no colour.
 - **Contract.** A bundler consumer gets a URL for a file; a Node script gets a file path; no
   consumer reaches a file by a relative path that crosses a package boundary. How the package
   offers both is the implementer's.

@@ -1,0 +1,16 @@
+{
+  "production": {
+    "reviewers": [{ "type": "User", "login": "rejifald" }],
+    "prevent_self_review": false,
+    "can_admins_bypass": true,
+    "wait_timer": 0,
+    "deployment_branch_policy": null
+  },
+  "preview": {
+    "reviewers": [],
+    "prevent_self_review": false,
+    "can_admins_bypass": true,
+    "wait_timer": 0,
+    "deployment_branch_policy": null
+  }
+}

@@ -1,0 +1,226 @@
+/**
+ * "What did this URL serve, and asked how?"
+ *
+ * A **response reading** is one response together with the request that asked
+ * for it. The two are stored apart: a run asks one URL several times, keeps
+ * every distinct body as its own page, and only the probe knows which request
+ * a page answered. A rule that reads the page alone takes a page the site
+ * served because it was asked for English as what the site serves by default.
+ *
+ * The served language is read in a fixed order, and the order is the hybrid
+ * contract: **the response's own declaration wins, and the classifier answers
+ * only when there is no declaration.** A finding built on a declaration is
+ * `via: 'declared'` and may fail, because the site's own markup is the witness;
+ * one built on the classifier is `via: 'classified'` and the kernel strips its
+ * failing power. Answering it differently per family would grade one page
+ * `fail` in one rule and `observation` in another.
+ */
+
+import { declaredLanguageOf, presentLang } from './bcp47';
+import type { Classifier } from './classifier';
+import type { PageEvidence, ProbeEvidence } from './evidence';
+import type { Denominator, FindingDraft, Via } from './finding';
+import { targetPages } from './locator';
+import { dominantSampleLanguage } from './text-samples';
+import { normalizeBCP47 } from '@movar/lang-detect';
+import type { LanguageCode } from '@movar/lang-detect';
+
+const CLASSIFIED = 'classified' as const;
+const DECLARED = 'declared' as const;
+const FAIL = 'fail' as const;
+
+/* -------------------------------------------------------------------------- */
+/* What language a page is in                                                  */
+/* -------------------------------------------------------------------------- */
+
+/** A page's own `<html lang>`: as written, for quoting, and normalized, for comparing. */
+export interface DeclaredLanguage {
+  readonly tag: string;
+  readonly language: string;
+}
+
+/** What the page's own `<html lang>` declares, or `null` when it is absent or blank. */
+export function declaredPageLanguage(page: PageEvidence): DeclaredLanguage | null {
+  const tag = presentLang(page.document.htmlLang);
+  return tag === null ? null : { tag, language: declaredLanguageOf(tag) };
+}
+
+/** A language, plus who decided it: the page's own tag, or the classifier and its evidence. */
+export type Determination =
+  | (DeclaredLanguage & { readonly via: 'declared' })
+  | {
+      readonly language: string;
+      readonly via: 'classified';
+      /** Mandatory on any finding that rests on this. */
+      readonly denominator: Denominator;
+    };
+
+/** The language a page was served in. Declaration first, classifier only as a fallback. */
+export function servedLanguage(
+  page: PageEvidence | null,
+  classify: Classifier,
+): Determination | null {
+  if (page === null) return null;
+  const declared = declaredPageLanguage(page);
+  if (declared !== null) return { ...declared, via: DECLARED };
+  const dominant = dominantSampleLanguage(classify, page);
+  if (dominant === null) return null;
+  return { language: dominant.language, via: CLASSIFIED, denominator: dominant.denominator };
+}
+
+/** A finding is only as strong as its weakest determination. */
+export function weakestVia(determinations: readonly Determination[]): Via {
+  return determinations.some((one) => one.via === CLASSIFIED) ? CLASSIFIED : DECLARED;
+}
+
+/** *"3 of 340 text nodes"* — summed across every classified determination cited. */
+export function mergedDenominator(
+  determinations: readonly Determination[],
+): Denominator | undefined {
+  const counts = determinations.flatMap((one) => (one.via === CLASSIFIED ? [one.denominator] : []));
+  if (counts.length === 0) return undefined;
+  return {
+    examined: counts.reduce((sum, { examined }) => sum + examined, 0),
+    matched: counts.reduce((sum, { matched }) => sum + matched, 0),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* One response, with the request that asked for it                            */
+/* -------------------------------------------------------------------------- */
+
+export interface ResponseReading {
+  readonly probe: ProbeEvidence;
+  /** The document the response carried, or `null` when it carried none. */
+  readonly page: PageEvidence | null;
+  /** The language the request asked for, or `null` when it named none Movar knows. */
+  readonly requested: LanguageCode | null;
+  readonly declared: DeclaredLanguage | null;
+}
+
+/** A reading whose page declares its own language. */
+export interface DeclaredReading extends ResponseReading {
+  readonly page: PageEvidence;
+  readonly declared: DeclaredLanguage;
+}
+
+/**
+ * `Accept-Language` is a q-list; only the leading tag is a preference the site
+ * can be held to.
+ */
+function requestedLanguage(probe: ProbeEvidence): LanguageCode | null {
+  const leading = probe.acceptLanguage?.split(',')[0]?.split(';')[0]?.trim() ?? '';
+  return leading === '' ? null : normalizeBCP47(leading);
+}
+
+/** Every probe joined to the page it produced, in probe order. */
+export function readResponses(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): readonly ResponseReading[] {
+  const byId = new Map(pages.map((page) => [page.id, page]));
+  return probes.map((probe) => {
+    const page = probe.pageId === undefined ? null : (byId.get(probe.pageId) ?? null);
+    return {
+      probe,
+      page,
+      requested: requestedLanguage(probe),
+      declared: page === null ? null : declaredPageLanguage(page),
+    };
+  });
+}
+
+export function isDeclaredReading(reading: ResponseReading): reading is DeclaredReading {
+  return reading.declared !== null;
+}
+
+/** One reading per vantage: the first there whose page declares its language. */
+export function declaredByVantage(
+  readings: readonly ResponseReading[],
+): readonly DeclaredReading[] {
+  const byVantage = new Map<string, DeclaredReading>();
+  for (const reading of readings) {
+    if (!isDeclaredReading(reading) || byVantage.has(reading.probe.vantage.id)) continue;
+    byVantage.set(reading.probe.vantage.id, reading);
+  }
+  return [...byVantage.values()];
+}
+
+/* -------------------------------------------------------------------------- */
+/* What loads by default                                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Did this request leave the choice of language to the site? Only then is the
+ * response the site's **default**: a stated preference or a stored cookie may
+ * be what the site answered instead.
+ */
+export function isDefaultRequest(probe: ProbeEvidence): boolean {
+  return probe.acceptLanguage === null && probe.cookieState === 'cold';
+}
+
+/**
+ * How a page came to be served.
+ *
+ * - `default` — at least one request that left the choice to the site got it.
+ * - `conditional` — every request that got it stated a preference or carried cookies.
+ * - `unknown` — no adjudicable probe names it, so nothing says how it was asked for.
+ */
+export type ServingConditions = 'default' | 'conditional' | 'unknown';
+
+/** One body can answer several requests, so every probe naming the page is asked. */
+export function servingConditions(
+  page: PageEvidence,
+  probes: readonly ProbeEvidence[],
+): ServingConditions {
+  const answered = probes.filter((probe) => probe.pageId === page.id);
+  if (answered.length === 0) return 'unknown';
+  return answered.some((probe) => isDefaultRequest(probe)) ? 'default' : 'conditional';
+}
+
+/* -------------------------------------------------------------------------- */
+/* What following a declared link gives                                        */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The collected pages a declared href may lead to: the default responses at its
+ * location, or every page there when the run collected no default one.
+ *
+ * Collection order must not choose between them. A URL that negotiates holds
+ * one page per answer, and a run that sent `Accept-Language: en` first — or
+ * whose no-preference request failed — holds the English one first.
+ */
+export function pagesBehindLink(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+): readonly PageEvidence[] {
+  const there = targetPages(pages, from, href);
+  const defaults = there.filter((page) => servingConditions(page, probes) === 'default');
+  return defaults.length > 0 ? defaults : there;
+}
+
+/** Would the kernel let this draft fail? */
+function mayFail(draft: FindingDraft): boolean {
+  return draft.verdict === FAIL && draft.via !== CLASSIFIED;
+}
+
+/**
+ * The finding every candidate page supports, or `null` when one of them does
+ * not. A link that may lead to several pages is only at fault if each would be.
+ * The weakest draft speaks for all of them, so an undecided candidate never
+ * lends its finding the failing power of a decided one.
+ */
+export function findingForEvery<Draft extends FindingDraft>(
+  candidates: readonly PageEvidence[],
+  draftFor: (page: PageEvidence) => Draft | null,
+): Draft | null {
+  const drafts: Draft[] = [];
+  for (const page of candidates) {
+    const draft = draftFor(page);
+    if (draft === null) return null;
+    drafts.push(draft);
+  }
+  return drafts.find((draft) => !mayFail(draft)) ?? drafts[0] ?? null;
+}

@@ -135,6 +135,13 @@ reports on sites from the outside rather than fixing them for one user. See
   language preference" is a differential property of _(site × egress IP × header × cookie
   state)_, so one observation proves nothing and the matrix proves whether the header is
   read at all.
+- <a id="response-reading"></a>**Response reading** — One response together with the
+  request that asked for it: which page came back, what language the request asked for, and
+  what language the page declares. A page on its own cannot say whether it is what the site
+  serves by default or only its answer to `Accept-Language: en`.
+- <a id="default-response"></a>**Default response** — The response to a request that stated
+  no language preference and carried no cookies, so the site alone chose the language. The
+  only response a claim about what "loads by default" may rest on.
 - <a id="vantage"></a>**Vantage** — The network location an observation is made _from_:
   which egress IP, and therefore which country the site thinks you are in. Part of a
   finding's identity — the same rule can legitimately pass from one vantage and fail from

@@ -38,7 +38,7 @@
  * @see ../../../../docs/movar-audit-rules.md
  */
 
-import { declaredLanguageOf, presentLang } from '../bcp47';
+import { declaredLanguageOf } from '../bcp47';
 import { TRAVERSAL_ONLY } from '../capability';
 import type { Capability } from '../capability';
 import type {
@@ -59,8 +59,13 @@ import {
   sameLocation,
   tryUrl,
 } from '../locator';
-import type { Determination } from '../served-language';
-import { servedLanguage } from '../served-language';
+import type { Determination } from '../response-reading';
+import {
+  declaredPageLanguage,
+  findingForEvery,
+  pagesBehindLink,
+  servedLanguage,
+} from '../response-reading';
 import type { CoreRule, RuleContext, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import { urlLanguageMarker } from '../url-language';
@@ -180,12 +185,6 @@ function crossLanguageTargets(page: PageEvidence, language: string): readonly Sw
   return declaredTargets(page).filter((target) => target.language !== language);
 }
 
-/** The page's own declared language, or `null` when it declares none. */
-function pageLanguage(page: PageEvidence): string | null {
-  const tag = presentLang(page.document.htmlLang);
-  return tag === null ? null : declaredLanguageOf(tag);
-}
-
 /**
  * The declared source language and own locator `core/switch-bounces` and
  * `core/switch-loses-path` both need before either can look at a declared
@@ -195,13 +194,13 @@ function pageLanguage(page: PageEvidence): string | null {
 function sourceOrigin(
   page: PageEvidence,
 ): RuleOutcome | { readonly language: string; readonly locator: Locator } {
-  const language = pageLanguage(page);
-  if (language === null) return notApplicable(NO_LANG);
+  const declared = declaredPageLanguage(page);
+  if (declared === null) return notApplicable(NO_LANG);
   const locator = locatorOf(page);
   if (locator === null) {
     return notApplicable('the page carries neither a URL nor a build path');
   }
-  return { language, locator };
+  return { language: declared.language, locator };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -216,7 +215,7 @@ function hybridDraft(base: HybridBase, determination: Determination): FindingDra
     ...base,
     grounding: DECLARED,
     via: determination.via,
-    ...(determination.denominator === undefined ? {} : { denominator: determination.denominator }),
+    ...(determination.via === CLASSIFIED ? { denominator: determination.denominator } : {}),
   };
 }
 
@@ -230,7 +229,7 @@ function noEffectSummary(
   determination: Determination,
 ): string {
   if (determination.via === CLASSIFIED) {
-    const { examined = 0, matched = 0 } = determination.denominator ?? {};
+    const { examined, matched } = determination.denominator;
     return `The ${source} page declares a ${target.language} version at ${target.href}, but that page declares no language of its own and ${matched} of ${examined} text nodes classify as ${determination.language} — following the switch does not change the language.`;
   }
   return `The ${source} page declares a ${target.language} version at ${target.href}, but following that ${target.source} serves ${determination.language} again — the switch does not change the language.`;
@@ -248,13 +247,12 @@ function noEffectFindingForTarget(
   source: string,
   target: SwitchTarget,
 ): { readonly resolved: boolean; readonly draft: FindingDraft | null } {
-  const page = resolveTargetPage(ctx.pages, ctx.page, target.href);
-  if (page === null) return { resolved: false, draft: null };
-  const served = servedLanguage(page, ctx.classify);
-  if (served?.language !== source) return { resolved: true, draft: null };
-  return {
-    resolved: true,
-    draft: hybridDraft(
+  const candidates = pagesBehindLink(ctx.pages, ctx.probes, ctx.page, target.href);
+  if (candidates.length === 0) return { resolved: false, draft: null };
+  const draft = findingForEvery(candidates, (page) => {
+    const served = servedLanguage(page, ctx.classify);
+    if (served?.language !== source) return null;
+    return hybridDraft(
       {
         verdict: FAIL,
         subject: subjectOf(ctx.page, target.nodePath),
@@ -266,8 +264,9 @@ function noEffectFindingForTarget(
         summary: noEffectSummary(target, source, served),
       },
       served,
-    ),
-  };
+    );
+  });
+  return { resolved: true, draft };
 }
 
 /**
@@ -311,8 +310,8 @@ const switchNoEffect: CoreRule<'page'> = {
   hybrid: true,
   scope: PAGE,
   run(ctx) {
-    const source = pageLanguage(ctx.page);
-    if (source === null) return notApplicable(NO_LANG);
+    const source = declaredPageLanguage(ctx.page)?.language;
+    if (source === undefined) return notApplicable(NO_LANG);
     const targets = crossLanguageTargets(ctx.page, source);
     if (targets.length === 0) return notApplicable(NO_CROSS_LANGUAGE_TARGET);
 

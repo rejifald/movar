@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { DocumentEvidence, Evidence, PageEvidence, TextNodeSample } from '../evidence';
+import type {
+  DocumentEvidence,
+  Evidence,
+  PageEvidence,
+  ProbeEvidence,
+  TextNodeSample,
+} from '../evidence';
 import { UA_CITATION } from './ua';
 import {
   CLAIMED_DE_VANTAGE,
@@ -18,9 +24,14 @@ function makePickerWith(href: string | null): ReturnType<typeof makePicker> {
   return makePicker({ options: [{ label: 'uk', href, active: false, nodePath: 'nav > a.uk' }] });
 }
 
-/** One page, with a single probe attached so `http` capability is satisfied. */
+/** The probe whose answer is a default response: no stated preference, no cookies. */
+function defaultProbe(overrides: Partial<ProbeEvidence> = {}): ProbeEvidence {
+  return makeProbe({ acceptLanguage: null, ...overrides });
+}
+
+/** One page, as what its URL serves by default. */
 function evidenceFor(page: PageEvidence): Evidence {
-  return networkEvidence([page], [makeProbe({ pageId: page.id, url: page.url ?? '' })]);
+  return networkEvidence([page], [defaultProbe({ pageId: page.id, url: page.url ?? '' })]);
 }
 
 // Real, classifier-distinguishable prose for the majority-vote tests below —
@@ -137,7 +148,7 @@ describe('ua/state-language-absent', () => {
       url: UK_ALTERNATE.href,
       document: makeDocument({ htmlLang: 'uk' }),
     });
-    const result = resultFor(RULE, networkEvidence([page, uk], [makeProbe({ pageId: 'ru' })]));
+    const result = resultFor(RULE, networkEvidence([page, uk], [defaultProbe({ pageId: 'ru' })]));
     expect(result.verdict).toBe('pass');
     expect(result.findings).toEqual([]);
   });
@@ -472,8 +483,8 @@ describe('ua/state-language-not-default-by-ip', () => {
     const ukVisit = pageAt('p-ua', 'uk');
     const otherVisit = pageAt('p-de', 'ru');
     const probes = [
-      makeProbe({ id: 'probe-ua', pageId: 'p-ua', url: URL, vantage: VERIFIED_UA_VANTAGE }),
-      makeProbe({ id: 'probe-de', pageId: 'p-de', url: URL, vantage: CLAIMED_DE_VANTAGE }),
+      defaultProbe({ id: 'probe-ua', pageId: 'p-ua', url: URL, vantage: VERIFIED_UA_VANTAGE }),
+      defaultProbe({ id: 'probe-de', pageId: 'p-de', url: URL, vantage: CLAIMED_DE_VANTAGE }),
     ];
     const result = resultFor(RULE, networkEvidence([ukVisit, otherVisit], probes));
     expect(result.verdict).toBe('fail');
@@ -487,8 +498,8 @@ describe('ua/state-language-not-default-by-ip', () => {
     const ukVisit = pageAt('p-ua', 'uk');
     const otherVisit = pageAt('p-de', 'uk');
     const probes = [
-      makeProbe({ id: 'probe-ua', pageId: 'p-ua', url: URL, vantage: VERIFIED_UA_VANTAGE }),
-      makeProbe({ id: 'probe-de', pageId: 'p-de', url: URL, vantage: CLAIMED_DE_VANTAGE }),
+      defaultProbe({ id: 'probe-ua', pageId: 'p-ua', url: URL, vantage: VERIFIED_UA_VANTAGE }),
+      defaultProbe({ id: 'probe-de', pageId: 'p-de', url: URL, vantage: CLAIMED_DE_VANTAGE }),
     ];
     const result = resultFor(RULE, networkEvidence([ukVisit, otherVisit], probes));
     expect(result.verdict).toBe('pass');
@@ -506,13 +517,13 @@ describe('ua/state-language-not-default-by-ip', () => {
       document: makeDocument({ htmlLang: 'uk' }),
     });
     const probes = [
-      makeProbe({
+      defaultProbe({
         id: 'probe-a',
         pageId: 'p-a',
         url: pageA.url ?? '',
         vantage: VERIFIED_UA_VANTAGE,
       }),
-      makeProbe({
+      defaultProbe({
         id: 'probe-b',
         pageId: 'p-b',
         url: pageB.url ?? '',
@@ -522,21 +533,19 @@ describe('ua/state-language-not-default-by-ip', () => {
     const result = resultFor(RULE, networkEvidence([pageA, pageB], probes));
     expect(result.verdict).toBe('not-applicable');
     expect(result.notApplicableReason).toBe(
-      'no single URL was observed from more than one vantage',
+      'no single URL gave more than one vantage a default response that declares its language',
     );
   });
 
   it('ignores a page with no matching probe when comparing vantages, without crashing the comparison', () => {
     const ukVisit = pageAt('p-ua', 'uk');
     const otherVisit = pageAt('p-de', 'ru');
-    // Has its own URL (so it survives grouping-by-URL as a singleton group)
-    // but no probe references it, so it can never be attributed a vantage.
+    // No probe references it, so nothing says how or from where it was asked for.
     const strayPage = makePage({
       id: 'p-stray',
       url: 'https://example.com.ua/stray',
       document: makeDocument({ htmlLang: 'uk' }),
     });
-    // Carries no URL at all, so it cannot even be grouped by URL.
     const unlocatablePage: PageEvidence = {
       id: 'p-unlocatable',
       reach: 'requested',
@@ -544,8 +553,8 @@ describe('ua/state-language-not-default-by-ip', () => {
       document: makeDocument({ htmlLang: 'uk' }),
     };
     const probes = [
-      makeProbe({ id: 'probe-ua', pageId: 'p-ua', url: URL, vantage: VERIFIED_UA_VANTAGE }),
-      makeProbe({ id: 'probe-de', pageId: 'p-de', url: URL, vantage: CLAIMED_DE_VANTAGE }),
+      defaultProbe({ id: 'probe-ua', pageId: 'p-ua', url: URL, vantage: VERIFIED_UA_VANTAGE }),
+      defaultProbe({ id: 'probe-de', pageId: 'p-de', url: URL, vantage: CLAIMED_DE_VANTAGE }),
     ];
     const result = resultFor(
       RULE,
@@ -560,8 +569,8 @@ describe('ua/state-language-not-default-by-ip', () => {
     const ukVisit = pageAt('p-ua', 'uk');
     const otherVisit = pageAt('p-local', 'ru');
     const probes = [
-      makeProbe({ id: 'probe-ua', pageId: 'p-ua', url: URL, vantage: VERIFIED_UA_VANTAGE }),
-      makeProbe({ id: 'probe-local', pageId: 'p-local', url: URL, vantage: LOCAL_VANTAGE }),
+      defaultProbe({ id: 'probe-ua', pageId: 'p-ua', url: URL, vantage: VERIFIED_UA_VANTAGE }),
+      defaultProbe({ id: 'probe-local', pageId: 'p-local', url: URL, vantage: LOCAL_VANTAGE }),
     ];
     const result = resultFor(RULE, networkEvidence([ukVisit, otherVisit], probes));
     expect(result.verdict).toBe('fail');

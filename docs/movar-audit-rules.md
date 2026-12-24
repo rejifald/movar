@@ -427,6 +427,33 @@ Ukrainian legal-entity block, `uk-UA` hreflang, a Ukrainian postal address. Unde
 → the whole pack is `not-applicable`, never `fail`. `ua/market-determination` always
 reports which signals fired, so the applicability decision is auditable.
 
+**"Loads by default" means the [default response](./glossary.md#default-response)**: the answer
+to a request that stated no `Accept-Language` and carried no cookies. A run asks one URL several
+times and keeps each distinct answer as a page, so `ua/state-language-absent`,
+`ua/state-language-not-default` and `ua/state-language-not-default-by-ip` first ask which request
+a page answered:
+
+| Situation                                                                    | Rule                                  | Before                                     | Now                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
+| The page answered only requests that stated a preference or carried cookies  | `ua/state-language-not-default`       | `fail`, or `pass` if Ukrainian             | `not-applicable`, with that reason                   |
+| The page answered only requests that stated a preference or carried cookies  | `ua/state-language-absent`            | `fail`, or `pass` if Ukrainian or declared | `not-applicable`, with that reason                   |
+| No adjudicable probe names the page                                          | both of the above                     | `fail` or `pass`                           | `not-applicable`, conditions unknown                 |
+| One vantage got two languages by asking for them                             | `ua/state-language-not-default-by-ip` | `fail`                                     | Not compared                                         |
+| Two vantages stated preferences, and neither made a default request          | `ua/state-language-not-default-by-ip` | `fail` or `pass`                           | `not-applicable`                                     |
+| One body reached two vantages                                                | `ua/state-language-not-default-by-ip` | `not-applicable`                           | `pass`; with a third that disagrees, all three named |
+| One URL redirects each vantage to a different language                       | `ua/state-language-not-default-by-ip` | `not-applicable`                           | `fail`, naming the URL that was asked for            |
+| The first page collected at a counterpart's URL answered a stated preference | `ua/state-language-version-lesser`    | Volume measured against that page          | Volume measured against the default response         |
+
+A default response that is not Ukrainian fails as before, whatever other requests the same page
+answered.
+
+The last row is one case of a wider rule: a declared link is judged by the default response at
+its target, never by whichever page the run collected there first. When the run holds no default
+response there, a finding needs every page collected at that URL to support it. The same holds for
+`core/hreflang-target-wrong-language`, `core/hreflang-not-reciprocal` and `core/switch-no-effect`,
+which could `fail` a correct site when a stated preference was asked first or the no-preference
+request failed.
+
 **`ua/state-language-absent` is the rule the neutral core structurally cannot produce.**
 Section B's declared-only discipline exists to stop the tool inferring that a hidden
 translation exists. This rule runs the opposite direction — it records that none is

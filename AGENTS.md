@@ -94,6 +94,7 @@ pnpm lint            # lint:root + nx run-many -t lint
 pnpm test            # nx run-many -t test  (excludes e2e)
 pnpm test:scripts    # the gate guards' own self-tests (root scripts/; no vitest project globs it)
 pnpm check:readme    # README tagline + monorepo-layout parity guard
+pnpm repo:settings check  # GitHub's settings vs .github/settings (owner's gh login; `apply --yes` writes, never an agent)
 pnpm dev             # process-compose: marketing :4321, storybook :6006/:6007
 pnpm build           # nx run-many -t build
 
@@ -142,9 +143,7 @@ Each member: `package.json` (private, `type: module`, libs map `main`/`types`/`e
 - **Don't commit or push unless asked.** Release ritual: every behaviour-changing PR
   carries a changeset (`pnpm changeset`). To cut a version, branch
   `release/extension-vX.Y.Z` and run `pnpm version:packages` (= `changeset version`
-  - format) **by hand** — the `Version` workflow that used to open the
-    `chore: version packages` PR is broken (`GitHub Actions is not permitted to create
-or approve pull requests`), so nothing bumps the version for you. The same PR
+  - format) **by hand** — no workflow bumps the version for you. The same PR
     hand-bumps Safari's `MARKETING_VERSION` and fills in the bilingual (uk + en)
     block that `version:packages` scaffolds in
     `apps/extension/store-assets/RELEASE-NOTES.md` — those notes feed the App
@@ -164,5 +163,6 @@ or approve pull requests`), so nothing bumps the version for you. The same PR
 - [`scripts/prepare-safari-build.sh`](scripts/prepare-safari-build.sh) — local macOS + iOS Safari App Store build: syncs the two gitignored Xcode resource trees, then (given `APPLE_TEAM_ID`) archives + exports both apps with the version stamped from `apps/extension/package.json`. Manual fallback for when CI's `release-safari` job can't sign.
 - [`docs/metrics-gate.md`](docs/metrics-gate.md) — the PR-time metrics gate (coverage/quality regressions), its `accept-metrics-regression` override, and the branch ruleset that enforces it.
 - [`docs/page-content-and-lang-pickers-refactor.md`](docs/page-content-and-lang-pickers-refactor.md) — the model-layer split rationale.
+- [`.github/settings/README.md`](.github/settings/README.md) — GitHub repository settings as files: change one in a PR, never in the dashboard; the owner applies it.
 - [`docs/testing.md`](docs/testing.md) — canonical testing guide: which layer a change belongs in (unit, corpus, e2e, visual), where tests live, how they run in hooks and CI, baseline regeneration, and the traps that make a green run lie.
 - [`docs/pitfalls.md`](docs/pitfalls.md) — recurring bug **classes** (issue signatures) + the durable guard for each, each entry self-sufficient to identify and fix. Add one when a fix turns out to be an instance of a general pattern.

@@ -22,9 +22,9 @@ export function respond(stub: StubResponse): FetchLikeResponse {
         for (const [key, value] of Object.entries(headers)) fn(value, key);
       },
     },
-    text: async () => {
+    arrayBuffer: async () => {
       await tick();
-      return stub.body ?? '';
+      return new TextEncoder().encode(stub.body).buffer;
     },
   };
 }

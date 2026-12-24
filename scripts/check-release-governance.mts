@@ -4,8 +4,8 @@
  * the CI `verify` job and `pnpm validate`).
  *
  * Asserts two invariants that code-as-config could otherwise drift on silently
- * (the live GitHub state is configured by hand; this only checks the committed
- * files, see the caveats in docs/metrics-gate.md and docs/release-credentials.md):
+ * (this only checks the committed files; `pnpm repo:settings check` compares them
+ * with GitHub, see docs/metrics-gate.md and docs/release-credentials.md):
  *
  *   1. METRICS-GATE BYPASS PARITY. `.github/rulesets/main-metrics-gate.json`
  *      `bypass_actors` must be empty AND `docs/metrics-gate.md` must document the

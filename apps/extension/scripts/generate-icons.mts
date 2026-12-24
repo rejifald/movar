@@ -151,10 +151,16 @@ const SQUIRCLE_SIZE = 824;
 const SQUIRCLE_RADIUS = 199;
 const squircleBox = `x="${SQUIRCLE_INSET}" y="${SQUIRCLE_INSET}" width="${SQUIRCLE_SIZE}" height="${SQUIRCLE_SIZE}" rx="${SQUIRCLE_RADIUS}"`;
 
+// The shadow alone: the filter drops the rect that casts it. An opaque rect left
+// under the tile would show as a dark outline along the antialiased corners.
 const shadowLayer = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
-      <feDropShadow dx="0" dy="12" stdDeviation="24" flood-color="#000000" flood-opacity="0.30"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="24"/>
+      <feOffset dx="0" dy="12"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.30"/>
+      </feComponentTransfer>
     </filter>
   </defs>
   <rect ${squircleBox} fill="#000000" filter="url(#shadow)"/>

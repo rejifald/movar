@@ -25,8 +25,11 @@
  * so installing them is the Node wrapper's job — see `DigestOptions.withDom`.
  */
 
-import { findLanguagePickers } from '@movar/lang-pickers';
-import { activeLanguageFromPicker, buildPickerModel } from '@movar/lang-pickers';
+import {
+  activeLanguageFromPicker,
+  buildPickerModel,
+  findLanguagePickers,
+} from '@movar/lang-pickers';
 import type { ClassifiedLink, Picker } from '@movar/lang-pickers';
 import type {
   AlternateLink,

@@ -63,6 +63,12 @@
  *   the run *asked for*, which is the difference between a cold run and a warm
  *   one whose warm leg came back blocked.
  *
+ * - **v7** added {@link NetworkSource.requestedUrls}, the URLs the run was asked
+ *   to audit. Optional, and absent means "this collector did not record them",
+ *   never "it was asked for nothing": a pre-v7 bundle cannot say which of its
+ *   pages it reached only by following a declared link, so the rules about what
+ *   loads by default judge every default response in it, as they did before.
+ *
  *   Note the rules that read these fields fork on the field being `undefined`,
  *   not on this number — nothing in the package branches on `schemaVersion`.
  *
@@ -73,7 +79,7 @@
  * report has exactly one producer and its fields are already their own
  * provenance. See that constant for the full argument.
  */
-export const EVIDENCE_SCHEMA_VERSION = 6;
+export const EVIDENCE_SCHEMA_VERSION = 7;
 
 /**
  * A stable pointer to one place inside a collected page (a CSS-ish path).
@@ -173,6 +179,15 @@ export interface NetworkSource {
    * none" and never "cold". See {@link CookiePosture}.
    */
   readonly cookies?: CookiePosture;
+  /**
+   * The URLs the run was asked to audit, as they were typed, before any
+   * redirect. Everything else a run fetched, it reached by following a link the
+   * site declares. `PageEvidence.reach` cannot tell the two apart: a requested
+   * page that some link also declares reads `declared-target`.
+   *
+   * Added in `schemaVersion` 7. Absent means this collector did not record them.
+   */
+  readonly requestedUrls?: readonly string[];
 }
 
 /** A built `dist/` read off disk. A filesystem has no network location. */
@@ -303,7 +318,11 @@ export interface ProbeEvidence {
    * Added in `schemaVersion` 4. Absent means the walk ran to an end it saw.
    */
   readonly redirectChainTruncated?: boolean;
-  /** Hash of the response body — byte identity without storing the bytes. */
+  /**
+   * Hash of the response body's decoded text — its identity without storing it.
+   * Decoded rather than raw, so the same document has the same hash whichever
+   * collector read it.
+   */
   readonly bodyHash?: string;
   /** Attachment id for the stored body, when payload capture was on. */
   readonly bodyAttachmentId?: string;

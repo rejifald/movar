@@ -39,6 +39,7 @@ import {
   LOCAL_VANTAGE,
 } from './assemble';
 import type { CollectedPage, PageSet } from './assemble';
+import { decodeDocument } from './charset';
 import { digestDocument } from './digest';
 import { createProber, EMPTY_ROBOTS, parseRobots, robotsAllows, sha256 } from './probe';
 import type { Prober, RobotsRules } from './probe';
@@ -121,7 +122,14 @@ export async function collectNetwork(options: NetworkCollectOptions): Promise<Ev
   return {
     schemaVersion: EVIDENCE_SCHEMA_VERSION,
     // Stamped from the probes as well as the flag, so read last of all.
-    source: { kind: 'network', vantage, probes, robots, cookies: cookiePostureOf(options, probes) },
+    source: {
+      kind: 'network',
+      vantage,
+      probes,
+      robots,
+      cookies: cookiePostureOf(options, probes),
+      requestedUrls: [options.url],
+    },
     collectedAt: options.now ?? new Date().toISOString(),
     collector: { id: COLLECTOR_ID, version: '1' },
     pages: pages.pages(),
@@ -522,7 +530,9 @@ export async function collectFilesystem(options: FilesystemCollectOptions): Prom
   const pages: PageEvidence[] = [];
 
   for (const [index, file] of files.entries()) {
-    const html = await readFile(file, 'utf8');
+    // No response header here, so only a byte-order mark or the page's own
+    // markup can say it is not UTF-8.
+    const html = decodeDocument(await readFile(file), null);
     // `/uk/index.html` is the page at `/uk/`; the kernel's locator normalizes
     // the two, so the path is recorded as the site would address it.
     const path = `/${nodePath.relative(options.root, file).split(nodePath.sep).join('/')}`;

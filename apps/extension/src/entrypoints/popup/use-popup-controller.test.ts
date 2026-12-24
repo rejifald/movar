@@ -1052,4 +1052,39 @@ describe('storing a change through the worker (#629)', () => {
     });
     expect(reloadSpy).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['"Turn on for this site"', 'onEnableForSite', ['example.com']],
+    ['"Always skip this site"', 'onExemptSite', []],
+  ] as const)(
+    '%s does not reload, and clears nothing, when nothing could store it',
+    async (_label, action, allowlist) => {
+      const snoozed = { 'www.example.com': Date.now() + 3_600_000 };
+      await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': snoozed });
+      await disableHostUntilUpdate('www.example.com');
+      const { result } = await mount(
+        { priority: ['en'], allowlist: [...allowlist] },
+        'https://www.example.com/page',
+      );
+      await waitFor(() => {
+        expect(result.current.reportUrl).not.toBeNull();
+      });
+      const set = vi.spyOn(fakeBrowser.storage.sync, 'set').mockRejectedValue(new Error('quota'));
+
+      result.current[action]();
+      await waitFor(() => {
+        expect(set).toHaveBeenCalled();
+      });
+      // Give a handler that ignored the failure time to go on.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+
+      expect(reloadSpy).not.toHaveBeenCalled();
+      expect(await getDisabledUntilUpdateHosts()).toEqual(['www.example.com']);
+      expect(
+        (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'],
+      ).toEqual(snoozed);
+    },
+  );
 });

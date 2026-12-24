@@ -98,6 +98,16 @@ describe('per-site snooze', () => {
     expect(live.map((s) => s.host)).toEqual(['later.example.com']);
   });
 
+  it('getSnoozedHosts drops an entry whose stored end is not a number', async () => {
+    await fakeBrowser.storage.local.set({
+      'movar:snoozedHosts': {
+        'bad.example.com': String(NOW + HOUR_MS),
+        'good.example.com': NOW + HOUR_MS,
+      },
+    });
+    expect(await getSnoozedHosts()).toEqual([{ host: 'good.example.com', until: NOW + HOUR_MS }]);
+  });
+
   it('arms the sweep alarm at the EARLIEST live expiry', async () => {
     await snoozeHost('first.example.com'); // NOW + 1h
     vi.setSystemTime(NOW + 10 * 60_000);

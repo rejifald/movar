@@ -83,6 +83,46 @@ this block is parsed, so it never becomes a category.
 
 ---
 
+## 1.11.0
+
+A minor release: the new logo is the change every user sees, so it leads under
+Нове. The toolbar states are spelled out because the count badge people knew is
+gone. The Chrome access prompt is marked Chrome-only. The AI Overview and
+sponsored-tile fixes say «якщо ввімкнено приховування вмісту», since content
+hiding is off by default.
+
+### Українська (uk)
+
+```
+Що нового у версії 1.11.0
+
+Нове
+• У Мовара новий логотип — боривітер. Коли Мовар працює, на кнопці в панелі браузера кольорова голова птаха. Сіра — коли він на паузі, вимкнений, пропускає сайт або чекає на ваш клік. Лічильника на кнопці більше немає: що приховано, видно у спливному вікні.
+• Chrome: якщо Мовар не має доступу до сайтів, спливне вікно пропонує дати його — для всіх сайтів або лише для цього. Тоді Мовар просить сайт про вашу мову ще до завантаження сторінки.
+
+Виправлено
+• Якщо ввімкнено приховування вмісту, російський огляд від ШІ в Google знову ховається, навіть коли текст зʼявляється вже на відкритій сторінці. У каруселі «Рекламовані товари» ховаються лише російські картки.
+• Сайти, які після перемикання повертали на російську сторінку, більше не перезавантажуються по колу.
+• Зміна одного налаштування більше не скасовує іншу, зроблену на іншому пристрої чи в іншій вкладці.
+• Приховану мову в перемикачі можна повернути з клавіатури.
+```
+
+### English (en)
+
+```
+What's new in 1.11.0
+
+New
+• Movar has a new logo: a kestrel. The toolbar button shows the bird's head in colour while Movar is on, and in grey when it is paused, switched off, skipping a site or waiting for your click. The button no longer carries a count; the popup shows what is hidden.
+• Chrome: when Movar has no access to sites, the popup offers it for all sites or just this one. Movar then asks the site for your language before the page loads.
+
+Fixed
+• With content hiding on, a Russian AI Overview in Google is hidden again, even when its text appears after the page opens. In the sponsored products carousel, only the Russian tiles are hidden.
+• Sites that sent you back to the Russian page after a switch no longer reload in a loop.
+• Changing one setting no longer undoes another made on a different device or in another tab.
+• A hidden language in a site's switcher can be brought back from the keyboard.
+```
+
 ## 1.10.0
 
 A minor release because the Safari app changed shape; the two fixes ride along.

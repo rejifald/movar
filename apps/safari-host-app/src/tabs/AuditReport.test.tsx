@@ -4,7 +4,7 @@ import { CORE_RULESET, evaluate } from '@movar/audit';
 import type { Evidence } from '@movar/audit';
 import { messagesEn } from '../i18n/messages-en';
 import { messagesUk } from '../i18n/messages-uk';
-import { familyTitleFor } from '../i18n';
+import { familyTitleFor, ruleTitleFor } from '../i18n';
 import { exportReport, openAuditedSite } from '../bridge';
 import { AuditReportScreen, artifactFilename, listOf, subjectOf } from './AuditReport';
 
@@ -537,6 +537,68 @@ function repeatedPageReport() {
     repeatedFinding('https://example.com/ru/', 'And on the Russian page.'),
   ]);
 }
+
+/** A report whose only findings are one rule's, at the given verdicts. */
+function uaReport(rule: string, verdicts: readonly string[]) {
+  const findings = verdicts.map((verdict, index) => ({
+    ...repeatedFinding('https://example.com.ua/', `Sentence ${String(index)}.`),
+    rule,
+    verdict,
+  }));
+  const base = reportOfFindings(findings);
+  const ruleVerdict = verdicts.includes('fail') ? 'fail' : 'pass';
+  return {
+    ...base,
+    results: [{ ...base.results[0], rule, title: `Title of ${rule}`, verdict: ruleVerdict }],
+  } as unknown as ReturnType<typeof evaluate>;
+}
+
+/** What heads the finding cards, and the coverage-list rows. */
+function headlines(container: HTMLElement) {
+  return {
+    cards: [...container.querySelectorAll('.audit-finding-summary')].map((n) => n.textContent),
+    rows: [...container.querySelectorAll('.audit-rule-title')].map((n) => n.textContent),
+  };
+}
+
+describe('AuditReportScreen — the headline over unscored findings', () => {
+  it.each([
+    ['ua/state-language-absent', 'en', 'A Ukrainian version is declared, but was not checked'],
+    ['ua/state-language-absent', 'uk', 'Версію державною мовою заявлено, але не перевірено'],
+    // The same rule's credit note and its "volume was not measured" note.
+    [
+      'ua/state-language-version-lesser',
+      'en',
+      'The size of the Ukrainian version was not fully checked',
+    ],
+    [
+      'ua/state-language-version-lesser',
+      'uk',
+      'Обсяг версії державною мовою перевірено не повністю',
+    ],
+  ] as const)('heads %s neutrally in %s', (rule, locale, headline) => {
+    const { container } = renderScreen({
+      locale,
+      messages: locale === 'uk' ? messagesUk : messagesEn,
+      report: uaReport(rule, ['info']),
+    });
+    expect(headlines(container)).toEqual({ cards: [headline], rows: [headline] });
+  });
+
+  it.each([
+    ['en', 'fail', 'Title of ua/state-language-version-lesser'],
+    ['en', 'warn', 'Title of ua/state-language-version-lesser'],
+    ['uk', 'fail', ruleTitleFor('uk', 'ua/state-language-version-lesser', '')],
+    ['uk', 'warn', ruleTitleFor('uk', 'ua/state-language-version-lesser', '')],
+  ] as const)('keeps the rule title in %s over a %s', (locale, verdict, title) => {
+    const { container } = renderScreen({
+      locale,
+      messages: locale === 'uk' ? messagesUk : messagesEn,
+      report: uaReport('ua/state-language-version-lesser', [verdict]),
+    });
+    expect(headlines(container)).toEqual({ cards: [title], rows: [title] });
+  });
+});
 
 /** A rule result carrying its verdict and nothing that explains it. */
 function bareResult(verdict: string, rule: string) {

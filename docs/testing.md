@@ -202,8 +202,16 @@ Pre-push e2e failing with `Test timeout of 30000ms exceeded while setting up "mo
 starvation: Chromium-with-extension couldn't launch in budget. A deterministic break fails the
 same test every time. Check `uptime` and `docker ps` before touching code; a recent
 `pnpm e2e:baselines` run keeps the amd64 VM hot for a while. Wait for the load to drop and
-re-push. Don't raise the budgets to make it pass: `E2E_SLOW_HOST=1` (`playwright.budgets.ts`)
-belongs to baseline regeneration only.
+re-push. Don't raise the test or assertion budgets to make it pass: `E2E_SLOW_HOST=1`
+(`playwright.budgets.ts`) belongs to baseline regeneration only.
+
+Off CI, the browser launch and the service-worker wait have a separate setup budget, their
+own fixture timeouts in `apps/e2e/src/fixtures/extension.ts`, so a slow start doesn't use up
+the test's 30 s.
+
+If a setup timeout still blocks a push on a loaded machine, run
+`LEFTHOOK_EXCLUDE=e2e-fast git push`: it skips only this hook, and CI's `e2e-offline` job still
+runs these specs. `--no-verify` is no substitute, as it also skips `build` and `metrics`.
 
 The offline config runs with `retries: 0` on purpose: every spec is deterministic against a
 fixed build, so a retry would only hide a real race.

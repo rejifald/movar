@@ -400,6 +400,10 @@
 "audit.family.E. Content language" = "What the text itself looks like";
 "audit.family.F. ua jurisdiction pack" = "Under Ukrainian law";
 
+/* Headlines for a rule that reported only unscored findings. */
+"audit.ruleUnscored.ua/state-language-absent" = "A Ukrainian version is declared, but was not checked";
+"audit.ruleUnscored.ua/state-language-version-lesser" = "The size of the Ukrainian version was not fully checked";
+
 /* No audit.rule.* entries: English rule titles come from the report itself,
    where evaluate() already stamped the kernel wording onto every RuleResult. */
 

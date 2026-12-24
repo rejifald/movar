@@ -32,13 +32,15 @@
  * for a missing key precisely so that title is what renders — emitting the same
  * strings twice would be a second English copy to keep in step with the kernel.
  *
+ * `audit.ruleUnscored.*` (the neutral headlines) is emitted in both locales.
+ *
  * Output: one delimited block per file, rewritten in place. Everything outside
  * the markers is left alone, so the hand-written strings above it are safe.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { auditFamilyTitles } from '../src/i18n/audit-family-titles';
-import { auditRuleTitlesUk } from '../src/i18n/audit-rule-titles';
+import { auditRuleTitlesUk, auditUnscoredTitles } from '../src/i18n/audit-rule-titles';
 import type { HostLocale } from '../src/i18n';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -80,6 +82,10 @@ function block(locale: HostLocale): string {
   const families = Object.entries(auditFamilyTitles[locale]).map(([id, title]) =>
     entry(`audit.family.${id}`, title),
   );
+  // Both locales: the kernel carries no neutral wording to fall back to.
+  const unscored = Object.entries(auditUnscoredTitles[locale]).map(([id, title]) =>
+    entry(`audit.ruleUnscored.${id}`, title),
+  );
   // Ukrainian only — see the header.
   const rules =
     locale === 'uk'
@@ -91,6 +97,9 @@ function block(locale: HostLocale): string {
     '',
     '/* Catalogue family headings — the questions the report answers. */',
     ...families,
+    '',
+    '/* Headlines for a rule that reported only unscored findings. */',
+    ...unscored,
     ...(rules.length === 0
       ? [
           '',

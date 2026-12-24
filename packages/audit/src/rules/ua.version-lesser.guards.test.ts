@@ -129,7 +129,8 @@ describe('ua/state-language-version-lesser', () => {
       pageIn('ru-3', '/ru/contact', 'ru'),
     ];
     const result = resultFor(RULE, networkEvidence(pages));
-    expect(result.findings.map((finding) => finding.summary)).toEqual([]);
+    expect(result.findings.map((finding) => finding.verdict)).toEqual(['info']);
+    expect(result.findings[0]?.summary).toContain('https://example.com.ua/uk/3');
     expect(result.verdict).toBe('pass');
   });
 

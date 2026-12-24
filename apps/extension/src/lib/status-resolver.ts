@@ -23,8 +23,8 @@ import type { StandDown, StandDownState } from './stand-down';
 
 /**
  * What the popup hero says, resolved from the reason Movar stands down (if any)
- * and the live per-page snapshot. Every variant maps to one claim the user can verify by looking at the tab in front
- * of them.
+ * and the live per-page snapshot. Every variant maps to one claim the user can
+ * verify by looking at the tab in front of them.
  */
 export type HeroState =
   | { kind: 'off' }
@@ -75,9 +75,9 @@ function standDownHero(standDown: StandDown): HeroState {
  *
  * Ordering is deliberate: a reason Movar stands down wins over any page-content
  * read, and an active concealment outranks the passive "what language is this
- * page" status. A content-script answer wins over `hasPage`: Chromium injects `<all_urls>` content scripts without the
- * optional host grant but hides the tab URL, so a page Movar runs on can still
- * have no readable URL. When nothing answered, confirmed missing access
+ * page" status. A content-script answer wins over `hasPage`: Chromium injects
+ * `<all_urls>` content scripts without the optional host grant but hides the
+ * tab URL, so a page Movar runs on can still have no readable URL. When nothing answered, confirmed missing access
  * (`noAccess`) outranks the non-web tab (`noPage`) and the reload prompt,
  * because neither a reload nor another tab fixes it.
  */

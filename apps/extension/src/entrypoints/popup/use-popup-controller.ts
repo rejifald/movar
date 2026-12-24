@@ -4,7 +4,7 @@ import { isStorableDomain, normaliseDomain } from '@movar/settings';
 import type { ConcealMode } from '@movar/settings';
 import type { HiddenSummary, SettingsChange } from '../../lib/messaging';
 import { activeTabId, activeTabUrl, reloadActiveTab } from '../../lib/active-tab';
-import { pauseFor, resume, snoozeHost } from '../../lib/pause';
+import { pauseFor, resume, snoozeHost, unsnoozeHost } from '../../lib/pause';
 import type { PauseDuration } from '../../lib/pause';
 import { useSettings } from '../../lib/use-settings';
 import { endSnooze, readStandDown, standDownFor, turnSiteBackOn } from '../../lib/stand-down';
@@ -241,10 +241,11 @@ export function usePopupController(): PopupController {
   // handleEnableForSite.
   // No-op on a non-web tab or a host already covered by an existing entry (the
   // popup only surfaces this on an eligible page anyway — belt and suspenders).
-  // Also ends any snooze covering the host — this can escalate a timed break
-  // into a permanent skip (see canExempt in App.tsx), and leaving the snooze
-  // live would re-expose it once the host is later un-exempted, keeping Movar
-  // inert until the stale window expires (#298).
+  // Also ends this host's own snooze — this can escalate a timed break into a
+  // permanent skip (see canExempt in App.tsx), and leaving the snooze live would
+  // re-expose it once the host is later un-exempted, keeping Movar inert until
+  // the stale window expires (#298). A parent site's snooze stays: skipping
+  // `news.example.com` must not wake Movar on `example.com`.
   const handleExemptSite = async () => {
     const host = hostOf(reportUrl);
     if (host == null || standDownFor(state, host, ['exempt'])) return;
@@ -255,7 +256,7 @@ export function usePopupController(): PopupController {
     if (!isStorableDomain(host)) return;
     const domain = normaliseDomain(host);
     if (!(await changeSettings({ allowlist: { add: [domain], remove: [] } }))) return;
-    await endSnooze(host);
+    await unsnoozeHost(host);
     await reloadActiveTab();
   };
 

@@ -355,8 +355,9 @@ export async function clearGoogleRedirectSuspension(): Promise<void> {
  * Install (or remove) the Google /search pre-request redirect rule. Gated and
  * regenerated exactly like {@link syncAcceptLanguageRule} — same settings,
  * active flag and excluded hosts — so both dynamic rules always tell the same
- * story about whether Movar is active for a host. Also like it, idempotent-cheap: a write whose outcome is already installed
- * is skipped ({@link ruleAlreadySynced}).
+ * story about whether Movar is active for a host. Also like it,
+ * idempotent-cheap: a write whose outcome is already installed is skipped
+ * ({@link ruleAlreadySynced}).
  *
  * The content-script `searchParams` rewrite stays installed regardless: it is
  * the functional fallback wherever this rule can't act — platforms whose DNR

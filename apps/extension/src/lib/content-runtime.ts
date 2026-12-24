@@ -1253,7 +1253,8 @@ async function readBootState(): Promise<StandDownState> {
   }
 }
 
-// Content-script bootstrap: stored state → stand-down guards and seed → watcher/listeners/bridge install → first apply → observer. Each step
+// Content-script bootstrap: stored state → stand-down guards and seed →
+// watcher/listeners/bridge install → first apply → observer. Each step
 // is sequential and reads top-to-bottom. The remaining branching is the
 // inert-tab guard chain. `ctx` is WXT's ContentScriptContext (optional only so
 // the unit test harness can drive main() without one — production always passes it).

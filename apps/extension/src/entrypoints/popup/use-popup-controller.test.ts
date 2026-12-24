@@ -413,6 +413,26 @@ describe('onExemptSite', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a snooze on a parent site running: only this host is skipped', async () => {
+    const until = Date.now() + 3_600_000;
+    await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': { 'example.com': until } });
+    const { result } = await mount(
+      { priority: ['en'], allowlist: [] },
+      'https://news.example.com/page',
+    );
+
+    result.current.onExemptSite();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+    expect((await storedSettings()).allowlist).toEqual(['news.example.com']);
+    expect(
+      (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'],
+    ).toEqual({ 'example.com': until });
+  });
+
   it('clears the snooze before reloading the tab, not just by the time the handler settles (#298)', async () => {
     await fakeBrowser.storage.local.set({
       'movar:snoozedHosts': { 'www.example.com': Date.now() + 3_600_000 },

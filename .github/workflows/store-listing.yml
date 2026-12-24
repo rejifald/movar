@@ -332,6 +332,14 @@ jobs:
           PROJECT="apps/extension/safari/Movar/Movar.xcodeproj"
           VERSION="$(node -p "require('./apps/extension/package.json').version")"
           KEYCHAIN="$RUNNER_TEMP/movar-signing.keychain-db"
+          # Put back after signing: the capture below drives Safari as this user,
+          # and Safari must not run without the login keychain on its search list.
+          USER_KEYCHAINS=()
+          while IFS= read -r line; do
+            USER_KEYCHAINS+=("$(sed -e 's/^ *"//' -e 's/"$//' <<<"$line")")
+          done < <(security list-keychains -d user)
+          [ "${#USER_KEYCHAINS[@]}" -gt 0 ] || { echo "::error::No user keychain to restore after signing"; exit 1; }
+          trap 'security list-keychains -d user -s "${USER_KEYCHAINS[@]}"' EXIT
           KEYCHAIN_PW="$(uuidgen)"
           security create-keychain -p "$KEYCHAIN_PW" "$KEYCHAIN"
           security set-keychain-settings -lut 3600 "$KEYCHAIN"
@@ -386,6 +394,17 @@ jobs:
           CI: 'true'
         run: pnpm --filter @movar/store-listing exec tsx src/capture/desktop/run.ts --browser safari --locale en --safari-app "$MOVAR_APP" --out "$GITHUB_WORKSPACE/captures-desktop"
 
+      # "Safari is not running" says nothing about why; its crash report does.
+      - name: Collect crash reports
+        if: failure()
+        run: |
+          mkdir -p crash-reports
+          security list-keychains -d user | tee crash-reports/keychains.txt
+          for dir in "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports; do
+            [ -d "$dir" ] && find "$dir" -type f \( -iname '*safari*' -o -iname '*movar*' \) -exec cp {} crash-reports/ \;
+          done
+          ls -la crash-reports
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -393,6 +412,7 @@ jobs:
           path: |
             captures-desktop
             tooling/store-listing/.cache/desktop-debug
+            crash-reports
           if-no-files-found: warn
           include-hidden-files: true
 

@@ -35,6 +35,7 @@ import { freePort, startMockProxy } from './mock-proxy';
 import type { MockProxy } from './mock-proxy';
 import { createLifecycle } from './lifecycle';
 import { manualProxyInstructions } from './proxy-state';
+import { runSetupSteps } from './setup';
 import { log } from './sh';
 import { pointSystemProxyAt } from './system-proxy';
 import * as sim from './simulator';
@@ -151,24 +152,29 @@ function runSetupFlow(device: sim.ThrowawaySim, flow: string): void {
   }
 }
 
-/** How long Safari gets to run the extension's first-run setup before the host app changes a setting. */
-const FIRST_RUN_SETTLE_MS = 20_000;
+const SAFARI = 'com.apple.mobilesafari';
 
-/**
- * Enable the extension, let it finish its first run in Safari, THEN change the
- * setting in the host app. On the extension's very first launch, its install
- * initialiser can race the adoption of a host-app change and write the defaults
- * over it (content hiding silently off); a host-app change made after the first
- * run is adopted cleanly. `warmupUrl` is a page this run serves anyway.
- */
+/** Both setup flows, in the order `setup.ts` holds them to. */
 function runSetupFlows(device: sim.ThrowawaySim, warmupUrl: string): void {
-  runSetupFlow(device, '00-enable-extension');
-  log('▸ warm-up: Safari first run for the extension');
-  sim.openUrl(device, warmupUrl);
-  sleepSync(FIRST_RUN_SETTLE_MS);
-  sim.terminate(device, 'com.apple.mobilesafari');
-  runSetupFlow(device, '01-host-app-hide-content');
-  sim.terminate(device, BUNDLE_ID);
+  runSetupSteps(
+    {
+      closeSafari: () => {
+        sim.terminate(device, SAFARI);
+      },
+      openInSafari: (url) => {
+        sim.openUrl(device, url);
+      },
+      closeHostApp: () => {
+        sim.terminate(device, BUNDLE_ID);
+      },
+      runFlow: (flow) => {
+        runSetupFlow(device, flow);
+      },
+      settle: sleepSync,
+      log,
+    },
+    warmupUrl,
+  );
 }
 
 interface Captured {
@@ -199,7 +205,7 @@ async function captureShot(
 ): Promise<Captured> {
   log(`▸ shot ${shot.id}`);
   assertProxyAlive(proxy, `before shot "${shot.id}"`);
-  sim.terminate(device, 'com.apple.mobilesafari');
+  sim.terminate(device, SAFARI);
   sim.closeSafariTabs(device);
   sim.openUrl(device, shot.url);
   const reached = runFlow(device.udid, shot.flow, shot.env, debugDir);

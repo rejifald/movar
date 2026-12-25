@@ -3,8 +3,13 @@
 // can actually put us in; the ones that matter most are the REFUSALS, because
 // submitting for review is irreversible and the whole design of
 // `resumeDecision` is that it would rather do nothing than do the wrong thing.
-import { strictEqual as eq, deepStrictEqual as deep } from 'node:assert';
-import { openSubmissionDecision, resumeDecision, stagedVersionIds } from './review-resume.mjs';
+import { strictEqual as eq, deepStrictEqual as deep, rejects } from 'node:assert';
+import {
+  openSubmissionDecision,
+  resumeDecision,
+  stagedVersionIds,
+  submitForReview,
+} from './review-resume.mjs';
 
 let passed = 0;
 function it(name, fn) {
@@ -226,6 +231,50 @@ it('refuses to pick between two unsubmitted submissions', () => {
     }).action,
     'refuse',
   );
+});
+
+console.log('==> submitForReview');
+
+/** A stand-in for asc-api's `request`: answers in order, records the calls. */
+function fakeRequest(...answers) {
+  const calls = [];
+  const request = async (path, options) => {
+    calls.push(`${options?.method ?? 'GET'} ${path}`);
+    return answers.shift();
+  };
+  return { request, calls };
+}
+
+const ok = (state) => ({ status: 200, detail: '', body: { data: { attributes: { state } } } });
+const serverError = { status: 500, detail: 'UNEXPECTED_ERROR', body: {} };
+
+async function itAsync(name, fn) {
+  await fn();
+  passed += 1;
+  console.log(`  ✓ ${name}`);
+}
+
+await itAsync('an accepted PATCH is one call', async () => {
+  const api = fakeRequest(ok('WAITING_FOR_REVIEW'));
+  deep(await submitForReview(api.request, 's1'), { recovered: null });
+  deep(api.calls, ['PATCH /v1/reviewSubmissions/s1']);
+});
+
+await itAsync('a 500 that did submit is not a failure', async () => {
+  const api = fakeRequest(serverError, ok('WAITING_FOR_REVIEW'));
+  const { recovered } = await submitForReview(api.request, 's1');
+  eq(/500.*WAITING_FOR_REVIEW/.test(recovered), true);
+  deep(api.calls, ['PATCH /v1/reviewSubmissions/s1', 'GET /v1/reviewSubmissions/s1']);
+});
+
+await itAsync('a 500 that did not submit still fails', async () => {
+  const api = fakeRequest(serverError, ok('READY_FOR_REVIEW'));
+  await rejects(submitForReview(api.request, 's1'), /500.*read back: READY_FOR_REVIEW/);
+});
+
+await itAsync('an unreadable read-back fails, never passes', async () => {
+  const api = fakeRequest(serverError, { status: 0, detail: 'network error', body: {} });
+  await rejects(submitForReview(api.request, 's1'), /unreadable \(0\)/);
 });
 
 console.log(`\n✓ review-resume: ${passed} assertions passed`);

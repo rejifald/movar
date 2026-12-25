@@ -176,6 +176,26 @@ function undeterminedDraft(
   };
 }
 
+/** The alternates' draft, when the whole list was read and none of it resolves. */
+function undeterminedAlternates(page: PageEvidence): readonly FindingDraft[] {
+  const { alternates } = page.document;
+  if (alternates.length === 0 || listWasCut(page, 'alternates')) return [];
+  if (alternates.some((alternate) => alternateLanguage(alternate) !== null)) return [];
+  return [
+    undeterminedDraft(page, undefined, `The page declares ${alternates.length} alternate link(s)`),
+  ];
+}
+
+/** The picker's draft, under the same condition. */
+function undeterminedPicker(page: PageEvidence): readonly FindingDraft[] {
+  const { picker } = page.document;
+  if (picker === null || picker.options.length === 0) return [];
+  if (listWasCut(page, 'pickerOptions')) return [];
+  if (picker.options.some((option) => pickerOptionLanguage(option.label) !== null)) return [];
+  const signal = `The page exposes a ${picker.kind} picker with ${picker.options.length} option(s)`;
+  return [undeterminedDraft(page, picker.nodePath, signal)];
+}
+
 const inventoryUndetermined: CoreRule<'page'> = {
   id: 'core/inventory-undetermined',
   title: 'Multilingual signals present, no inventory derivable',
@@ -187,34 +207,7 @@ const inventoryUndetermined: CoreRule<'page'> = {
     if (alternates.length === 0 && picker === null) {
       return notApplicable('the page carries no alternate links and no language picker');
     }
-    const drafts: FindingDraft[] = [];
-    if (
-      alternates.length > 0 &&
-      !listWasCut(ctx.page, 'alternates') &&
-      alternates.every((alternate) => alternateLanguage(alternate) === null)
-    ) {
-      drafts.push(
-        undeterminedDraft(
-          ctx.page,
-          undefined,
-          `The page declares ${alternates.length} alternate link(s)`,
-        ),
-      );
-    }
-    if (
-      picker !== null &&
-      picker.options.length > 0 &&
-      !listWasCut(ctx.page, 'pickerOptions') &&
-      picker.options.every((option) => pickerOptionLanguage(option.label) === null)
-    ) {
-      drafts.push(
-        undeterminedDraft(
-          ctx.page,
-          picker.nodePath,
-          `The page exposes a ${picker.kind} picker with ${picker.options.length} option(s)`,
-        ),
-      );
-    }
+    const drafts = [...undeterminedAlternates(ctx.page), ...undeterminedPicker(ctx.page)];
     return drafts.length === 0 ? pass() : findings(drafts);
   },
 };

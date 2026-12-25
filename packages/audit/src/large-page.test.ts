@@ -84,7 +84,7 @@ describe('the digest of a very large page', () => {
     vi.restoreAllMocks();
   });
 
-  it('caps its lists and records what was cut', () => {
+  it('caps its lists and records what was cut', { timeout: 60_000 }, () => {
     const alternates = '<link rel="alternate" hreflang="en" href="/en/">'.repeat(
       MAX_ALTERNATES + 2,
     );

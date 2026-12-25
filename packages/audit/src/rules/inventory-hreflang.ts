@@ -36,7 +36,7 @@ import {
   pagesReachedBehindLink,
   probesBehindLink,
 } from '../response-reading';
-import type { CoreRule, Rule } from '../rule';
+import type { CoreRule, Rule, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import type { DominantLanguage } from '../text-samples';
 import {
@@ -96,6 +96,23 @@ function subjectAndEvidence(
   };
 }
 
+/**
+ * The warning that a page's alternates lack an entry, unless the collector kept
+ * only part of them.
+ */
+function missingAlternate(page: PageEvidence, summary: string): RuleOutcome {
+  if (listWasCut(page, 'alternates')) return notApplicable(ALTERNATES_CUT);
+  return findings([
+    {
+      grounding: DECLARED,
+      verdict: WARN,
+      subject: subjectOf(page),
+      evidence: [pageRef(page)],
+      summary,
+    },
+  ]);
+}
+
 const hreflangSelfMissing: CoreRule<'page'> = {
   id: 'core/hreflang-self-missing',
   title: 'No self-referential hreflang on a page that declares alternates',
@@ -111,17 +128,10 @@ const hreflangSelfMissing: CoreRule<'page'> = {
       sameLocator(declaredLocator(ctx.page, alt.href), own),
     );
     if (selfReferenced) return pass();
-    if (listWasCut(ctx.page, 'alternates')) return notApplicable(ALTERNATES_CUT);
-    return findings([
-      {
-        grounding: DECLARED,
-        verdict: WARN,
-        subject: subjectOf(ctx.page),
-        evidence: [pageRef(ctx.page)],
-        summary:
-          'This page declares hreflang alternates for other languages but none of them links back to this page itself, so it is missing from its own translation set.',
-      },
-    ]);
+    return missingAlternate(
+      ctx.page,
+      'This page declares hreflang alternates for other languages but none of them links back to this page itself, so it is missing from its own translation set.',
+    );
   },
 };
 
@@ -338,16 +348,10 @@ const hreflangXDefaultMissing: CoreRule<'page'> = {
     if (languageCount < 2)
       return notApplicable('the page declares fewer than two hreflang languages');
     if (hasXDefault(alternates)) return pass();
-    if (listWasCut(ctx.page, 'alternates')) return notApplicable(ALTERNATES_CUT);
-    return findings([
-      {
-        grounding: DECLARED,
-        verdict: WARN,
-        subject: subjectOf(ctx.page),
-        evidence: [pageRef(ctx.page)],
-        summary: `This page declares hreflang for ${languageCount} languages but no x-default fallback, so a visitor whose language matches none of them has no defined destination.`,
-      },
-    ]);
+    return missingAlternate(
+      ctx.page,
+      `This page declares hreflang for ${languageCount} languages but no x-default fallback, so a visitor whose language matches none of them has no defined destination.`,
+    );
   },
 };
 

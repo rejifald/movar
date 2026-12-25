@@ -824,7 +824,7 @@ is skipped") only stops Movar looping on its own output. It cannot see a second 
 
 ## 10. Two writers interleave a read-then-write on extension storage ("lost first-run write")
 
-> _Tags: storage, settings, safari, app-group, background, concurrency_
+> _Tags: storage, settings, safari, app-group, background, concurrency, dnr_
 
 **Signature.** A setting or log entry the user definitely made is gone, but only sometimes:
 the same steps work on one run and not the next. Typical shapes: on Safari, a choice made in
@@ -845,7 +845,11 @@ read, while another async task in the same or another context can write that key
   "Hide all" (`persistConcealHide`). Each used to write a whole `MovarSettings` blob from an
   earlier read;
 - the per-site snooze map (`lib/pause.ts`): the popup's snooze and resume against the worker's
-  expiry sweep.
+  expiry sweep;
+- the DNR dynamic rules (`resync()` in `entrypoints/background.ts`): each rule sync reads
+  `getDynamicRules`, compares, then writes the rule id it read. Every wake trigger (wake
+  IIFE, `onInstalled`, `onStartup`, a stand-down change, alarms) starts one, and the Google
+  redirect suspension writes the same rules.
 
 **Root cause.** `browser.storage` has no compare-and-set or transaction: a `get` and the
 `set` that depends on it are two separate async steps. Anything that awaits between them —
@@ -901,6 +905,15 @@ the adopted blob, nothing ever re-adopts it, and the defaults write fires
   keeps the page current. The snooze map got the same treatment (`movar:setSnooze`). Tests:
   `popup/use-popup-controller.test.ts`, `options/App.test.tsx`, `lib/settings-bootstrap.test.ts`,
   `lib/pause.test.ts`.
+- **Safari DNR rule writes (2026-12-02).** Safari's extension error list showed
+  `updateDynamicRules()` failing with "Rule 1 does not have a unique ID": one worker wake
+  started several `resync()` runs, which overlapped while reading and replacing rule 1.
+  Fixed by putting `resync()` and the Google redirect suspension on one `createSerialQueue`
+  (guard 1). Safari may also reject `removeRuleIds` + `addRules` for one id in a single call,
+  which the API documents as a replace, so `syncAcceptLanguageRule` falls back to a remove
+  call then an add call. Tests: "never runs two rule syncs at once" and "suspends the
+  redirect after a resync already in flight" in `background.lifecycle.test.ts`, and the
+  two-step replace in `lib/dnr.test.ts`.
 
 **Review checklist.**
 

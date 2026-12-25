@@ -97,6 +97,20 @@ describe('main() on an active tab', () => {
     expect(observer.targets).toEqual([document.body]);
   });
 
+  it('watches the root element instead of crashing when the document has no body', async () => {
+    // Safari has reported "Argument 1 ('target') to MutationObserver.observe
+    // must be an instance of Node" from startup: past the DOM-ready wait,
+    // `document.body` was still null.
+    await storeSettings(filtering);
+    const observer = stubMutationObserver();
+    installConceal();
+    vi.spyOn(document, 'body', 'get').mockReturnValue(null as unknown as HTMLElement);
+
+    await expect(h.runtime.main()).resolves.toBeUndefined();
+
+    expect(observer.targets).toEqual([document.documentElement]);
+  });
+
   it('re-applies once per burst of page mutations, after the debounce', async () => {
     await storeSettings(filtering);
     const observer = stubMutationObserver();

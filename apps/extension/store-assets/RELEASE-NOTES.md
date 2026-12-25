@@ -105,6 +105,9 @@ hiding is off by default.
 • Сайти, які після перемикання повертали на російську сторінку, більше не перезавантажуються по колу.
 • Зміна одного налаштування більше не скасовує іншу, зроблену на іншому пристрої чи в іншій вкладці.
 • Приховану мову в перемикачі можна повернути з клавіатури.
+• Safari: Мовар більше не збоїть під час відкриття деяких сторінок.
+• Пауза для сайту тепер діє й на його піддомени.
+• Після «Показати» сторінка знову має точно такий вигляд, як її зробив сайт.
 ```
 
 ### English (en)
@@ -121,6 +124,9 @@ Fixed
 • Sites that sent you back to the Russian page after a switch no longer reload in a loop.
 • Changing one setting no longer undoes another made on a different device or in another tab.
 • A hidden language in a site's switcher can be brought back from the keyboard.
+• Safari: Movar no longer crashes while some pages are opening.
+• Pausing a site now covers its subdomains too.
+• "Show" now puts the page back exactly as the site had it.
 ```
 
 ## 1.10.0

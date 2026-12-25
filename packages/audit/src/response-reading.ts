@@ -20,7 +20,14 @@ import { declaredLanguageOf, presentLang } from './bcp47';
 import type { Classifier } from './classifier';
 import type { EvidenceSource, PageEvidence, ProbeEvidence } from './evidence';
 import type { Denominator, FindingDraft, Via } from './finding';
-import { declaredLocator, parseLocator, sameLocation, targetPages, tryUrl } from './locator';
+import {
+  declaredLocator,
+  locatorOf,
+  parseLocator,
+  sameLocation,
+  targetPages,
+  tryUrl,
+} from './locator';
 import { dominantSampleLanguage } from './text-samples';
 import { normalizeBCP47 } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
@@ -251,6 +258,33 @@ export function probesBehindLink(
   });
   const defaults = there.filter((probe) => isDefaultRequest(probe));
   return defaults.length > 0 ? defaults : there;
+}
+
+/**
+ * The collected pages at a declared href, or, when it redirected, the pages its
+ * requests ended on; empty when the run holds neither. A collected page is named
+ * by its final URL, so a target that moved is found only through its probe.
+ *
+ * For a rule about to say a target was never reached. One that reads what the
+ * target says asks {@link pagesBehindLink}.
+ *
+ * A redirect back to the declaring page's own address reaches no other version,
+ * so it does not count.
+ */
+export function pagesReachedBehindLink(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+): readonly PageEvidence[] {
+  const there = targetPages(pages, from, href);
+  if (there.length > 0) return there;
+  const ended = new Set(probesBehindLink(probes, from, href).map((probe) => probe.pageId));
+  const own = locatorOf(from);
+  return pages.filter((page) => {
+    const locator = locatorOf(page);
+    return ended.has(page.id) && !(own !== null && locator !== null && sameLocation(locator, own));
+  });
 }
 
 /** Would the kernel let this draft fail? */

@@ -20,9 +20,10 @@
  * nothing. (That branch is now {@link openSubmissionDecision}, which refuses
  * instead of skipping.)
  *
- * This module is the pure decision half, kept out of `apple-submit.mjs` because
- * that file calls `await main()` at import and so cannot be required by a test.
- * Everything here is a function of what the API returned, which is what lets
+ * This module is kept out of `apple-submit.mjs` because that file calls
+ * `await main()` at import and so cannot be required by a test. It holds the
+ * decisions and the submit PATCH itself, with the request injected. Everything
+ * here is a function of what the API returned, which is what lets
  * `review-resume.test.mjs` cover the states that matter without credentials.
  *
  * FAIL CLOSED, ALWAYS. Submitting for review is irreversible in practice, and
@@ -203,4 +204,40 @@ export function openSubmissionDecision({ submissions, stagedBySubmission }) {
     };
   }
   return { action: 'reuse', submissionId: only.id };
+}
+
+/** Submission states only a submission Apple has received can be in. */
+const RECEIVED_SUBMISSION_STATES = new Set(['WAITING_FOR_REVIEW', 'IN_REVIEW']);
+
+/**
+ * The submit PATCH itself. Apple can answer it with an error after having done
+ * it, so a non-2xx is checked against the submission before it counts as a
+ * failure. Anything short of proof that Apple has it is still a failure.
+ *
+ * @param request       `(path, options) => Promise<{status, detail, body}>`,
+ *                      which never throws on an HTTP error (asc-api.mjs)
+ * @param submissionId  the reviewSubmissions id to submit
+ * @returns {Promise<{recovered: string | null}>} `recovered` says what the
+ *          PATCH answered when only the read-back showed it had worked
+ */
+export async function submitForReview(request, submissionId) {
+  const path = `/v1/reviewSubmissions/${submissionId}`;
+  const res = await request(path, {
+    method: 'PATCH',
+    body: {
+      data: { type: 'reviewSubmissions', id: submissionId, attributes: { submitted: true } },
+    },
+  });
+  if (res.status >= 200 && res.status < 300) return { recovered: null };
+
+  const failure = `${res.status}${res.detail ? ` — ${res.detail}` : ''}`;
+  const after = await request(path);
+  const read = after.status >= 200 && after.status < 300;
+  const state = read ? after.body?.data?.attributes?.state : undefined;
+  if (RECEIVED_SUBMISSION_STATES.has(state)) {
+    return { recovered: `PATCH answered ${failure}, but the submission is ${state}` };
+  }
+  throw new Error(
+    `PATCH ${path} → ${failure}; read back: ${state ?? `unreadable (${after.status})`}`,
+  );
 }

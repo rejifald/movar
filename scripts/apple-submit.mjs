@@ -62,7 +62,12 @@ import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clientFromEnv, request, requireOk } from './lib/asc-api.mjs';
 import { discoverScreenshots, localeFolder, replaceScreenshotSet } from './lib/asc-screenshots.mjs';
-import { openSubmissionDecision, resumeDecision, stagedVersionIds } from './lib/review-resume.mjs';
+import {
+  openSubmissionDecision,
+  resumeDecision,
+  stagedVersionIds,
+  submitForReview,
+} from './lib/review-resume.mjs';
 import { parseReleaseNotes, noteForLocale, withChangelogLink } from './lib/release-notes.mjs';
 import { versionsToAnnounce, composeNote } from './lib/release-span.mjs';
 
@@ -125,6 +130,20 @@ async function write(token, description, path, options) {
   const body = await requireOk(token, path, options);
   log(`  ${description}`);
   return body;
+}
+
+/** The irreversible write, read back when Apple answers it with an error. */
+async function submit(token, description, submissionId) {
+  if (DRY_RUN) {
+    log(`  [dry-run] would ${description}`);
+    return;
+  }
+  const { recovered } = await submitForReview(
+    (path, options) => request(token, path, options),
+    submissionId,
+  );
+  if (recovered) log(`  ⚠ ${recovered}`);
+  log(`  ${description}`);
 }
 
 /**
@@ -475,12 +494,7 @@ async function submitPlatform(
     },
   });
 
-  await write(token, '🚀 SUBMIT FOR REVIEW', `/v1/reviewSubmissions/${submissionId}`, {
-    method: 'PATCH',
-    body: {
-      data: { type: 'reviewSubmissions', id: submissionId, attributes: { submitted: true } },
-    },
-  });
+  await submit(token, '🚀 SUBMIT FOR REVIEW', submissionId);
 
   return { platform, submitted: true };
 }
@@ -552,20 +566,10 @@ async function resumePlatform(token, { appId, platform, version }) {
   }
   if (decision.action === 'refuse') return { platform, error: decision.reason };
 
-  await write(
+  await submit(
     token,
     `🚀 SUBMIT FOR REVIEW (resumed submission ${decision.submissionId})`,
-    `/v1/reviewSubmissions/${decision.submissionId}`,
-    {
-      method: 'PATCH',
-      body: {
-        data: {
-          type: 'reviewSubmissions',
-          id: decision.submissionId,
-          attributes: { submitted: true },
-        },
-      },
-    },
+    decision.submissionId,
   );
   return DRY_RUN ? { platform, skipped: 'dry-run' } : { platform, submitted: true };
 }

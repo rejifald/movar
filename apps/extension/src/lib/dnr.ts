@@ -169,7 +169,18 @@ export async function syncAcceptLanguageRule(
   };
 
   if (await ruleAlreadySynced(ACCEPT_LANGUAGE_RULE_ID, rule)) return;
-  await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: [rule] });
+  try {
+    await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: [rule] });
+  } catch {
+    // The API removes `removeRuleIds` before adding `addRules`, so reusing the
+    // id in one call is the documented way to replace a rule. Safari has
+    // rejected exactly that with "Rule 1 does not have a unique ID", which
+    // left the stale rule in place. Replace it in two steps instead: a brief
+    // window with no rule beats keeping an outdated Accept-Language header.
+    // An add that is genuinely invalid still throws from the second call.
+    await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+    await browser.declarativeNetRequest.updateDynamicRules({ addRules: [rule] });
+  }
 }
 
 /** Escape a literal for embedding in an RE2-compatible `regexFilter`. RE2's

@@ -1,9 +1,9 @@
 name: E2E
 
 # Reusable offline e2e + visual suite. This is the comprehensive gate for the
-# extension's rendered surfaces and content-script behaviour, and it is the
-# ONLY pixel coverage in the whole pipeline — so it runs on both sides of the
-# merge:
+# extension's rendered surfaces and content-script behaviour, and the only pixel
+# coverage of them — so it runs on both sides of the merge (the marketing site's
+# own screenshots run in deploy-marketing.yml, before the site goes live):
 #
 #   - ci.yml invokes it as the `e2e-offline` job on every PR and every push to
 #     main (relaxed-for-merge: it's one of three parallel PR gates).
@@ -18,10 +18,10 @@ name: E2E
 # chrome.storage round-trip), onboarding + crash + curtain visuals, the Safari
 # host app (Detector/Settings/About × iOS+macOS visuals), the diagnostics panel
 # (harness visuals), and content-script behaviour against mocked HTML fixtures —
-# plus, in the separate `Run marketing visual suite` step, the Astro marketing
-# site. The live-site suite (`apps/e2e/playwright.live.config.ts`) is manual-only
-# and is not invoked here; CI runs the default deterministic config + the
-# marketing config.
+# plus, in the separate `Run marketing suite` step, the Astro marketing site's
+# behaviour, focus and contrast specs. The live-site suite
+# (`apps/e2e/playwright.live.config.ts`) is manual-only and is not invoked here;
+# CI runs the default deterministic config + the marketing config.
 #
 # Why Xvfb: Playwright must run headed to load MV3 extensions
 # (`chromium.launchPersistentContext` is the only path that accepts an
@@ -76,10 +76,9 @@ jobs:
       # routing don't work off `file://`), so it runs in its own config
       # (`playwright.marketing.config.ts` — an `astro preview` webServer) via a
       # separate Nx target that builds the site first (`dependsOn:
-      # marketing:build`). Its committed Linux baselines live at
-      # `apps/e2e/src/marketing/*.visual.spec.ts-snapshots/` and are refreshed
-      # with `pnpm e2e:baselines:marketing`.
-      - name: Run marketing visual suite
+      # marketing:build`). Not its screenshots: deploy-marketing.yml compares
+      # those.
+      - name: Run marketing suite
         run: xvfb-run -a pnpm nx run e2e:test:marketing
 
       # The HTML report contains actual/expected/diff PNGs for every visual

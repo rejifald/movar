@@ -153,7 +153,8 @@ From the repo root:
 | Root script self-tests      | `pnpm test:scripts`                                                          |
 | Offline e2e, fast subset    | `pnpm test:e2e:fast` (popup + options specs)                                 |
 | Offline e2e, full           | `pnpm nx run e2e:test`                                                       |
-| Marketing e2e + visual      | `pnpm nx run e2e:test:marketing`                                             |
+| Marketing e2e               | `pnpm nx run e2e:test:marketing`                                             |
+| Marketing screenshots       | `pnpm nx run e2e:test:marketing:screenshots`                                 |
 | Live sites                  | `pnpm test:e2e:live` / `pnpm test:e2e:live:headed` / `pnpm test:e2e:compare` |
 | Everything a PR is gated on | `pnpm validate`                                                              |
 
@@ -223,6 +224,11 @@ fixed build, so a retry would only hide a real race.
 - Baselines sit beside their spec in `*.spec.ts-snapshots/`, one `*-chromium-linux.png` per
   screenshot. There is **one** baseline per shot, captured on Linux amd64 — no macOS copy.
 - **No bot updates them.** A UI change regenerates and commits its baselines in the same PR.
+- **A PR does not compare the marketing screenshots.**
+  [`deploy-marketing.yml`](../.github/workflows/deploy-marketing.yml) does, on `main`, before
+  movar.fyi deploys. A mismatch stops the deploy: the live site stays as it was until the
+  baselines are renewed. So a PR that changes how the site looks still renews them, and nothing
+  on the PR reminds you.
 - **Regenerate in the container, never on the host:** `pnpm e2e:baselines` (offline) and
   `pnpm e2e:baselines:marketing` (marketing). Both run
   [`scripts/e2e-baselines.sh`](../scripts/e2e-baselines.sh) in the pinned

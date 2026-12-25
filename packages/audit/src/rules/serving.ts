@@ -40,12 +40,13 @@ import {
   weakestVia,
 } from '../response-reading';
 import { matrixLegKey, NO_PREFERENCE_KEY } from '../capability';
+import { INVENTORY_LISTS } from '../list-cut';
 import type { Classifier } from '../classifier';
 import type { Evidence, PageEvidence, ProbeEvidence, Vantage } from '../evidence';
 import { siteInventory } from '../inventory';
 import type { EvidenceRef, FindingDraft, GroundedFindingDraft, Via } from '../finding';
 import { pageRef } from '../finding';
-import { quoted, quotedList } from '../quote';
+import { quoted, quotedList, quotedUrl } from '../quote';
 import type { CoreRule, RuleFamily } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 
@@ -229,8 +230,8 @@ function defaultLanguageFinding(reading: ResponseReading): FindingDraft {
     evidence: readingRefs([reading]),
     summary:
       declared === null
-        ? `With no Accept-Language stated, ${quoted(probe.url)} answered ${probe.status} with a response that declares no page language, so the default cannot be read from the site's own markup.`
-        : `With no Accept-Language stated, ${quoted(probe.url)} answered ${probe.status} and declared <html lang="${quoted(declared.tag)}"> (${quoted(declared.language)}) — the default every other serving finding reads against.`,
+        ? `With no Accept-Language stated, ${quotedUrl(probe.url)} answered ${probe.status} with a response that declares no page language, so the default cannot be read from the site's own markup.`
+        : `With no Accept-Language stated, ${quotedUrl(probe.url)} answered ${probe.status} and declared <html lang="${quoted(declared.tag)}"> (${quoted(declared.language)}) — the default every other serving finding reads against.`,
   };
 }
 
@@ -275,7 +276,7 @@ function headerIgnoredFinding(
     scope: PAGE_SCOPE,
     subject: { url: legUrl(leg) },
     evidence: leg.map(probeRef),
-    summary: `${quoted(legUrl(leg))} returned a byte-identical response body for all ${headers.length} header values tested (${headers.join(', ')}), while the site declares ${inventory.size} languages (${quotedList(inventory)}).`,
+    summary: `${quotedUrl(legUrl(leg))} returned a byte-identical response body for all ${headers.length} header values tested (${headers.join(', ')}), while the site declares ${inventory.size} languages (${quotedList(inventory)}).`,
   };
 }
 
@@ -284,6 +285,7 @@ const servingHeaderIgnored: CoreRule<'site'> = {
   title: 'Responses are byte-identical across every header value, with >1 declared',
   capabilities: MATRIX_ONLY,
   grounding: OBSERVED,
+  reads: INVENTORY_LISTS,
   scope: SITE,
   run(ctx) {
     const inventory = declaredInventory(ctx.pages);
@@ -361,7 +363,7 @@ function headerPartialFinding(
       scope: PAGE_SCOPE,
       subject: { url: legUrl(leg) },
       evidence: readingRefs(cited),
-      summary: `At ${quoted(legUrl(leg))} the header was honoured for ${requestedList(honoured)} and ignored for ${requestedList(ignored)} — asking for ${quoted(example?.requested ?? '')} was answered in ${quoted(served)}${viaNote(weakestVia(determinationsOf(cited)))}.`,
+      summary: `At ${quotedUrl(legUrl(leg))} the header was honoured for ${requestedList(honoured)} and ignored for ${requestedList(ignored)} — asking for ${quoted(example?.requested ?? '')} was answered in ${quoted(served)}${viaNote(weakestVia(determinationsOf(cited)))}.`,
     },
     determinationsOf(cited),
   );
@@ -373,6 +375,7 @@ const servingHeaderPartial: CoreRule<'site'> = {
   capabilities: MATRIX_ONLY,
   grounding: OBSERVED,
   hybrid: true,
+  reads: INVENTORY_LISTS,
   scope: SITE,
   run(ctx) {
     const { adjudicated, drafts } = walkMatrixLegs(
@@ -417,7 +420,7 @@ function neverServedFinding(
       scope: PAGE_SCOPE,
       subject: { url: legUrl(leg) },
       evidence: readingRefs(askers),
-      summary: `The site declares a ${quoted(language)} version, but ${quoted(legUrl(leg))} never served ${quoted(language)} under any header tested: the ${askers.length} request(s) that asked for it were answered in ${quotedList(answers)}${viaNote(weakestVia(determinations))}.`,
+      summary: `The site declares a ${quoted(language)} version, but ${quotedUrl(legUrl(leg))} never served ${quoted(language)} under any header tested: the ${askers.length} request(s) that asked for it were answered in ${quotedList(answers)}${viaNote(weakestVia(determinations))}.`,
     },
     determinations,
   );
@@ -439,6 +442,7 @@ const servingDeclaredNeverServed: CoreRule<'site'> = {
   capabilities: MATRIX_ONLY,
   grounding: OBSERVED,
   hybrid: true,
+  reads: INVENTORY_LISTS,
   scope: SITE,
   run(ctx) {
     const { adjudicated, drafts } = walkMatrixLegs(
@@ -498,7 +502,7 @@ function varyMissingFinding(
     scope: PAGE_SCOPE,
     subject: { url: legUrl(leg) },
     evidence: uncached.map(probeRef),
-    summary: `${quoted(legUrl(leg))} returned ${distinct(bodyHashes(leg)).length} different response bodies across ${leg.length} Accept-Language values, and ${uncached.length} of them carried no Vary: Accept-Language — a shared cache will serve one visitor's language to everyone behind it.`,
+    summary: `${quotedUrl(legUrl(leg))} returned ${distinct(bodyHashes(leg)).length} different response bodies across ${leg.length} Accept-Language values, and ${uncached.length} of them carried no Vary: Accept-Language — a shared cache will serve one visitor's language to everyone behind it.`,
   };
 }
 
@@ -578,7 +582,7 @@ function decidedByIpFinding(readings: readonly DeclaredReading[]): FindingDraft 
     scope: PAGE_SCOPE,
     subject: { url: first.probe.url },
     evidence: readings.map((reading) => probeRef(reading.probe)),
-    summary: `At ${quoted(first.probe.url)} under an identical ${headerLabel(first.probe)}, ${vantageLabel(first.probe.vantage)} received <html lang="${quoted(first.declared.tag)}"> and ${vantageLabel(second.probe.vantage)} received <html lang="${quoted(second.declared.tag)}"> — the served language follows the network location, not the stated header.`,
+    summary: `At ${quotedUrl(first.probe.url)} under an identical ${headerLabel(first.probe)}, ${vantageLabel(first.probe.vantage)} received <html lang="${quoted(first.declared.tag)}"> and ${vantageLabel(second.probe.vantage)} received <html lang="${quoted(second.declared.tag)}"> — the served language follows the network location, not the stated header.`,
   };
 }
 
@@ -629,7 +633,7 @@ function cookieOverrideFinding(
     scope: PAGE_SCOPE,
     subject: { url: warm.probe.url },
     evidence: [probeRef(cold.probe), probeRef(warm.probe)],
-    summary: `At ${quoted(warm.probe.url)}, ${headerLabel(warm.probe)} was honoured on a cold request (<html lang="${quoted(cold.declared.tag)}">) and answered with <html lang="${quoted(warm.declared.tag)}"> once a language cookie was present — a stored cookie is taking precedence over the stated ${quoted(requested)} preference.`,
+    summary: `At ${quotedUrl(warm.probe.url)}, ${headerLabel(warm.probe)} was honoured on a cold request (<html lang="${quoted(cold.declared.tag)}">) and answered with <html lang="${quoted(warm.declared.tag)}"> once a language cookie was present — a stored cookie is taking precedence over the stated ${quoted(requested)} preference.`,
   };
 }
 

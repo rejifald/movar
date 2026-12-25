@@ -36,9 +36,12 @@ import type {
   Report,
   RuleResult,
   RulesetStamp,
+  UnlistedFailures,
 } from './report';
 import { REPORT_SCHEMA_VERSION } from './report';
+import { cutListReason } from './list-cut';
 import type { Rule, RuleContext, RuleOutcome } from './rule';
+import { notApplicable } from './rule';
 import type { Ruleset } from './ruleset';
 
 /** Everything a rule sees except the page under adjudication. */
@@ -112,6 +115,32 @@ function listedFindings(graded: readonly Finding[]): readonly Finding[] {
   return graded.filter((finding) => listed.has(finding));
 }
 
+/** The `fail` findings left off a result's list, counted by the page they name. */
+function unlistedFailures(
+  graded: readonly Finding[],
+  listed: readonly Finding[],
+): readonly UnlistedFailures[] {
+  const kept = new Set(listed);
+  const groups = new Map<string, UnlistedFailures>();
+  for (const finding of graded) {
+    if (finding.verdict !== 'fail' || kept.has(finding)) continue;
+    const { url, path } = finding.subject;
+    const key = `${url ?? ''} ${path ?? ''}`;
+    const count = (groups.get(key)?.count ?? 0) + 1;
+    groups.set(key, { subject: finding.subject, count });
+  }
+  return [...groups.values()];
+}
+
+/** What a result says about the findings its list leaves out, if any. */
+function omissions(
+  graded: readonly Finding[],
+  listed: readonly Finding[],
+): Pick<RuleResult, 'findingsTotal' | 'unlistedFailures'> {
+  if (listed.length === graded.length) return {};
+  return { findingsTotal: graded.length, unlistedFailures: unlistedFailures(graded, listed) };
+}
+
 /** A rule's result, and the `fail` count over every finding it reached. */
 interface RuleRun {
   readonly result: RuleResult;
@@ -169,6 +198,27 @@ function pageCounts(
   return { pagesAdjudicated: adjudicated, pagesNotApplicable: outcomes.length - adjudicated };
 }
 
+/** A rule that found nothing in a list it could only partly read did not pass. */
+function uncheckedOnCut(
+  rule: Rule,
+  outcome: RuleOutcome,
+  pages: readonly PageEvidence[],
+): RuleOutcome {
+  if (outcome.status !== 'pass') return outcome;
+  const reason = cutListReason(pages, rule.reads ?? []);
+  return reason === null ? outcome : notApplicable(reason);
+}
+
+/** Every outcome of one rule: a page rule's per page, a site rule's one. */
+function outcomesOf(rule: Rule, shared: SharedContext): readonly RuleOutcome[] {
+  if (rule.scope !== 'page') {
+    return [uncheckedOnCut(rule, rule.run(siteContext(shared)), shared.pages)];
+  }
+  return shared.pages.map((page) =>
+    uncheckedOnCut(rule, rule.run(pageContext(shared, page)), [page]),
+  );
+}
+
 function runRule(rule: Rule, shared: SharedContext, available: ReadonlySet<Capability>): RuleRun {
   const required = requiredCapabilities(rule);
   const missing = missingCapabilities(required, available);
@@ -180,10 +230,7 @@ function runRule(rule: Rule, shared: SharedContext, available: ReadonlySet<Capab
     };
   }
 
-  const outcomes =
-    rule.scope === 'page'
-      ? shared.pages.map((page) => rule.run(pageContext(shared, page)))
-      : [rule.run(siteContext(shared))];
+  const outcomes = outcomesOf(rule, shared);
   const { graded, adjudicated, reasons } = mergeOutcomes(rule, outcomes);
   const pages = pageCounts(rule, outcomes, adjudicated);
 
@@ -195,7 +242,7 @@ function runRule(rule: Rule, shared: SharedContext, available: ReadonlySet<Capab
         ...pages,
         verdict: worstVerdict(graded),
         findings: listed,
-        ...(listed.length < graded.length ? { findingsTotal: graded.length } : {}),
+        ...omissions(graded, listed),
       },
       broken: graded.filter((finding) => finding.verdict === 'fail').length,
     };

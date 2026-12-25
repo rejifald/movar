@@ -191,7 +191,7 @@ struct EngineStamp: Decodable {
 /// The language conformance report.
 struct AuditReport: Decodable {
     let results: [RuleResult]
-    /// Every graded finding, flattened in rule order — the kernel's order, which
+    /// Every listed finding, flattened in rule order — the kernel's order, which
     /// two runs of the same site must reproduce.
     let findings: [Finding]
     let coverage: CoverageSummary

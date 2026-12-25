@@ -20,8 +20,8 @@ import { alternateLanguage, pageInventory, pickerOptionLanguage } from '../inven
 import { pagesReachedBehindLink } from '../response-reading';
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
-import { inventoryWasCut, listWasCut, sourceWasCut } from '../list-cut';
-import { quoted, quotedList } from '../quote';
+import { INVENTORY_LISTS, inventoryWasCut, listWasCut, sourceWasCut } from '../list-cut';
+import { quoted, quotedList, quotedUrl } from '../quote';
 
 const DECLARED = 'declared' as const;
 const PAGE = 'page' as const;
@@ -92,6 +92,7 @@ const inventorySourcesDisagree: CoreRule<'page'> = {
   title: 'hreflang, picker and sitemap declare different language sets',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: INVENTORY_LISTS,
   scope: PAGE,
   run(ctx) {
     const inv = pageInventory(ctx.page);
@@ -145,6 +146,7 @@ const inventoryVariesAcrossPages: CoreRule<'site'> = {
   title: 'Pages of the same site declare different inventories',
   capabilities: SITE_ONLY,
   grounding: DECLARED,
+  reads: INVENTORY_LISTS,
   scope: SITE,
   run(ctx) {
     const groups = groupBySignature(ctx.pages);
@@ -201,6 +203,7 @@ const inventoryUndetermined: CoreRule<'page'> = {
   title: 'Multilingual signals present, no inventory derivable',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { alternates, picker } = ctx.page.document;
@@ -232,6 +235,7 @@ const pickerOptionUndeclared: CoreRule<'page'> = {
   title: 'Picker offers a language nothing else declares',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { picker } = ctx.page.document;
@@ -270,6 +274,7 @@ const pickerOmitsDeclaredLanguage: CoreRule<'page'> = {
   title: 'A declared language is absent from the picker',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { picker } = ctx.page.document;
@@ -304,6 +309,7 @@ const pickerNoNavigableTarget: CoreRule<'page'> = {
   title: 'Picker entry exposes no URL — no href, no hreflang, no navigable target',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { picker } = ctx.page.document;
@@ -339,6 +345,7 @@ const pickerTargetUnresolvable: CoreRule<'page'> = {
    */
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
+  reads: ['pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { picker } = ctx.page.document;
@@ -354,7 +361,7 @@ const pickerTargetUnresolvable: CoreRule<'page'> = {
           FAIL,
           ctx.page,
           option,
-          `The picker's "${quoted(option.label)}" entry points to ${quoted(option.href)}, but no page in the collected set resolves to it, so the target cannot be confirmed reachable.`,
+          `The picker's "${quoted(option.label)}" entry points to ${quotedUrl(option.href)}, but no page in the collected set resolves to it, so the target cannot be confirmed reachable.`,
         ),
       );
     }

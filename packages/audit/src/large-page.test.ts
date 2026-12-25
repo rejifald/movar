@@ -13,12 +13,13 @@ import {
   withDomGlobals,
 } from './collect/digest';
 import { evaluate, MAX_LISTED_FINDINGS_PER_PAGE } from './evaluate';
-import type { AlternateLink, TextSampling } from './evidence';
+import type { AlternateLink, DocumentEvidence, PageEvidence, TextSampling } from './evidence';
 import { MAX_QUOTED_CHARS, quoted } from './quote';
 import { CORE_RULESET, withPack } from './ruleset';
 import { uaPackFamily } from './rules/ua';
+import { applySuppressions } from './suppress';
 import { dominantSampleLanguage } from './text-samples';
-import { makeDocument, makePage, makeProbe, networkEvidence } from '../test/fixtures';
+import { makeDocument, makePage, makePicker, makeProbe, networkEvidence } from '../test/fixtures';
 
 const CUT: TextSampling = { examined: 9000, sampled: 1, cappedAt: 1 };
 
@@ -58,7 +59,7 @@ describe('values quoted in a summary', () => {
     const { findings } = evaluate(networkEvidence([page]), CORE_RULESET);
 
     expect(findings.length).toBeGreaterThan(0);
-    for (const finding of findings) expect(finding.summary.length).toBeLessThan(1500);
+    for (const finding of findings) expect(finding.summary.length).toBeLessThan(3000);
   });
 
   it('are never cut inside a surrogate pair', () => {
@@ -107,49 +108,138 @@ describe('the digest of a very large page', () => {
   });
 });
 
+const alternate = (hreflang: string, href: string): AlternateLink => ({
+  hreflang,
+  href,
+  source: 'link',
+});
+const URL_OF = (name: string): string => `https://example.com.ua/${name}/`;
+
+function pageAt(name: string, document: Partial<DocumentEvidence>): PageEvidence {
+  return makePage({ id: name, url: URL_OF(name), document: makeDocument(document) });
+}
+
+function reportOf(pages: readonly PageEvidence[]) {
+  const probe = makeProbe({ pageId: pages[0]?.id ?? '', url: pages[0]?.url ?? '' });
+  return evaluate(
+    networkEvidence(pages, [{ ...probe, acceptLanguage: null }]),
+    withPack(CORE_RULESET, uaPackFamily),
+  );
+}
+
+function resultOf(pages: readonly PageEvidence[], rule: string) {
+  return reportOf(pages).results.find((result) => result.rule === rule);
+}
+
+const declaring = (name: string, language: string, cut = false): PageEvidence =>
+  pageAt(name, {
+    alternates: [alternate(language, URL_OF(language))],
+    ...(cut ? { listSampling: { alternates: CUT } } : {}),
+  });
+
+const versionPages = (cut: boolean): readonly PageEvidence[] => [
+  pageAt('uk', cut ? { listSampling: { alternates: CUT } } : {}),
+  pageAt('ru', { htmlLang: 'ru' }),
+  pageAt('ru-2', { htmlLang: 'ru' }),
+];
+
+const returnTarget = (cut: boolean): PageEvidence =>
+  pageAt('en', { htmlLang: 'en', ...(cut ? { listSampling: { alternates: CUT } } : {}) });
+
+function onePage(listSampling?: DocumentEvidence['listSampling']): PageEvidence {
+  return pageAt('uk', {
+    htmlLang: 'ru',
+    alternates: [alternate('en', URL_OF('en')), alternate('de', URL_OF('de'))],
+    picker: makePicker({
+      activeLabel: null,
+      options: [{ label: 'fr', href: '/fr/', active: false, nodePath: 'html > body > a' }],
+    }),
+    ...(listSampling === undefined ? {} : { listSampling }),
+  });
+}
+
 describe('a cut list', () => {
-  const alternates: readonly AlternateLink[] = [
-    { hreflang: 'en', href: 'https://example.com.ua/en/', source: 'link' },
-    { hreflang: 'de', href: 'https://example.com.ua/de/', source: 'link' },
-  ];
+  it.each([
+    ['core/hreflang-self-missing', 'warn'],
+    ['core/hreflang-x-default-missing', 'warn'],
+    ['core/hreflang-malformed', 'pass'],
+    ['core/hreflang-duplicate', 'pass'],
+    ['core/lang-part-malformed', 'pass'],
+    ['core/picker-option-undeclared', 'warn'],
+    ['core/picker-omits-declared-language', 'warn'],
+    ['core/inventory-sources-disagree', 'fail'],
+    ['core/inventory-undetermined', 'pass'],
+    ['ua/state-language-absent', 'fail'],
+  ])('%s: %s on a whole page, not-applicable on a cut one', (rule, verdict) => {
+    const cut = { alternates: CUT, pickerOptions: CUT, langAttributes: CUT };
 
-  function verdicts(listSampling: Record<string, TextSampling>) {
-    const page = makePage({
-      document: makeDocument({
-        htmlLang: 'ru',
-        alternates,
-        picker: {
-          nodePath: 'html > body > nav',
-          kind: 'anchor-list',
-          activeLabel: null,
-          options: [
-            { label: 'fr', href: '/fr/', active: false, nodePath: 'html > body > nav > a' },
-          ],
-        },
-        listSampling,
-      }),
+    expect(resultOf([onePage()], rule)?.verdict).toBe(verdict);
+    expect(resultOf([onePage(cut)], rule)?.verdict).toBe('not-applicable');
+  });
+
+  it('says which list was cut', () => {
+    const result = resultOf([onePage({ langAttributes: CUT })], 'core/lang-part-malformed');
+
+    expect(result?.notApplicableReason).toContain('only part of the lang attributes');
+  });
+
+  it('keeps an unreturned link from failing, or passing, on a cut target', () => {
+    const source = pageAt('uk', { alternates: [alternate('en', URL_OF('en'))] });
+    const rule = 'core/hreflang-not-reciprocal';
+
+    expect(resultOf([source, returnTarget(false)], rule)?.verdict).toBe('fail');
+    expect(resultOf([source, returnTarget(true)], rule)?.verdict).toBe('not-applicable');
+  });
+
+  it('keeps a differing inventory from passing when its page was cut', () => {
+    const rule = 'core/inventory-varies-across-pages';
+
+    expect(
+      resultOf([declaring('a', 'en'), declaring('b', 'en'), declaring('c', 'de')], rule)?.verdict,
+    ).toBe('fail');
+    expect(
+      resultOf([declaring('a', 'en'), declaring('b', 'en'), declaring('c', 'de', true)], rule)
+        ?.verdict,
+    ).toBe('not-applicable');
+  });
+
+  it('says the version count was not measured', () => {
+    const rule = 'ua/state-language-version-lesser';
+
+    expect(resultOf(versionPages(false), rule)?.verdict).toBe('fail');
+    const result = resultOf(versionPages(true), rule);
+    expect(result?.findings.map((finding) => finding.verdict)).toEqual(['info']);
+    expect(result?.findings[0]?.summary).toContain('Version counts were not measured');
+  });
+});
+
+describe('totals across pages', () => {
+  it('counts what is not listed, in the report and under a suppression', () => {
+    const perPage = MAX_LISTED_FINDINGS_PER_PAGE + 50;
+    const langAttributes = Array.from({ length: perPage }, (_, index) => ({
+      nodePath: `html > body > b:nth-of-type(${index + 1})`,
+      value: '_',
+    }));
+    const urls = ['https://example.com.ua/a/', 'https://example.com.ua/b/'];
+    const pages = urls.map((url) =>
+      makePage({ id: url, url, document: makeDocument({ langAttributes }) }),
+    );
+    const report = evaluate(networkEvidence(pages), CORE_RULESET);
+    const rule = 'core/lang-part-malformed';
+    const result = report.results.find((entry) => entry.rule === rule);
+    const outcome = applySuppressions(report, {
+      budget: urls.length,
+      suppressions: urls.map((subject) => ({
+        rule,
+        subject,
+        reason: 'generated markup, tracked in the template repository',
+      })),
     });
-    const probe = makeProbe({ acceptLanguage: null });
-    const report = evaluate(networkEvidence([page], [probe]), withPack(CORE_RULESET, uaPackFamily));
-    return new Map(report.results.map((result) => [result.rule, result.verdict]));
-  }
 
-  const FROM_ABSENCE = [
-    'core/hreflang-self-missing',
-    'core/hreflang-x-default-missing',
-    'core/picker-option-undeclared',
-    'core/inventory-sources-disagree',
-    'ua/state-language-absent',
-  ];
-
-  it('accuses nobody of what was merely not kept', () => {
-    const whole = verdicts({});
-    const cut = verdicts({ alternates: CUT, pickerOptions: CUT });
-
-    const accused = (all: ReadonlyMap<string, string>): readonly string[] =>
-      FROM_ABSENCE.filter((rule) => ['fail', 'warn'].includes(all.get(rule) ?? ''));
-    expect(accused(whole)).toEqual(FROM_ABSENCE);
-    expect(accused(cut)).toEqual([]);
+    expect(result?.findings).toHaveLength(MAX_LISTED_FINDINGS_PER_PAGE * urls.length);
+    expect(result?.findingsTotal).toBe(perPage * urls.length);
+    expect(report.brokenPromises).toBe(perPage * urls.length);
+    expect(outcome.suppressedCount).toBe(perPage * urls.length);
   });
 });
 

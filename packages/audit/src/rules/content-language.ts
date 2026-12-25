@@ -364,6 +364,7 @@ const titleContradictsDeclaration: CoreRule<'page'> = {
   title: "<title> classifies as a language other than the page's declared one",
   capabilities: STATIC_ONLY,
   grounding: CLASSIFIED,
+  reads: ['headTexts'],
   scope: PAGE,
   run(ctx) {
     return withForeignHeadText(
@@ -390,6 +391,7 @@ const headMetadataContradictsDeclaration: CoreRule<'page'> = {
   title: 'Description / og: / twitter: preview text classifies differently',
   capabilities: STATIC_ONLY,
   grounding: CLASSIFIED,
+  reads: ['headTexts'],
   scope: PAGE,
   run(ctx) {
     return withForeignHeadText(

@@ -310,7 +310,7 @@ export function formatSuppressions(report: Report, outcome: SuppressionOutcome):
   }
   if (outcome.suppressed.length > 0) {
     sections.push(
-      `· suppressed (${outcome.suppressed.length})\n` +
+      `· suppressed (${outcome.suppressedCount})\n` +
         outcome.suppressed
           .map(({ finding, suppression }) => `   ${finding.rule}: ${suppression.reason}\n`)
           .join(''),

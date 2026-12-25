@@ -50,6 +50,7 @@ import type {
 } from '../evidence';
 import type { EvidenceRef, FindingDraft, FindingSubject, GroundedFindingDraft } from '../finding';
 import { nodeRef, pageRef } from '../finding';
+import { cutListReason } from '../list-cut';
 import type { Locator } from '../locator';
 import { locatorOf, parseLocator, resolveTargetPage, sameLocation, tryUrl } from '../locator';
 import type { Determination } from '../response-reading';
@@ -62,7 +63,7 @@ import {
 } from '../response-reading';
 import type { CoreRule, RuleContext, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
-import { quoted, quotedList } from '../quote';
+import { quoted, quotedList, quotedUrl } from '../quote';
 import { urlLanguageMarker } from '../url-language';
 import { normalizeLanguageCode } from '@movar/lang-detect';
 
@@ -180,6 +181,13 @@ function crossLanguageTargets(page: PageEvidence, language: string): readonly Sw
   return declaredTargets(page).filter((target) => target.language !== language);
 }
 
+/** Why there is no target to follow — which a cut list leaves unknown. */
+function noCrossLanguageTarget(page: PageEvidence): RuleOutcome {
+  return notApplicable(
+    cutListReason([page], ['alternates', 'pickerOptions']) ?? NO_CROSS_LANGUAGE_TARGET,
+  );
+}
+
 /**
  * The declared source language and own locator `core/switch-bounces` and
  * `core/switch-loses-path` both need before either can look at a declared
@@ -225,9 +233,9 @@ function noEffectSummary(
 ): string {
   if (determination.via === CLASSIFIED) {
     const { examined, matched } = determination.denominator;
-    return `The ${quoted(source)} page declares a ${quoted(target.language)} version at ${quoted(target.href)}, but that page declares no language of its own and ${matched} of ${examined} text nodes classify as ${quoted(determination.language)} — following the switch does not change the language.`;
+    return `The ${quoted(source)} page declares a ${quoted(target.language)} version at ${quotedUrl(target.href)}, but that page declares no language of its own and ${matched} of ${examined} text nodes classify as ${quoted(determination.language)} — following the switch does not change the language.`;
   }
-  return `The ${quoted(source)} page declares a ${quoted(target.language)} version at ${quoted(target.href)}, but following that ${target.source} serves ${quoted(determination.language)} again — the switch does not change the language.`;
+  return `The ${quoted(source)} page declares a ${quoted(target.language)} version at ${quotedUrl(target.href)}, but following that ${target.source} serves ${quoted(determination.language)} again — the switch does not change the language.`;
 }
 
 /**
@@ -303,12 +311,13 @@ const switchNoEffect: CoreRule<'page'> = {
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
   hybrid: true,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const source = declaredPageLanguage(ctx.page)?.language;
     if (source === undefined) return notApplicable(NO_LANG);
     const targets = crossLanguageTargets(ctx.page, source);
-    if (targets.length === 0) return notApplicable(NO_CROSS_LANGUAGE_TARGET);
+    if (targets.length === 0) return noCrossLanguageTarget(ctx.page);
 
     return targetsResolution(targets, (target) => noEffectFindingForTarget(ctx, source, target));
   },
@@ -391,7 +400,7 @@ function unfinishedChainFinding(
     verdict: WARN,
     subject: subjectOf(page, target.nodePath),
     evidence: chainEvidence(page, target, probe),
-    summary: `The ${quoted(target.language)} version declared at ${quoted(target.href)} answers ${chainSummary(chain)} — ${chain.length} redirects without serving a page, and the collector stopped there rather than follow the chain further. Whether the declared ${quoted(target.language)} version is reachable was not determined.`,
+    summary: `The ${quoted(target.language)} version declared at ${quotedUrl(target.href)} answers ${chainSummary(chain)} — ${chain.length} redirects without serving a page, and the collector stopped there rather than follow the chain further. Whether the declared ${quoted(target.language)} version is reachable was not determined.`,
   };
 }
 
@@ -407,7 +416,7 @@ function bounceFinding(
     verdict: FAIL,
     subject: subjectOf(page, target.nodePath),
     evidence: chainEvidence(page, target, probe),
-    summary: `The ${quoted(target.language)} version declared at ${quoted(target.href)} answers ${chainSummary(probe.redirectChain)} and lands on ${quoted(destination.href)}, the ${quoted(sourceLanguage)} page the switch was meant to leave — the declared ${quoted(target.language)} version cannot be reached.`,
+    summary: `The ${quoted(target.language)} version declared at ${quotedUrl(target.href)} answers ${chainSummary(probe.redirectChain)} and lands on ${quotedUrl(destination.href)}, the ${quoted(sourceLanguage)} page the switch was meant to leave — the declared ${quoted(target.language)} version cannot be reached.`,
   };
 }
 
@@ -474,13 +483,14 @@ const switchBounces: CoreRule<'page'> = {
   title: 'The target redirects back to the original language version',
   capabilities: HTTP_AND_TRAVERSAL,
   grounding: OBSERVED,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const origin = sourceOrigin(ctx.page);
     if (!('language' in origin)) return origin;
     const { language: sourceLanguage, locator: source } = origin;
     const targets = crossLanguageTargets(ctx.page, sourceLanguage);
-    if (targets.length === 0) return notApplicable(NO_CROSS_LANGUAGE_TARGET);
+    if (targets.length === 0) return noCrossLanguageTarget(ctx.page);
 
     const drafts: FindingDraft[] = [];
     let followed = 0;
@@ -516,7 +526,7 @@ function losesPathFinding(
       pageRef(page),
       ...(target.nodePath === null ? [] : [nodeRef(page, target.nodePath)]),
     ],
-    summary: `Switching to ${quoted(target.language)} from ${quoted(source.path)} lands on ${quoted(landing.path)}, the site root, instead of the ${quoted(target.language)} version of ${quoted(pathRemainder(source.path))}.`,
+    summary: `Switching to ${quoted(target.language)} from ${quotedUrl(source.path)} lands on ${quotedUrl(landing.path)}, the site root, instead of the ${quoted(target.language)} version of ${quotedUrl(pathRemainder(source.path))}.`,
   };
 }
 
@@ -545,6 +555,7 @@ const switchLosesPath: CoreRule<'page'> = {
   title: 'Switching lands on the homepage instead of the translated page',
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const origin = sourceOrigin(ctx.page);
@@ -554,7 +565,7 @@ const switchLosesPath: CoreRule<'page'> = {
       return notApplicable('the page is the site root, so switching from it cannot lose a path');
     }
     const targets = crossLanguageTargets(ctx.page, sourceLanguage);
-    if (targets.length === 0) return notApplicable(NO_CROSS_LANGUAGE_TARGET);
+    if (targets.length === 0) return noCrossLanguageTarget(ctx.page);
 
     return targetsResolution(targets, (target) =>
       losesPathOutcomeForTarget(ctx.pages, ctx.page, source, target),

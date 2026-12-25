@@ -103,9 +103,9 @@ import {
   servingConditions,
 } from '../response-reading';
 import type { PackRule, RuleContext, RuleFamily } from '../rule';
-import { listWasCut } from '../list-cut';
+import { cutListReason, listWasCut } from '../list-cut';
 import { declaredLocator, locatorOf, locatorText, resolveTargetPage } from '../locator';
-import { quoted, quotedList } from '../quote';
+import { quoted, quotedList, quotedUrl, quotedUrlList } from '../quote';
 import { findings, notApplicable, pass } from '../rule';
 import { normalizeLanguageCode } from '@movar/lang-detect';
 
@@ -289,7 +289,7 @@ function uncheckedDeclarationInfo(
     evidence: [pageRef(page)],
     summary:
       'This page declares a Ukrainian version that this run did not collect, so it was not ' +
-      `checked. Credited on the declaration alone: ${quotedList(names)}.`,
+      `checked. Credited on the declaration alone: ${quotedUrlList(names)}.`,
   };
 }
 
@@ -467,7 +467,7 @@ const SIGNAL_LABEL: Readonly<Record<MarketSignalKind, string>> = {
 const ALL_SIGNAL_LABELS = Object.values(SIGNAL_LABEL).join(', ');
 
 function describeSignal(signal: MarketSignal): string {
-  return `${SIGNAL_LABEL[signal.kind]} ("${quoted(signal.detail)}")`;
+  return `${SIGNAL_LABEL[signal.kind]} ("${quotedUrl(signal.detail)}")`;
 }
 
 function marketDeterminationSummary(signals: readonly MarketSignal[]): string {
@@ -552,7 +552,9 @@ const stateLanguageNotDefault: PackRule<'page'> = {
   run(ctx) {
     const inapplicable = defaultLoadingInapplicable(ctx);
     if (inapplicable !== null) return notApplicable(inapplicable);
-    if (ukrainianDeclarations(ctx.page.document).length === 0) return notApplicable(NO_UK_DECLARED);
+    if (ukrainianDeclarations(ctx.page.document).length === 0) {
+      return notApplicable(cutListReason([ctx.page], UKRAINIAN_CARRIERS) ?? NO_UK_DECLARED);
+    }
 
     const served = servedLanguage(ctx.page, ctx.classify);
     if (served === null) return notApplicable(NO_DEFAULT_LANGUAGE_DETERMINABLE);
@@ -948,9 +950,26 @@ function creditedCoverageInfo(
     summary:
       `This run did not collect the Ukrainian version that ${coverage.credited} page(s) declare, ` +
       `so it was not checked. The version count against ${quotedList(languages)} passes only by ` +
-      `crediting these declared targets: ${quotedList(coverage.creditedHrefs)}.`,
+      `crediting these declared targets: ${quotedUrlList(coverage.creditedHrefs)}.`,
   };
 }
+
+/** The count half's `info` when it could not be measured at all. */
+function countNotMeasuredInfo(cutPages: readonly PageEvidence[]): FindingDraft {
+  return {
+    grounding: DECLARED,
+    verdict: INFO,
+    subject: {},
+    evidence: cutPages.slice(0, MAX_CITED_CUT_PAGES).map((page) => pageRef(page)),
+    summary:
+      `Version counts were not measured: the collector kept only part of the hreflang alternates ` +
+      `on ${cutPages.length} page(s), so versions could not be told apart. ` +
+      `${UA_VOLUME_PARITY_CLAUSE}; the site was not assessed against that requirement by count.`,
+  };
+}
+
+/** Evidence bound for {@link countNotMeasuredInfo}; its count stays exact. */
+const MAX_CITED_CUT_PAGES = 5;
 
 /** Sitewide: does the state-language version cover fewer of the collected versions than some other language? */
 function versionCountFindings(
@@ -964,7 +983,8 @@ function versionCountFindings(
   const passedOnCredit: string[] = [];
   // A cut alternates list merges and credits less than the page declares, which
   // would overstate every other language: no count is compared then.
-  if (pages.some((page) => listWasCut(page, 'alternates'))) return drafts;
+  const cutPages = pages.filter((page) => listWasCut(page, 'alternates'));
+  if (cutPages.length > 0) return [countNotMeasuredInfo(cutPages)];
   for (const [language, count] of counts) {
     if (coverage.total >= count) {
       if (coverage.served < count) passedOnCredit.push(language);
@@ -1062,8 +1082,8 @@ function volumeFindingForPair(
   counterpart: PageEvidence,
   otherLanguage: string,
 ): FindingDraft | null {
-  const ukLocator = quoted(locatorText(ukPage) ?? 'the Ukrainian page');
-  const otherLocator = quoted(locatorText(counterpart) ?? 'its counterpart');
+  const ukLocator = quotedUrl(locatorText(ukPage) ?? 'the Ukrainian page');
+  const otherLocator = quotedUrl(locatorText(counterpart) ?? 'its counterpart');
 
   // The sampling cap first: two sampled sums are only each other's units when
   // neither sample was truncated. A truncated pair is silently comparable in

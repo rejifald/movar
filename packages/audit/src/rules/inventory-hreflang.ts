@@ -29,7 +29,7 @@ import { alternateLanguage, X_DEFAULT } from '../inventory';
 import type { Locator } from '../locator';
 import { declaredLocator, locatorOf, sameLocation, tryUrl } from '../locator';
 import { listWasCut } from '../list-cut';
-import { quoted, quotedList } from '../quote';
+import { quoted, quotedUrl, quotedUrlList } from '../quote';
 import {
   findingForEvery,
   pagesBehindLink,
@@ -83,7 +83,7 @@ function ownLocator(page: PageEvidence): Locator | null {
 }
 
 function locatorLabel(page: PageEvidence): string {
-  return quoted(page.url ?? page.path ?? 'this page');
+  return quotedUrl(page.url ?? page.path ?? 'this page');
 }
 
 function subjectAndEvidence(
@@ -171,6 +171,7 @@ const hreflangNotReciprocal: CoreRule<'site'> = {
   title: 'An hreflang alternate is not declared back by its target',
   capabilities: SITE_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: SITE,
   run(ctx) {
     const drafts: GroundedFindingDraft[] = [];
@@ -244,7 +245,7 @@ function duplicateDraft(
     verdict: FAIL,
     subject: subjectOf(page),
     evidence,
-    summary: `hreflang="${quoted(code)}" is declared ${entries.length} times on this page with different targets (${quotedList(targets)}), so user agents cannot resolve which one is correct.`,
+    summary: `hreflang="${quoted(code)}" is declared ${entries.length} times on this page with different targets (${quotedUrlList(targets)}), so user agents cannot resolve which one is correct.`,
   };
 }
 
@@ -253,6 +254,7 @@ const hreflangDuplicate: CoreRule<'page'> = {
   title: 'The same hreflang code is declared twice with different targets',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const drafts: GroundedFindingDraft[] = [];
@@ -274,6 +276,7 @@ const hreflangMalformed: CoreRule<'page'> = {
   title: 'hreflang value is not a well-formed BCP-47 tag or x-default',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const malformed = ctx.page.document.alternates.filter((alt) =>
@@ -304,6 +307,7 @@ const hreflangTargetRelative: CoreRule<'page'> = {
   title: 'An hreflang target is not an absolute URL',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const relative = ctx.page.document.alternates.filter((alt) => !isAbsoluteUrl(alt.href));
@@ -316,7 +320,7 @@ const hreflangTargetRelative: CoreRule<'page'> = {
           verdict: WARN,
           subject,
           evidence,
-          summary: `The hreflang="${quoted(alt.hreflang)}" target "${quoted(alt.href)}" is not an absolute URL, so search engines may fail to resolve it.`,
+          summary: `The hreflang="${quoted(alt.hreflang)}" target "${quotedUrl(alt.href)}" is not an absolute URL, so search engines may fail to resolve it.`,
         };
       }),
     );
@@ -345,6 +349,9 @@ const hreflangXDefaultMissing: CoreRule<'page'> = {
   run(ctx) {
     const { alternates } = ctx.page.document;
     const languageCount = declaredLanguageCount(alternates);
+    if (languageCount < 2 && listWasCut(ctx.page, 'alternates')) {
+      return notApplicable(ALTERNATES_CUT);
+    }
     if (languageCount < 2)
       return notApplicable('the page declares fewer than two hreflang languages');
     if (hasXDefault(alternates)) return pass();
@@ -371,7 +378,7 @@ function unresolvableDraft(
     verdict: FAIL,
     subject,
     evidence: [...evidence, ...probeRef],
-    summary: `The hreflang="${quoted(alt.hreflang)}" target "${quoted(alt.href)}" ${detail}, so the declared alternate cannot be reached.`,
+    summary: `The hreflang="${quoted(alt.hreflang)}" target "${quotedUrl(alt.href)}" ${detail}, so the declared alternate cannot be reached.`,
   };
 }
 
@@ -412,6 +419,7 @@ const hreflangTargetUnresolvable: CoreRule<'page'> = {
   title: 'An hreflang target is absent from the collected page set',
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const { alternates } = ctx.page.document;
@@ -508,6 +516,7 @@ const hreflangTargetWrongLanguage: CoreRule<'page'> = {
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
   hybrid: true,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const { alternates } = ctx.page.document;

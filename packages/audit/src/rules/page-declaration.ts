@@ -218,6 +218,7 @@ function headContradictionRule(
     title,
     capabilities: STATIC_ONLY,
     grounding: DECLARED,
+    reads: ['headDeclarations'],
     scope: PAGE,
     run(ctx) {
       const guard = declaredTag(ctx.page);
@@ -290,6 +291,7 @@ const ogLocaleMalformed: CoreRule<'page'> = {
   title: 'og:locale is not a well-formed ll_CC Open Graph locale',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['headDeclarations'],
   scope: PAGE,
   run(ctx) {
     if (ctx.page.document.head === undefined) return notApplicable(NO_HEAD);
@@ -479,6 +481,7 @@ const langPartMalformed: CoreRule<'page'> = {
   title: "An element's lang is not a well-formed BCP-47 tag",
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['langAttributes'],
   scope: PAGE,
   run(ctx) {
     const malformed = malformedLangAttributes(ctx.page.document.langAttributes);

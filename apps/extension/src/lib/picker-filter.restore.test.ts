@@ -13,6 +13,7 @@ import {
   filterWithTestPresenter as filterPickers,
   describeNodes,
 } from './picker-filter.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 /** Every DOM write `run` makes inside `target`, synchronously. */
 function recordWrites(target: HTMLElement, run: () => void): MutationRecord[] {
@@ -450,9 +451,9 @@ describe('restorePickerInPlace — container shapes beyond plain anchors', () =>
     expect(ru.hidden).toBe(true);
     expect(ru.hasAttribute('data-movar-original-text')).toBe(false);
 
-    expectEntryCurtained('#opt-ru')
-      .shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!
-      .click();
+    trustedClick(
+      expectEntryCurtained('#opt-ru').shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!,
+    );
 
     expect(ru.hidden).toBe(false);
     expect(ru.disabled).toBe(false);

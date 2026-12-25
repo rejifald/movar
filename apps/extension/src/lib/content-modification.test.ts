@@ -18,6 +18,7 @@ import { createContentPresenter } from '../dynamic/features/curtain-ui';
 import type { ProvisionedContentPresenter } from '../dynamic/features/curtain-ui';
 import { detachAllCurtains } from './curtain';
 import { detachAllTooltips } from './tooltip';
+import { trustedClick } from '../test/trusted-click';
 
 // Stable marker strings this module sweeps; kept local so the assertions read
 // independently of the production source's private constants.
@@ -203,7 +204,9 @@ describe('applyContentModification — content cards', () => {
       });
 
       const shadow = document.querySelector(`[${CURTAIN_ATTR}]`)!.shadowRoot!;
-      [...shadow.querySelectorAll('button')].find((b) => b.textContent === 'Hide all')!.click();
+      trustedClick(
+        [...shadow.querySelectorAll('button')].find((b) => b.textContent === 'Hide all')!,
+      );
 
       expect(onHideAll).toHaveBeenCalledTimes(1);
     } finally {

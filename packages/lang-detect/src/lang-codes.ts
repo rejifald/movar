@@ -14,6 +14,10 @@
 // `rus`/`bel`/`bul`/`eng` but not `ukr` (it only ships the Cyrillic `укр`); the
 // supplement below closes that asymmetry. Everything else is delegated
 // unchanged.
+//
+// Both tables are looked up with text a page wrote (class names, labels, path
+// segments), so only a string result counts: a plain-object table also answers
+// `constructor` or `__proto__` with what it inherits, which is not a code.
 import {
   normalizeBCP47 as ntNormalizeBCP47,
   normalizeLanguageCode as ntNormalizeLanguageCode,
@@ -34,10 +38,15 @@ export type { LanguageCode } from 'langtell';
  * entirely. Keyed lowercase; callers trim + lowercase before lookup. Fold any
  * future upstream fix back out of here.
  */
-const MOVAR_ISO3_ALIASES: Record<string, LanguageCode> = { ukr: 'uk' };
+const MOVAR_ISO3_ALIASES: ReadonlyMap<string, LanguageCode> = new Map([['ukr', 'uk']]);
 
 function movarIso3Alias(subtag: string): LanguageCode | null {
-  return MOVAR_ISO3_ALIASES[subtag.trim().toLowerCase()] ?? null;
+  return MOVAR_ISO3_ALIASES.get(subtag.trim().toLowerCase()) ?? null;
+}
+
+/** A langtell lookup result, kept only when it is a code. */
+function asCode(result: unknown): LanguageCode | null {
+  return typeof result === 'string' ? result : null;
 }
 
 /**
@@ -47,7 +56,7 @@ function movarIso3Alias(subtag: string): LanguageCode | null {
  * picker label text; use {@link normalizeBCP47} for documented BCP47 inputs.
  */
 export function normalizeLanguageCode(input: string): LanguageCode | null {
-  return ntNormalizeLanguageCode(input) ?? movarIso3Alias(input);
+  return asCode(ntNormalizeLanguageCode(input)) ?? movarIso3Alias(input);
 }
 
 /**
@@ -62,7 +71,7 @@ export function normalizeLanguageCode(input: string): LanguageCode | null {
  * unsupported rather than passing the bare subtag through.
  */
 export function normalizeBCP47(input: string): LanguageCode | null {
-  const direct = ntNormalizeBCP47(input, { unknownHead: 'null' });
+  const direct = asCode(ntNormalizeBCP47(input, { unknownHead: 'null' }));
   if (direct != null) return direct;
   // langtell didn't resolve it — try the leading subtag against Movar's
   // supplemental ISO 639-2/3 aliases (`ukr` / `ukr-UA` → uk), mirroring how

@@ -1,0 +1,8 @@
+{
+  "name": "@movar-ci/wrangler",
+  "private": true,
+  "description": "wrangler for the movar.fyi deploy, locked on its own. See ../README.md.",
+  "dependencies": {
+    "wrangler": "4.95.0"
+  }
+}

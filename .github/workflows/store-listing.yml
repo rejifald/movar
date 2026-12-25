@@ -5,8 +5,13 @@ name: Store listing
 # sites (src/mock, served by a local MITM proxy), and gates the result; the
 # `frame` job turns the raw captures into framed store images + a contact sheet.
 #
-# macOS minutes are ~10x Linux, so this runs on demand and when the pipeline's own
-# files change — not on every PR. The raw capture needs a Mac; framing does not.
+# Runs when a GitHub Release is published, and by hand. Never on a PR: the iOS
+# capture takes about 70 minutes of a Mac, and a PR waited for it. To try a change
+# to the pipeline before it merges, run the workflow by hand on that branch.
+#
+# A release's own run is too late for that release's App Store listing, which takes
+# the screenshots committed at its tag. To refresh them first, run this by hand on
+# the release branch and merge the PR it links before publishing.
 #
 # CI-ONLY NETWORK STEP: capture/run.ts points the runner's HTTP/HTTPS system proxy
 # at the mock proxy, and ONLY when CI=true (this runner is ephemeral). It restores
@@ -15,11 +20,8 @@ name: Store listing
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      # Covers src/capture/desktop/** (the desktop/Mac capture) too.
-      - 'tooling/store-listing/**'
-      - '.github/workflows/store-listing.yml'
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -248,26 +250,56 @@ jobs:
           if-no-files-found: warn
           include-hidden-files: true
 
-  # Mac App Store screenshots: real Safari on the runner with the real Movar.app.
-  # Movar.app is built from THIS commit (Developer ID-signed and notarized: Safari
-  # lists no other extension unattended) when the signing secrets reach this workflow;
-  # otherwise the latest published release's notarized DMG is used, with a
-  # warning, so a UI change only shows after a release. run.ts changes the
-  # display mode, System keychain trust, system proxy and AppleLanguages ONLY
-  # under CI=true, and restores each in a `finally`.
-  capture-mac:
-    runs-on: macos-15
-    timeout-minutes: 90
-    env:
-      GH_TOKEN: ${{ github.token }}
+  # Builds the Safari web resources for the signing job below. Building runs every
+  # npm dependency, so it happens on a runner that never holds an Apple key.
+  safari-resources:
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @movar/extension build:safari
+      - run: pnpm --filter @movar/safari-host-app build
+      - run: pnpm --filter @movar/audit-engine build
+      - run: scripts/safari-resources.sh pack "$RUNNER_TEMP/safari-resources.tar"
+      - id: digest
+        run: echo "digest=$(scripts/build-digest.sh print "$RUNNER_TEMP/safari-resources.tar")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: safari-resources
+          path: ${{ runner.temp }}/safari-resources.tar
+          retention-days: 7
+          if-no-files-found: error
+
+  # Movar.app from THIS commit, signed. Its own job because it holds the Apple keys:
+  # it installs no npm dependency and no capture tool. Behind the same approval as
+  # a release.
+  build-mac:
+    needs: safari-resources
+    runs-on: macos-15
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: safari-resources
+          path: ${{ runner.temp }}
+      - name: Check the resources are the ones built above
+        env:
+          DIGEST: ${{ needs.safari-resources.outputs.digest }}
+        run: scripts/build-digest.sh check "$RUNNER_TEMP/safari-resources.tar" "$DIGEST"
+      - run: scripts/safari-resources.sh unpack "$RUNNER_TEMP/safari-resources.tar"
 
       # Same floor-not-pin selection as release.yml / safari-wrapper.yml.
       - name: Select Xcode
@@ -288,15 +320,8 @@ jobs:
           sudo xcode-select -s "$best/Contents/Developer"
           echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
 
-      # The runner boots at 1024x768; run.ts switches it to 1920x1080.
-      - name: displayplacer
-        run: brew install jakehilborn/jakehilborn/displayplacer
-
-      # Signing keys reach this job only on a manual dispatch, never on a PR run;
-      # PR runs capture the latest release's app.
       - id: signing
         name: Signing secrets available?
-        if: github.event_name == 'workflow_dispatch'
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
@@ -326,20 +351,9 @@ jobs:
           APPLE_DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}
         run: |
           set -euo pipefail
-          pnpm --filter @movar/extension build:safari
-          pnpm --filter @movar/safari-host-app build
-          pnpm --filter @movar/audit-engine build
           PROJECT="apps/extension/safari/Movar/Movar.xcodeproj"
           VERSION="$(node -p "require('./apps/extension/package.json').version")"
           KEYCHAIN="$RUNNER_TEMP/movar-signing.keychain-db"
-          # Put back after signing, so the capture below runs with the runner's own
-          # keychains, as it does with the released app.
-          USER_KEYCHAINS=()
-          while IFS= read -r line; do
-            USER_KEYCHAINS+=("$(sed -e 's/^ *"//' -e 's/"$//' <<<"$line")")
-          done < <(security list-keychains -d user)
-          [ "${#USER_KEYCHAINS[@]}" -gt 0 ] || { echo "::error::No user keychain to restore after signing"; exit 1; }
-          trap 'security list-keychains -d user -s "${USER_KEYCHAINS[@]}"' EXIT
           KEYCHAIN_PW="$(uuidgen)"
           security create-keychain -p "$KEYCHAIN_PW" "$KEYCHAIN"
           security set-keychain-settings -lut 3600 "$KEYCHAIN"
@@ -378,10 +392,91 @@ jobs:
           # Fails unless Apple accepted the build: a rejected one has no ticket.
           xcrun stapler staple "$APP"
           spctl --assess --type execute -vv "$APP"
-          echo "MOVAR_APP=$RUNNER_TEMP/devid-mac/Movar.app" >> "$GITHUB_ENV"
+          # A zip made by ditto keeps the signature; upload-artifact alone drops the
+          # executable bit and the bundle's links.
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/Movar.app.zip"
+      - if: steps.signing.outputs.build == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: movar-mac-app
+          path: ${{ runner.temp }}/Movar.app.zip
+          retention-days: 7
+          if-no-files-found: error
 
+  # Mac App Store screenshots: real Safari on the runner with the real Movar.app.
+  # Movar.app is built from THIS commit (Developer ID-signed and notarized: Safari
+  # lists no other extension unattended) when the signing secrets reach this workflow;
+  # otherwise the latest published release's notarized DMG is used, with a
+  # warning, so a UI change only shows after a release. run.ts changes the
+  # display mode, System keychain trust, system proxy and AppleLanguages ONLY
+  # under CI=true, and restores each in a `finally`.
+  capture-mac:
+    needs: build-mac
+    # Also when `build-mac` was refused or failed: the capture
+    # then shows the latest release's app, with a warning.
+    if: ${{ !cancelled() }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Same floor-not-pin selection as release.yml / safari-wrapper.yml.
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          MIN_XCODE_MAJOR=26
+          best=""; best_version=""
+          for candidate in /Applications/Xcode*.app; do
+            [ -d "$candidate" ] || continue
+            version="$(/usr/bin/defaults read "$candidate/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo '?')"
+            case "$version" in ''|'?') continue ;; esac
+            [ "${version%%.*}" -ge "$MIN_XCODE_MAJOR" ] 2>/dev/null || continue
+            if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -1)" = "$version" ]; then
+              best="$candidate"; best_version="$version"
+            fi
+          done
+          [ -n "$best" ] || { echo "::error::No Xcode >= $MIN_XCODE_MAJOR on this runner"; exit 1; }
+          sudo xcode-select -s "$best/Contents/Developer"
+          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+
+      # The runner boots at 1024x768; run.ts switches it to 1920x1080.
+      - name: displayplacer
+        env:
+          VERSION: '1.4.0'
+          # The hash its author publishes in the Homebrew formula.
+          SHA256: '54b239359dbf9dc9b3a25e41a372eafb1de6c3131fe7fed37da53da77189b600'
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/displayplacer.tar.gz" \
+            "https://github.com/jakehilborn/displayplacer/archive/v$VERSION.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/displayplacer.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/displayplacer.tar.gz" -C "$RUNNER_TEMP"
+          make -C "$RUNNER_TEMP/displayplacer-$VERSION/src"
+          echo "$RUNNER_TEMP/displayplacer-$VERSION/src" >> "$GITHUB_PATH"
+
+      - id: app
+        name: Movar.app from this commit
+        continue-on-error: true
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: movar-mac-app
+          path: ${{ runner.temp }}
+      - if: steps.app.outcome == 'success'
+        run: |
+          set -euo pipefail
+          ditto -x -k "$RUNNER_TEMP/Movar.app.zip" "$RUNNER_TEMP/built"
+          codesign --verify --deep --strict "$RUNNER_TEMP/built/Movar.app"
+          echo "MOVAR_APP=$RUNNER_TEMP/built/Movar.app" >> "$GITHUB_ENV"
       - name: Fallback — the latest release's notarized Movar.app
-        if: steps.signing.outputs.build != 'true'
+        if: steps.app.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 20 --json tagName,isDraft \
@@ -468,19 +563,12 @@ jobs:
           # jobs already report that, so this step must not mask it.
           if-no-files-found: warn
 
-  # Manual runs only: copies every framed set into the store folders
-  # (src/publish/place.ts), pushes them as a branch, and puts a link in the run
-  # summary that opens a pre-filled PR. A person opens the PR because this
-  # repository does not let Actions create one, and a PR opened by a person
-  # starts CI at once. The contact sheets are in the run's artifacts.
-  propose:
+  # Copies every framed set into the store folders (src/publish/place.ts). Apart from
+  # `propose` because it runs every npm dependency, and that job can push.
+  place:
     needs: [frame, frame-desktop]
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      BRANCH: listing/refresh-${{ github.run_id }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
@@ -498,18 +586,46 @@ jobs:
         # Naming the shell gets `-eo pipefail`. The default one reports tee's
         # exit status, so a failed place.ts would push a half-placed set.
         shell: bash
-        run: pnpm --filter @movar/store-listing exec tsx src/publish/place.ts --framed "$GITHUB_WORKSPACE/framed" --repo "$GITHUB_WORKSPACE" | tee "$RUNNER_TEMP/placed.txt"
-      - name: Push the branch and link the PR
-        env:
-          # `pnpm install` above ran `prepare` → `lefthook install`. Without this
-          # the push below fires the developer pre-push hook (build, metrics,
-          # e2e-fast), which has no browser here and fails the push. CI checks
-          # the branch once its PR is open.
-          LEFTHOOK: '0'
+        run: pnpm --filter @movar/store-listing exec tsx src/publish/place.ts --framed "$GITHUB_WORKSPACE/framed" --repo "$GITHUB_WORKSPACE" | tee "$GITHUB_WORKSPACE/placed.txt"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: store-listing-placed
+          path: |
+            placed.txt
+            apps/extension/store-assets/screenshots
+            apps/marketing/public/listing
+          if-no-files-found: error
+
+  # Pushes the placed store folders as a branch, and puts a link in the run
+  # summary that opens a pre-filled PR. A person opens the PR because this
+  # repository does not let Actions create one, and a PR opened by a person
+  # starts CI at once. The contact sheets are in the run's artifacts.
+  propose:
+    needs: place
+    if: ${{ !cancelled() && needs.place.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      BRANCH: listing/refresh-${{ github.run_id }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: store-listing-placed
+          path: ${{ runner.temp }}/placed
+      # Both folders are replaced as a whole, so a shot that `place` removed goes too.
+      - name: Take over the store folders
         run: |
           set -euo pipefail
-          # Stage first and test the index: the downloaded `framed/` folder is
-          # untracked and no .gitignore covers it, so the working tree is never clean.
+          for dir in apps/extension/store-assets/screenshots apps/marketing/public/listing; do
+            rm -rf "$dir"
+            cp -R "$RUNNER_TEMP/placed/$dir" "$dir"
+          done
+      - name: Push the branch and link the PR
+        run: |
+          set -euo pipefail
           git add apps/extension/store-assets/screenshots apps/marketing/public/listing
           if git diff --cached --quiet; then
             echo "Nothing changed: the captures match what is committed."; exit 0
@@ -528,8 +644,11 @@ jobs:
             echo 'Review the contact sheets in the run artifacts (`store-listing-framed`, `store-listing-framed-desktop`) before merging.'
             echo 'If the drum WebPs changed, regenerate the marketing visual baselines (`pnpm e2e:baselines:marketing`).'
           } > "$RUNNER_TEMP/body.md"
+          # A release runs on its tag, and a PR needs a branch as its base.
+          base_ref="$GITHUB_REF_NAME"
+          [ "$GITHUB_REF_TYPE" = branch ] || base_ref="$DEFAULT_BRANCH"
           # The values go into a URL, so encode them; a branch name keeps its slashes.
-          base="$(jq -rn --arg v "$GITHUB_REF_NAME" '$v | @uri | gsub("%2F"; "/")')"
+          base="$(jq -rn --arg v "$base_ref" '$v | @uri | gsub("%2F"; "/")')"
           title="$(jq -rn --arg v 'chore(listing): refresh store screenshots' '$v | @uri')"
           body="$(jq -Rrs '@uri' "$RUNNER_TEMP/body.md")"
           {
@@ -537,5 +656,5 @@ jobs:
             echo
             echo "**[Open the pull request]($repo_url/compare/$base...$BRANCH?quick_pull=1&title=$title&body=$body)** (pre-filled; branch \`$BRANCH\`)"
             echo
-            echo '```'; cat "$RUNNER_TEMP/placed.txt"; echo '```'
+            echo '```'; cat "$RUNNER_TEMP/placed/placed.txt"; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

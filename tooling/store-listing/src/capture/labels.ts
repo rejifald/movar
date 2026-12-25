@@ -11,7 +11,7 @@ export const LABELS: Record<Locale, Record<string, string>> = {
     L_APPS: 'Програми',
     L_SAFARI: 'Safari',
     L_EXTENSIONS: 'Розширення',
-    L_EXT_ROW: 'Movar, Вимкнено',
+    L_EXT_ROW: '(Movar|Мовар), Вимкнено',
     L_ALL_SITES_ROW: 'Усі вебсайти, Питати',
     L_ALLOW: 'Дозволити',
     L_HIDE_CONTENT: 'Ховати вміст.*',

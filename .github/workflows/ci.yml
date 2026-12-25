@@ -198,7 +198,7 @@ jobs:
       - run: pnpm nx run marketing:audit
 
   # Offline e2e + visual suite — the comprehensive gate for the extension's
-  # rendered surfaces, and the ONLY pixel coverage in the pipeline. Runs on
+  # rendered surfaces, and their only pixel coverage. Runs on
   # every PR and every push to main. The suite (and the rationale for the
   # pinned Playwright container, Xvfb, and the committed Linux baselines) lives
   # in the reusable `e2e.yml`, which `release.yml` reuses as its pre-submission

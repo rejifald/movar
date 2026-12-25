@@ -19,10 +19,12 @@
  * ref that resolves inside this repo at this commit).
  *
  * Container images (`image:`, `container: <image>`) follow the same rule with a
- * `@sha256:` digest, and `scripts/e2e-baselines.sh` must run the image CI runs.
+ * `@sha256:` digest, and `scripts/e2e-baselines.sh` must run the image CI runs:
+ * every workflow image from the same repository as its `PW_IMAGE` (today
+ * `e2e.yml` and `deploy-marketing.yml`) must be that exact reference.
  *
- * `extractUsesPins` and `extractImagePins` are exported so the guard's own test can exercise the
- * accept/reject classification without spawning a process.
+ * `extractUsesPins`, `extractImagePins` and `findImageDrift` are exported so the guard's own test
+ * can exercise them without spawning a process.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import nodePath from 'node:path';
@@ -78,18 +80,40 @@ export function extractImagePins(source: string): UsesPin[] {
   return pins;
 }
 
+export interface WorkflowImage {
+  /** Workflow file name. */
+  file: string;
+  /** 1-based line number within the file. */
+  line: number;
+  /** The full image reference. */
+  value: string;
+}
+
+/** An image reference without its tag and digest. A registry port stays: only a
+ *  `:` after the last `/` starts a tag. */
+function imageRepository(reference: string): string {
+  return reference.replace(/@.*$/, '').replace(/:[^/:]*$/, '');
+}
+
+/** The workflow images that share `expected`'s repository but are not the same
+ *  reference: each one runs something other than what the baselines script runs. */
+export function findImageDrift(expected: string, images: WorkflowImage[]): WorkflowImage[] {
+  const repository = imageRepository(expected);
+  return images.filter(({ value }) => value !== expected && imageRepository(value) === repository);
+}
+
 // When imported (by the test), don't scan the tree or exit.
 const isMain = process.argv[1] === fileURLToPath(import.meta.url);
 if (isMain) {
   const failures: string[] = [];
-  const images: string[] = [];
+  const images: WorkflowImage[] = [];
   let total = 0;
   for (const file of readdirSync(workflowsDir).filter(
     (f) => f.endsWith('.yml') || f.endsWith('.yaml'),
   )) {
     const source = readFileSync(nodePath.join(workflowsDir, file), 'utf8');
     for (const pin of extractImagePins(source)) {
-      images.push(pin.value);
+      images.push({ file, line: pin.line, value: pin.value });
       if (!pin.pinned) {
         failures.push(
           `${file}:${pin.line}: image "${pin.value}" is not pinned — write it as ` +
@@ -111,11 +135,19 @@ if (isMain) {
 
   const baselines = readFileSync(nodePath.join(repoRoot, 'scripts/e2e-baselines.sh'), 'utf8');
   const baselineImage = /^readonly PW_IMAGE="([^"]+)"$/m.exec(baselines)?.[1];
-  if (baselineImage === undefined || !images.includes(baselineImage)) {
+  if (baselineImage === undefined || !images.some(({ value }) => value === baselineImage)) {
     failures.push(
       `scripts/e2e-baselines.sh: PW_IMAGE (${String(baselineImage)}) is not an image any workflow ` +
         `runs — copy the \`image:\` line of e2e.yml, digest included.`,
     );
+  }
+  if (baselineImage !== undefined) {
+    for (const { file, line, value } of findImageDrift(baselineImage, images)) {
+      failures.push(
+        `${file}:${line}: image "${value}" differs from PW_IMAGE (${baselineImage}) in ` +
+          `scripts/e2e-baselines.sh — the workflows and the baselines script must run the same image.`,
+      );
+    }
   }
 
   if (failures.length > 0) {

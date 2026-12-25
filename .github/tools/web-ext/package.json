@@ -1,0 +1,8 @@
+{
+  "name": "@movar-ci/web-ext",
+  "private": true,
+  "description": "web-ext for the release lint and the AMO upload, locked on its own. See ../README.md.",
+  "dependencies": {
+    "web-ext": "10.10.0"
+  }
+}

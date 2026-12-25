@@ -253,6 +253,8 @@ jobs:
   safari-resources:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
@@ -266,6 +268,8 @@ jobs:
       - run: pnpm --filter @movar/safari-host-app build
       - run: pnpm --filter @movar/audit-engine build
       - run: scripts/safari-resources.sh pack "$RUNNER_TEMP/safari-resources.tar"
+      - id: digest
+        run: echo "digest=$(scripts/build-digest.sh print "$RUNNER_TEMP/safari-resources.tar")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: safari-resources
@@ -291,6 +295,10 @@ jobs:
         with:
           name: safari-resources
           path: ${{ runner.temp }}
+      - name: Check the resources are the ones built above
+        env:
+          DIGEST: ${{ needs.safari-resources.outputs.digest }}
+        run: scripts/build-digest.sh check "$RUNNER_TEMP/safari-resources.tar" "$DIGEST"
       - run: scripts/safari-resources.sh unpack "$RUNNER_TEMP/safari-resources.tar"
 
       # Same floor-not-pin selection as release.yml / safari-wrapper.yml.

@@ -113,12 +113,17 @@ if (jsonSaysEmpty && !docSaysEmpty) {
 // --- 2. store jobs declare an environment ------------------------------------
 const workflow = readFileSync(releaseWorkflowPath, 'utf8');
 
+/** The job a line is the header of: `  build:`, a trailing comment allowed. */
+function jobHeader(line: string): string | undefined {
+  return /^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line)?.[1];
+}
+
 /** Extract the YAML block (job body) for `jobName` from the `jobs:` map: every
  *  line after `  <jobName>:` up to (but not including) the next two-space-indented
  *  `  <key>:` sibling. */
 function jobBody(source: string, jobName: string): string | null {
   const lines = source.split('\n');
-  const headerIndex = lines.indexOf(`  ${jobName}:`);
+  const headerIndex = lines.findIndex((line) => jobHeader(line) === jobName);
   if (headerIndex === -1) return null;
   const body: string[] = [];
   for (let i = headerIndex + 1; i < lines.length; i += 1) {
@@ -160,7 +165,7 @@ function jobNames(source: string): string[] {
   if (start === -1) return [];
   const names: string[] = [];
   for (const line of lines.slice(start + 1)) {
-    const name = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line)?.[1];
+    const name = jobHeader(line);
     if (name) names.push(name);
   }
   return names;
@@ -219,13 +224,31 @@ if (downstreamBody === null) {
 
 // --- 4. no job both installs dependencies and holds a key --------------------
 const workflowsDir = nodePath.resolve(repoRoot, '.github/workflows');
-/** Source without comment lines, so prose about a command is not the command. */
-const code = (source: string): string => source.replaceAll(/^\s*#.*$/gm, '');
+/** Source without comments, so prose about a command is not the command. */
+const code = (source: string): string => source.replaceAll(/(?:^|\s)#.*$/gm, '');
+
+/** Every `permissions:` value directly under `indent`, inline or as a block. */
+function permissionsAt(source: string, indent: string): string[] {
+  const block = new RegExp(String.raw`^${indent}permissions:.*(?:\n${indent} +.*)*`, 'gm');
+  return source.match(block) ?? [];
+}
+
+/** Runs npm dependencies: any pnpm use (it installs on its own when it has to), an
+ *  npm or yarn install, or a local action, whose steps this guard does not read.
+ *  A locked tool from `.github/tools` is the exception. */
+function runsDependencies(body: string): boolean {
+  const steps = body.replaceAll(/npm ci --ignore-scripts --prefix \.github\/tools\/\S+/g, '');
+  return (
+    /(?:^|\s)pnpm(?:\/action-setup@|\s)/m.test(steps) ||
+    /(?:^|\s)(?:npm|yarn|bun)\s(?:.*\s)?(?:install|i|ci|add)(?:\s|$)/m.test(steps) ||
+    /uses:\s+\.\/(?!\.github\/workflows\/)/.test(steps)
+  );
+}
 
 for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(name))) {
   const source = code(readFileSync(nodePath.resolve(workflowsDir, file), 'utf8'));
-  // Everything above `jobs:`: the permissions a job inherits.
-  const inherited = source.slice(0, source.indexOf('\njobs:'));
+  // Everything above `jobs:`: the permissions and the environment a job inherits.
+  const header = source.slice(0, source.indexOf('\njobs:') + 1);
   for (const job of jobNames(source)) {
     const body = jobBody(source, job) ?? '';
     if (/\bnpx\s/.test(body)) {
@@ -234,9 +257,12 @@ for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(na
           `tool a folder under .github/tools.`,
       );
     }
-    if (!/\bpnpm install\b/.test(body)) continue;
-    const permissions = /^ {4}permissions:/m.test(body) ? body : inherited;
-    if (/\$\{\{[^}]*\bsecrets\./.test(body) || /^\s+[a-z-]+:\s*write\s*$/m.test(permissions)) {
+    if (!runsDependencies(body)) continue;
+    const own = permissionsAt(body, ' '.repeat(4));
+    const permissions = own.length > 0 ? own : permissionsAt(header, '');
+    // None declared means the repository default, `read` (.github/settings).
+    const canWrite = /\bwrite(?:-all)?\b/.test(permissions.join('\n'));
+    if (canWrite || /\$\{\{[^}]*\bsecrets\b/.test(header + body)) {
       failures.push(
         `${file}: job "${job}" installs the npm dependencies and also holds a secret or a write ` +
           `token. Install and build in a job without either, and pass the result as an artifact.`,

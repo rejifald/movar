@@ -42,14 +42,18 @@ function activatableTarget(el: HTMLElement): RedirectTarget | null {
   return isDisclosureControl(clickable) ? null : clickable;
 }
 
-/** Where a submit button sends its form; null for a button that submits nothing.
+/** Where a submit button sends its form; null for a button that submits nothing
+ *  or only runs a `javascript:` action. A form without an action submits to the
+ *  page itself, whatever `<base>` says.
  *  Read from the attributes: a field named `action` shadows `form.action`. */
 function submitUrl(button: HTMLButtonElement, currentUrl: string): string | null {
   if (button.type !== 'submit' || button.form === null) return null;
   const action = button.getAttribute('formaction') ?? button.form.getAttribute('action') ?? '';
+  if (action === '') return currentUrl;
   const base = button.ownerDocument.querySelector('base[href]') ? button.baseURI : currentUrl;
   try {
-    return new URL(action, base).href;
+    const url = new URL(action, base);
+    return url.protocol === 'javascript:' ? null : url.href;
   } catch {
     return ''; // unparseable: on no site at all
   }

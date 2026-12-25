@@ -33,6 +33,8 @@ describe('isSameSiteUrl', () => {
     // A language-looking name directly under a shared suffix IS the site.
     ['ru.com.ua', 'uk.com.ua'],
     ['ru.co.uk', 'en.co.uk'],
+    // Only a language-region label is peeled, not any label that starts like one.
+    ['ru-shop.example.com', 'uk-shop.example.com'],
     ['127.0.0.1', '10.0.0.1'],
   ])('rejects %s → %s', (from, to) => {
     expect(isSameSiteUrl(url(to), url(from))).toBe(false);

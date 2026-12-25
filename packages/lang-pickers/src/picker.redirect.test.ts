@@ -233,6 +233,7 @@ describe('pickRedirectTarget — stays on the site', () => {
     ['its own site', 'action="/set-language"', '', true],
     ['a sibling language host', 'action="https://ua.forum.example/"', '', true],
     ['no action, so the page itself', '', '', true],
+    ['a script, so its handler switches', 'action="javascript:void(0)"', '', true],
     ['another site', 'action="https://other.example/"', '', false],
     ['another site, by formaction', 'action="/x"', 'formaction="https://other.example/"', false],
     ['another site, with a plain button', 'action="https://other.example/"', 'type="button"', true],
@@ -245,5 +246,16 @@ describe('pickRedirectTarget — stays on the site', () => {
     `);
     const pick = pickRedirectTarget(findLanguagePickers(), ['uk'], page);
     expect(pick !== null).toBe(kept);
+  });
+
+  it('a form without an action stays on the page, whatever <base> says', () => {
+    setBody(`
+      <base href="https://static.example/">
+      <form>
+        <button data-lang="ru">RU</button>
+        <button data-lang="uk">UA</button>
+      </form>
+    `);
+    expect(pickRedirectTarget(findLanguagePickers(), ['uk'], page)).not.toBeNull();
   });
 });

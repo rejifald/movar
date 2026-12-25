@@ -159,6 +159,64 @@ describe('usePopupController bootstrap', () => {
   });
 });
 
+describe('a tab that goes silent after its page reported', () => {
+  const VERSION = '1.0.0';
+
+  /** What the background stores when the page in the tab reports. */
+  async function seedHeard(origin = 'https://example.com'): Promise<void> {
+    vi.spyOn(browser.runtime, 'getManifest').mockReturnValue({ version: VERSION } as never);
+    await fakeBrowser.storage.session.set({
+      [`movar:heard:${TAB_ID}`]: { summary: hiddenSummary, origin, version: VERSION },
+    });
+  }
+
+  it('shows the page’s last report instead of nothing', async () => {
+    await seedHeard();
+    sendMessageSpy.mockRejectedValue(new Error('no receiver'));
+
+    const { result } = await mount();
+
+    await waitFor(() => {
+      expect(result.current.hidden).toEqual(hiddenSummary);
+    });
+  });
+
+  it('prefers what the page answers now', async () => {
+    await seedHeard();
+    const fresh = { ...hiddenSummary, languages: [], containers: 0 };
+    sendMessageSpy.mockResolvedValue(fresh);
+
+    const { result } = await mount();
+
+    await waitFor(() => {
+      expect(result.current.hidden).toEqual(fresh);
+    });
+  });
+
+  it('shows nothing when the report came from another site', async () => {
+    await seedHeard('https://other.example');
+    sendMessageSpy.mockRejectedValue(new Error('no receiver'));
+
+    const { result } = await mount();
+    await flushEffects();
+
+    expect(result.current.hidden).toBeNull();
+  });
+
+  it('shows nothing when Movar has lost access to the site', async () => {
+    await seedHeard();
+    sendMessageSpy.mockRejectedValue(new Error('no receiver'));
+    vi.spyOn(browser.permissions, 'contains').mockImplementation(vi.fn().mockResolvedValue(false));
+
+    const { result } = await mount();
+    await waitFor(() => {
+      expect(result.current.siteAccess).toBe('missing');
+    });
+
+    expect(result.current.hidden).toBeNull();
+  });
+});
+
 describe('onTurnOn', () => {
   it('enables Movar globally, persists, reloads the tab and closes the popup', async () => {
     const { result } = await mount({ enabled: false, priority: ['en'] });

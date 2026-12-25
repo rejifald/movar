@@ -6,6 +6,10 @@ import { evaluate } from '../evaluate';
 import { CORE_RULESET } from '../ruleset';
 import { HOME, networkSource, routed } from './node.test-utils';
 
+function published(cookie: string) {
+  return publishableHeaders({ 'set-cookie': cookie });
+}
+
 describe('publishableHeaders', () => {
   it('keeps every name, and only the values that describe the resource', () => {
     expect(
@@ -21,6 +25,31 @@ describe('publishableHeaders', () => {
       'x-client-ip': '(withheld)',
       'set-cookie': 'sid=(withheld), geo=(withheld)',
     });
+  });
+
+  it('keeps no part of a value that holds a comma, joined or not', () => {
+    expect(published('s=AAAA,U2VjcmV0==; Path=/')).toEqual({ 'set-cookie': 's=(withheld)' });
+    expect(published('a=1; Path=/, b=AAAA,U2VjcmV0==; Path=/')).toEqual({
+      'set-cookie': 'a=(withheld), b=(withheld)',
+    });
+  });
+
+  it('reduces each cookie the Node collector receives on its own', async () => {
+    const headers = new Headers();
+    headers.append('set-cookie', 's=AAAA,U2VjcmV0==');
+    headers.append('set-cookie', 'geo=UA');
+    const evidence = await collectNetwork({
+      url: HOME,
+      headers: [null],
+      fetchImpl: async () => {
+        await Promise.resolve();
+        return new Response('<html lang="uk"></html>', { headers });
+      },
+    });
+
+    expect(networkSource(evidence).probes[0]?.responseHeaders['set-cookie']).toBe(
+      's=(withheld), geo=(withheld)',
+    );
   });
 
   it('leaves no cookie value in the evidence or the exported file', async () => {

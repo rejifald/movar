@@ -39,7 +39,7 @@
  * a later revision can add them additively.
  */
 
-import { publishableHeaders } from './headers';
+import { cookieName, publishableHeaders } from './headers';
 import { createHash } from 'node:crypto';
 import packageJson from '../../package.json';
 import { decodeDocument, decodeHeaderValue } from './charset';
@@ -193,18 +193,23 @@ export class RequestBudgetExhaustedError extends Error {
 /** Lower-cased header map. `Headers` is not plainly enumerable across runtimes. */
 function headerRecord(headers: FetchLikeResponse['headers']): Record<string, string> {
   const record: Record<string, string> = {};
+  const cookies: string[] = [];
   const each = (headers as { forEach?: (fn: (value: string, key: string) => void) => void })
     .forEach;
   if (typeof each === 'function') {
     each.call(headers, (value, key) => {
       const name = key.toLowerCase();
-      const earlier = name === 'set-cookie' ? record[name] : undefined;
       const decoded = decodeHeaderValue(value);
-      // `Headers` hands each `Set-Cookie` over on its own: keep every name.
-      record[name] = earlier === undefined ? decoded : `${earlier}, ${decoded}`;
+      // `Headers` hands each `Set-Cookie` over on its own.
+      if (name === 'set-cookie') cookies.push(decoded);
+      else record[name] = decoded;
     });
   }
-  return publishableHeaders(record);
+  const published = publishableHeaders(record);
+  if (cookies.length === 0) return published;
+  // Each is reduced before they are joined, so no value is read as a second cookie.
+  const separate = headers.getSetCookie?.().map((cookie) => decodeHeaderValue(cookie)) ?? cookies;
+  return { ...published, 'set-cookie': separate.map((cookie) => cookieName(cookie)).join(', ') };
 }
 
 /** A response's `Location` as the server meant it, or `null` when it sent none. */

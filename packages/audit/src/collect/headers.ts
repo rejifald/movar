@@ -33,18 +33,33 @@ const KEPT_VALUES: ReadonlySet<string> = new Set([
 const WITHHELD = '(withheld)';
 
 /**
- * The names a `Set-Cookie` value sets, without what it sets them to. Several
- * cookies arrive joined by commas; the comma inside an `Expires` date is not
- * followed by a `name=`.
+ * The name one `Set-Cookie` value sets, without what it sets it to. Never split
+ * at a comma, which a cookie's own value may hold.
  */
-function cookieNames(value: string): string {
-  return value
-    .split(/,(?=\s*[^\s,;=]+=)/u)
-    .map((cookie) => {
-      const [name = '', ...rest] = cookie.split(';', 1)[0]?.split('=') ?? [];
-      return rest.length === 0 ? WITHHELD : `${name.trim()}=${WITHHELD}`;
-    })
-    .join(', ');
+export function cookieName(cookie: string): string {
+  const pair = cookie.split(';', 1)[0] ?? '';
+  const equals = pair.indexOf('=');
+  return equals === -1 ? WITHHELD : `${pair.slice(0, equals).trim()}=${WITHHELD}`;
+}
+
+/**
+ * The names in several `Set-Cookie` values already joined by commas, as a
+ * WebView hands them over. A comma starts a new cookie only once the one before
+ * it has reached its attributes: until then it may belong to the value, so a
+ * cookie without attributes takes the next one with it.
+ */
+function cookieNames(joined: string): string {
+  const cookies: string[] = [];
+  let current: string | null = null;
+  for (const piece of joined.split(/,(?=\s*[^\s,;=]+=)/u)) {
+    if (current === null) current = piece;
+    else if (current.includes(';')) {
+      cookies.push(current);
+      current = piece;
+    } else current = `${current},${piece}`;
+  }
+  if (current !== null) cookies.push(current);
+  return cookies.map((cookie) => cookieName(cookie)).join(', ');
 }
 
 function publishedValue(name: string, value: string): string {

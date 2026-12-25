@@ -189,8 +189,11 @@ export function parseArgs(argv: readonly string[]): Args | Error {
   };
 }
 
-/** C0 and C1 controls, DEL, and the two Unicode line breaks. */
-const UNPRINTABLE = /[\p{Cc}\u2028\u2029]/gu;
+/**
+ * C0 and C1 controls, DEL, the two Unicode line breaks, and the bidirectional
+ * embeddings, overrides and isolates, which reorder the text around them.
+ */
+const UNPRINTABLE = /[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu;
 
 /**
  * Text the audited site had a hand in, made safe to print: a control character

@@ -319,8 +319,9 @@ Wording it as an absolute today would mean retracting it later in front of
 **Provenance is always captured**, from day 1, because retrofitting it is impossible:
 
 - every response header's name, with the values of those that describe the resource,
-  including the server's own `Date`; cookie values and anything else that could describe
-  the visitor are withheld
+  including the server's own `Date`; cookie values are withheld, as are the values of
+  response headers outside a short list that describes the page. Page text and addresses are
+  kept as the site served them, so anything it printed there about its visitor is kept
 - the TLS certificate chain presented at fetch time
 - a hash of the whole bundle, optionally **RFC 3161 timestamped** by a public TSA — a third
   party attesting the content existed at that moment, with no infrastructure of Movar's

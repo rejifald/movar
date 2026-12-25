@@ -11,6 +11,11 @@ import { textNodeDenominator } from '../text-samples';
 import type { Evidence, PageEvidence } from '../evidence';
 import { firstPage, ruleResult, routed, HOME, EN_PAGE, buildSite } from './node.test-utils';
 
+async function recordedRoot(root: string): Promise<string | null> {
+  const { source } = await collectFilesystem({ root });
+  return source.kind === 'filesystem' ? source.root : null;
+}
+
 describe('collectFilesystem', () => {
   it('reads a built dist into pages addressed as the site would', async () => {
     const evidence = await collectFilesystem({ root: await buildSite() });
@@ -20,6 +25,12 @@ describe('collectFilesystem', () => {
       '/uk/index.html',
     ]);
     expect(evidence.pages.every((page) => page.url === undefined)).toBe(true);
+  });
+
+  it('records the build root without the local path to it', async () => {
+    const outside = await buildSite();
+    expect(await recordedRoot(outside)).toBe(nodePath.basename(outside));
+    expect(await recordedRoot(nodePath.resolve('src'))).toBe('src');
   });
 
   /**

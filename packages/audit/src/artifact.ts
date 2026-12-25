@@ -457,8 +457,11 @@ function scopeSection(coverage: CoverageSummary): string {
       coverage.notCollected,
       'rule',
     )} here. That is not a pass.`,
-    'It carries no operator identity: no names, no accounts, no signatures, nothing personal. ' +
-      'Movar Audit is an instrument, not an audit firm’s workflow product.',
+    'It carries no operator identity: no names, no accounts, no signatures. Cookie values are ' +
+      'left out, as are the values of response headers outside a short list that describes the ' +
+      'page. Page text and addresses are kept as the site served them, so anything it printed ' +
+      'there about its visitor is quoted. Movar Audit is an instrument, not an audit firm’s ' +
+      'workflow product.',
   ];
   return section(
     'scope',

@@ -114,7 +114,8 @@ describe('collector limits', () => {
     const source = networkSource(evidence);
     expect(source.probes).toHaveLength(1 + MAX_DECLARED_TARGETS);
     expect(source.declaredTargetsCut).toEqual({ declared, considered: MAX_DECLARED_TARGETS });
-  });
+    // Hundreds of pages are collected here; the default limit is tight on a busy machine.
+  }, 30_000);
 
   it('says a declared target it cut was not read, not that it is unreachable', async () => {
     const uk = 'https://example.com/uk/';

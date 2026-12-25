@@ -39,6 +39,7 @@ import {
 } from '@movar/audit/collect/assemble';
 import type { PageSet } from '@movar/audit/collect/assemble';
 import { digestFromDocument } from '@movar/audit/collect/digest-dom';
+import { publishableHeaders } from '@movar/audit/collect/headers';
 import type { ProbeReply, ProbeTransport } from './protocol';
 
 /**
@@ -124,7 +125,7 @@ function headersOf(reply: ProbeReply): Readonly<Record<string, string>> {
   for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof value === 'string') record[name.toLowerCase()] = value;
   }
-  return record;
+  return publishableHeaders(record);
 }
 
 /**

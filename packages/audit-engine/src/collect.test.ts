@@ -68,6 +68,20 @@ describe('collectMatrix', () => {
     },
   );
 
+  it('keeps no cookie value the host reported', async () => {
+    const reply = ok(HTML, { responseHeaders: { 'Set-Cookie': 'sid=s3cret', vary: 'Cookie' } });
+    const evidence = await collectMatrix({ ...BASE, probe: always(reply).impl });
+
+    expect(JSON.stringify(evidence)).not.toContain('s3cret');
+    expect(evidence.source).toMatchObject({
+      probes: expect.arrayContaining([
+        expect.objectContaining({
+          responseHeaders: { 'set-cookie': 'sid=(withheld)', vary: 'Cookie' },
+        }),
+      ]),
+    });
+  });
+
   it('varies only Accept-Language, and spends one budgeted run', async () => {
     const bridge = always(ok(HTML));
     await collectMatrix({ ...BASE, probe: bridge.impl });
@@ -195,7 +209,7 @@ describe('collectMatrix', () => {
 
     expect(probe?.status).toBe(0);
     // Header names are lower-cased; non-string values are dropped, not coerced.
-    expect(probe?.responseHeaders).toEqual({ 'x-real': 'yes' });
+    expect(probe?.responseHeaders).toEqual({ 'x-real': '(withheld)' });
     expect(probe?.redirectChain).toEqual([]);
   });
 

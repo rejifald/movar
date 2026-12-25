@@ -4,7 +4,7 @@ import { evaluate } from '../evaluate';
 import { CORE_RULESET, UA_PACK_FAMILIES, withPack } from '../ruleset';
 import type { Report } from '../report';
 import type { Stub } from './node.test-utils';
-import { routed, ruleResult } from './node.test-utils';
+import { networkSource, routed, ruleResult } from './node.test-utils';
 
 const SHOP = 'https://shop.example.ua/';
 const WWW_UK = 'https://www.shop.example.ua/uk/';
@@ -151,5 +151,52 @@ describe('the rules that judge what a redirected target says', () => {
     'core/switch-loses-path',
   ])('%s finds nothing on a redirect to the right page', async (rule) => {
     expect(await findingsFor(rule, LANDED, linkedBack)).toEqual([]);
+  });
+});
+
+describe('alternates that differ only in the query', () => {
+  const RU_PAGE = `${SHOP}ru/p`;
+  const UK_PAGE = `${SHOP}uk/p`;
+  const SWITCH_RU = `${SHOP}switch?lang=ru`;
+  const SWITCH_UK = `${SHOP}switch?lang=uk`;
+  const RULES = [
+    'core/hreflang-target-wrong-language',
+    'core/hreflang-not-reciprocal',
+    'core/switch-no-effect',
+    'core/switch-loses-path',
+  ];
+  const both = alternate(SWITCH_RU, 'ru') + alternate(SWITCH_UK);
+
+  async function collect() {
+    return collectNetwork({
+      url: RU_PAGE,
+      followDeclaredTargets: true,
+      ignoreRobots: true,
+      fetchImpl: routed({
+        [RU_PAGE]: russian(both),
+        [UK_PAGE]: page('uk', both),
+        [SWITCH_RU]: movedTo(RU_PAGE),
+        [SWITCH_UK]: movedTo(UK_PAGE),
+      }),
+    });
+  }
+
+  function findingsOf(evidence: Awaited<ReturnType<typeof collect>>, rules = RULES) {
+    const report = evaluate(evidence, withPack(CORE_RULESET, ...UA_PACK_FAMILIES));
+    return rules.flatMap((rule) => ruleResult(report, rule).findings);
+  }
+
+  it('are each judged by their own redirect', async () => {
+    expect(findingsOf(await collect())).toEqual([]);
+  });
+
+  it('are not judged by the redirect of the other when only one was asked for', async () => {
+    const evidence = await collect();
+    const source = networkSource(evidence);
+    const probes = source.probes.filter((probe) => probe.url !== SWITCH_RU);
+    expect(probes.length).toBeLessThan(source.probes.length);
+    // Reciprocity is left out: it needs the unasked address to lead back.
+    const judged = RULES.filter((rule) => rule !== 'core/hreflang-not-reciprocal');
+    expect(findingsOf({ ...evidence, source: { ...source, probes } }, judged)).toEqual([]);
   });
 });

@@ -245,6 +245,10 @@ export function pagesBehindLink(
  *
  * For a rule that reads what the request met on the way (a redirect chain, a
  * status), which a probe that produced no page still shows.
+ *
+ * A location leaves the query out, and `/switch?lang=ru` is not answered by
+ * what `/switch?lang=uk` did. So the probes that asked for the href's exact URL
+ * speak for it; failing those, only another spelling with the same query does.
  */
 export function probesBehindLink(
   probes: readonly ProbeEvidence[],
@@ -253,10 +257,21 @@ export function probesBehindLink(
 ): readonly ProbeEvidence[] {
   const target = declaredLocator(from, href);
   if (target === null) return [];
-  const there = probes.filter((probe) => {
+  const asked = tryUrl(href.trim(), from.url);
+  const atLocation = probes.filter((probe) => {
     const locator = parseLocator(probe.url);
-    return locator !== null && sameLocation(locator, target);
+    return (
+      locator !== null &&
+      sameLocation(locator, target) &&
+      // Off disk a relative href has no URL, so there is no query to compare.
+      (asked === null || tryUrl(probe.url)?.search === asked.search)
+    );
   });
+  const exact =
+    asked === null
+      ? []
+      : atLocation.filter((probe) => requestUrl(probe.url) === requestUrl(asked.href));
+  const there = exact.length > 0 ? exact : atLocation;
   const defaults = there.filter((probe) => isDefaultRequest(probe));
   return defaults.length > 0 ? defaults : there;
 }

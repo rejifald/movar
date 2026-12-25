@@ -30,8 +30,12 @@ function russian(head: string, body = ''): Stub {
   );
 }
 
-function alternate(href: string): string {
-  return `<link rel="alternate" hreflang="uk" href="${href}">`;
+function alternate(href: string, hreflang = 'uk'): string {
+  return `<link rel="alternate" hreflang="${hreflang}" href="${href}">`;
+}
+
+function page(lang: string, head = ''): Stub {
+  return html(`<html lang="${lang}"><head>${head}</head><body><p>text</p></body></html>`);
 }
 
 async function audit(routes: Readonly<Record<string, Stub>>): Promise<Report> {
@@ -99,5 +103,53 @@ describe('a declared target that redirects to a page the run collected', () => {
       [DECLARED_UK]: movedTo(SHOP),
     });
     expect(ruleResult(report, HREFLANG_RULE).verdict).toBe('fail');
+  });
+});
+
+describe('the rules that judge what a redirected target says', () => {
+  const PRODUCT = `${SHOP}ru/product`;
+  const UK_PRODUCT = `${SHOP}uk/product`;
+  const LANDED = `${SHOP}ua/product`;
+  const linkedBack = page('uk', alternate(PRODUCT, 'ru'));
+
+  /** `/ru/product` declares `/uk/product`, which redirects to `landing`. */
+  async function findingsFor(rule: string, landing: string, landed: Stub) {
+    const evidence = await collectNetwork({
+      url: PRODUCT,
+      followDeclaredTargets: true,
+      ignoreRobots: true,
+      fetchImpl: routed({
+        [PRODUCT]: russian(alternate(UK_PRODUCT)),
+        [UK_PRODUCT]: movedTo(landing),
+        [landing]: landed,
+      }),
+    });
+    const report = evaluate(evidence, withPack(CORE_RULESET, ...UA_PACK_FAMILIES));
+    return ruleResult(report, rule).findings;
+  }
+
+  it.each([
+    ['core/hreflang-target-wrong-language', LANDED, page('en', alternate(PRODUCT, 'ru'))],
+    ['core/hreflang-not-reciprocal', LANDED, page('uk')],
+    ['core/switch-no-effect', LANDED, page('ru', alternate(PRODUCT, 'ru'))],
+    ['core/switch-loses-path', SHOP, linkedBack],
+  ])('%s fails on a redirect to a wrong page', async (rule, landing, landed) => {
+    const findings = await findingsFor(rule, landing, landed);
+    expect(findings).toEqual([
+      expect.objectContaining({
+        verdict: 'fail',
+        summary: expect.stringContaining(`The declared address ${UK_PRODUCT} redirects to`),
+        evidence: expect.arrayContaining([expect.objectContaining({ kind: 'redirect-chain' })]),
+      }),
+    ]);
+  });
+
+  it.each([
+    'core/hreflang-target-wrong-language',
+    'core/hreflang-not-reciprocal',
+    'core/switch-no-effect',
+    'core/switch-loses-path',
+  ])('%s finds nothing on a redirect to the right page', async (rule) => {
+    expect(await findingsFor(rule, LANDED, linkedBack)).toEqual([]);
   });
 });

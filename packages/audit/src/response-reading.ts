@@ -23,6 +23,7 @@ import type { Denominator, FindingDraft, Via } from './finding';
 import {
   declaredLocator,
   locatorOf,
+  locatorText,
   parseLocator,
   sameLocation,
   targetPages,
@@ -285,6 +286,43 @@ export function pagesReachedBehindLink(
     const locator = locatorOf(page);
     return ended.has(page.id) && !(own !== null && locator !== null && sameLocation(locator, own));
   });
+}
+
+/**
+ * The pages a rule about what a declared target **says** judges:
+ * {@link pagesBehindLink}, or, when the target redirected, the pages it ended on
+ * ({@link pagesReachedBehindLink}).
+ */
+export function pagesToJudgeBehindLink(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+): readonly PageEvidence[] {
+  const there = pagesBehindLink(pages, probes, from, href);
+  return there.length > 0 ? there : pagesReachedBehindLink(pages, probes, from, href);
+}
+
+/**
+ * A finding about `target`, saying so when the declared href only redirects
+ * there: the summary then names both addresses and the evidence cites the chain.
+ * Unchanged for a target collected at the declared address.
+ */
+export function throughRedirect<Draft extends FindingDraft>(
+  draft: Draft,
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+  target: PageEvidence,
+): Draft {
+  if (targetPages([target], from, href).length > 0) return draft;
+  const probe = probesBehindLink(probes, from, href).find((each) => each.pageId === target.id);
+  if (probe === undefined) return draft;
+  return {
+    ...draft,
+    evidence: [...draft.evidence, { kind: 'redirect-chain', probeId: probe.id }],
+    summary: `${draft.summary} The declared address ${href} redirects to ${locatorText(target) ?? 'that page'}.`,
+  };
 }
 
 /** Would the kernel let this draft fail? */

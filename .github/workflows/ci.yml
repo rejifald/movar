@@ -221,6 +221,9 @@ jobs:
   # project: the archive also builds `@movar/safari-host-app` and
   # `@movar/audit-engine` into `Shared (App)/Resources/`, and a rename on either
   # side of that contract fails the archive with a missing-resource lstat error.
+  # The host app and the audit engine bundle workspace packages from source,
+  # directly and through each other, so every package in that dependency closure
+  # is an input as well.
   safari-wrapper-changes:
     runs-on: ubuntu-latest
     outputs:
@@ -256,6 +259,7 @@ jobs:
           # before trimming one. `ci.yml` is in the list so edits to this very
           # wiring exercise the thing they rewire.
           pattern='^(apps/extension/safari/|apps/safari-host-app/|packages/audit-engine/'
+          pattern="$pattern"'|packages/(app-shell|audit|brand|events|fonts|i18n|lang-detect|lang-pickers|logo|options-ui|settings|theme|ui)/'
           pattern="$pattern"'|apps/extension/scripts/(build-safari-app|sync-safari-resources)\.mts$'
           pattern="$pattern"'|apps/extension/wxt\.config\.ts$|apps/extension/package\.json$'
           pattern="$pattern"'|\.github/workflows/(safari-wrapper|ci)\.yml$)'

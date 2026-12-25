@@ -88,6 +88,13 @@ export function actionIconSvg(state: ActionIconState, art: ActionIconArt): strin
   return art[STATE_HEAD[state]];
 }
 
+/** Whether a posture wears the grey idle head. The raster script asks, to know which
+ *  states need a Safari cut: Safari repaints a pure-grey toolbar icon in its accent
+ *  colour (docs/design/kestrel-brand/anatomy.md §5.4). */
+export function wearsIdleHead(state: ActionIconState): boolean {
+  return STATE_HEAD[state] === 'headIdle';
+}
+
 /**
  * The manifest `default_icon` — the toolbar fallback painted on any tab Movar
  * hasn't resolved a state onto yet: a background tab at the moment you pause, a

@@ -973,10 +973,19 @@ export function createDebouncedApplyScheduler(
  *  feedback from Movar's own concealment DOM (see
  *  {@link createDebouncedApplyScheduler}). */
 function installMutationObserver(live: LiveSettings): void {
+  // `document.body` is typed non-null but can be null at runtime, even after
+  // DOMContentLoaded: an XML/SVG document has none, and Safari has been seen
+  // running this past the DOM-ready wait with no body yet. Observing null
+  // throws a TypeError that kills the content script on startup, so fall back
+  // to the root element (still covers every later body insertion), and stand
+  // down only when the document has no element at all.
+  const candidates: readonly (Element | null)[] = [document.body, document.documentElement];
+  const root = candidates.find((el): el is Element => el !== null);
+  if (!root) return;
   const observer = new MutationObserver(
     createDebouncedApplyScheduler(() => void applyOnce(live.current)),
   );
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(root, { childList: true, subtree: true });
 }
 
 /** Query-param names (exact) and prefixes a `searchParams` site rule writes,

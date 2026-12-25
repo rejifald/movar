@@ -824,7 +824,7 @@ is skipped") only stops Movar looping on its own output. It cannot see a second 
 
 ## 10. Two writers interleave a read-then-write on extension storage ("lost first-run write")
 
-> _Tags: storage, settings, safari, app-group, background, concurrency_
+> _Tags: storage, settings, safari, app-group, background, concurrency, dnr_
 
 **Signature.** A setting or log entry the user definitely made is gone, but only sometimes:
 the same steps work on one run and not the next. Typical shapes: on Safari, a choice made in
@@ -845,7 +845,11 @@ read, while another async task in the same or another context can write that key
   "Hide all" (`persistConcealHide`). Each used to write a whole `MovarSettings` blob from an
   earlier read;
 - the per-site snooze map (`lib/pause.ts`): the popup's snooze and resume against the worker's
-  expiry sweep.
+  expiry sweep;
+- the DNR dynamic rules (`resync()` in `entrypoints/background.ts`): each rule sync reads
+  `getDynamicRules`, compares, then writes the rule id it read. Every wake trigger (wake
+  IIFE, `onInstalled`, `onStartup`, a stand-down change, alarms) starts one, and the Google
+  redirect suspension writes the same rules.
 
 **Root cause.** `browser.storage` has no compare-and-set or transaction: a `get` and the
 `set` that depends on it are two separate async steps. Anything that awaits between them —
@@ -901,6 +905,15 @@ the adopted blob, nothing ever re-adopts it, and the defaults write fires
   keeps the page current. The snooze map got the same treatment (`movar:setSnooze`). Tests:
   `popup/use-popup-controller.test.ts`, `options/App.test.tsx`, `lib/settings-bootstrap.test.ts`,
   `lib/pause.test.ts`.
+- **Safari DNR rule writes (2026-12-02).** Safari's extension error list showed
+  `updateDynamicRules()` failing with "Rule 1 does not have a unique ID": one worker wake
+  started several `resync()` runs, which overlapped while reading and replacing rule 1.
+  Fixed by putting `resync()` and the Google redirect suspension on one `createSerialQueue`
+  (guard 1). Safari may also reject `removeRuleIds` + `addRules` for one id in a single call,
+  which the API documents as a replace, so `syncAcceptLanguageRule` falls back to a remove
+  call then an add call. Tests: "never runs two rule syncs at once" and "suspends the
+  redirect after a resync already in flight" in `background.lifecycle.test.ts`, and the
+  two-step replace in `lib/dnr.test.ts`.
 
 **Review checklist.**
 
@@ -1134,3 +1147,70 @@ stamped the block, and every later pass skipped it while a Russian answer filled
 - Could the repeat pass read something your own earlier action produced? If so, is that card
   excluded from re-judging?
 - Is there a test that takes the first look at every stage, not only at the end?
+
+---
+
+## 15. An unanswered question read as "nobody there" ("silent peer")
+
+> _Tags: toolbar-icon, popup, messaging, safari_
+
+**Signature.** In Safari the toolbar shows `!` ("this tab needs a click") on a page Movar is
+visibly working on. A reload clears it, and it comes back while browsing, most often on a
+site that changes pages without loading a new document (GitHub). The popup asks for a
+reload on the same tab. Every unit test passes, because a mocked page always answers.
+
+**Blast radius.** Every extension-side `browser.tabs.sendMessage` whose missing answer is
+turned into a statement about the tab: the `movar:getHidden` pull in `lib/toolbar-icon.ts`
+(`queryHidden`) and in the popup (`sendToActiveTab` in
+`entrypoints/popup/use-popup-controller.ts`), and `contentScriptUrl` in `lib/active-tab.ts`.
+The action messages (`movar:restoreHidden`, `movar:retrySwitch`, and the reveal shortcut
+in `lib/commands.ts`) cross the same channel.
+
+**Root cause.** "The content script did not answer" has three causes that look the same
+from the worker: there is no content script (the tab was open before an install or
+update, or Movar has no access), it has not started yet, or the browser did not deliver
+the message to a script that is alive. The third was seen in Safari on a page that kept
+sending its own messages without trouble. Code that maps silence straight to "needs a
+reload" is right about the first cause only.
+
+Why Safari left the question unanswered is not settled. Others report Safari losing
+background-to-tab messages after a navigation. But the Safari it was seen in was running
+two copies of Movar at once (the App Store build and a local Xcode build: Safari loads
+every registered copy side by side, it does not replace one with another), and the two
+were never told apart. Before reading a Safari report as a Movar bug, list the copies:
+`pluginkit -mAvvv -p com.apple.Safari.web-extension`.
+
+**Guard.**
+
+1. Keep what a page last said about itself, per tab, and read a silent tab from that:
+   `lib/heard-summary.ts` (`rememberHeard` on every answer and every push, `recallHeard`
+   when a pull comes back empty).
+2. Use a record only where it is still evidence: same tab, same origin as the page that
+   reported, same Movar version, and not when `permissions.contains` says access is gone.
+   Store it in `storage.session`, which is emptied when the extension updates or reloads.
+   That is when content scripts are orphaned, so a tab that really needs a reload has no
+   record.
+3. Give every reader the same rule. The popup and the toolbar both fall back to the
+   record, or the button and the popup disagree.
+4. In tests, cover "reported once, then silent" beside "never answered". The second alone
+   passes while the first is broken.
+
+**Instances.**
+
+- **Toolbar `!` on GitHub in Safari (2026-12-25).** The owner's Safari showed `!` on
+  GitHub; a reload cleared it and browsing brought it back. `resolveState` painted
+  `attention` whenever two pulls a second apart went unanswered. It now falls back to
+  `recallHeard`. With the fix, on a Safari running that one copy of Movar, the owner
+  browsed GitHub and saw no `!` (2026-12-25). No single-copy run was made without the
+  fix, so which of the two causes above it was stays open.
+- **Popup "reload" hero (2026-12-25).** The popup's own pull has the same blind spot.
+  `usePopupSnapshot` now falls back to the same record.
+- **Open:** the action messages have no fallback. If Safari drops one, "Show everything"
+  does nothing on that tab until a reload. Not observed yet.
+
+**Review checklist.**
+
+- Does this code decide something from a message that got no answer? Which of the three
+  causes does it assume?
+- Has this tab's page been heard from before? Is that used?
+- Is there a test where the page answers once and then stops?

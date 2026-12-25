@@ -42,6 +42,24 @@ export interface HiddenSummary {
   url?: string;
 }
 
+/** The shape of a language code: a bare two- or three-letter primary subtag. */
+const LANGUAGE_CODE_SHAPE = /^[a-z]{2,3}$/;
+
+function isLanguageCode(value: unknown): value is LanguageCode {
+  return typeof value === 'string' && LANGUAGE_CODE_SHAPE.test(value);
+}
+
+/** A content script's reply with only well-formed language codes in it. The
+ *  popup renders these, and the values started out as text on the page. */
+export function checkedHiddenSummary(reply: HiddenSummary | null): HiddenSummary | null {
+  if (reply == null) return null;
+  return {
+    ...reply,
+    languages: reply.languages.filter((code) => isLanguageCode(code)),
+    pageLang: isLanguageCode(reply.pageLang) ? reply.pageLang : null,
+  };
+}
+
 /** True when the content script has concealed anything on the tab — blocked
  *  picker languages, collapsed containers, or blurred feed cards. Shared by the
  *  popup hero (`resolveHero`) and the hidden-content panel so the "is anything

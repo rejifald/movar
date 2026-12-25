@@ -52,24 +52,27 @@ function indexByAncestor(links: ClassifiedLink[]): Map<HTMLElement, ClassifiedLi
   return index;
 }
 
+/** The known links and every element between one of them and the container: a
+ *  child in this set is a classified item already, or wraps one. */
+function linksAndWrappers(container: HTMLElement, known: ClassifiedLink[]): Set<HTMLElement> {
+  const taken = new Set<HTMLElement>(known.map((c) => c.el));
+  for (const { el } of known) {
+    let p = el.parentElement;
+    while (p !== null && p !== container && !taken.has(p)) {
+      taken.add(p);
+      p = p.parentElement;
+    }
+  }
+  return taken;
+}
+
 /** Body of {@link classifyContainerChildren}, given the links already known to be
  *  inside `container`. */
 function classifyChildren(container: HTMLElement, known: ClassifiedLink[]): ClassifiedLink[] {
   const inside = [...known];
-  const seen = new Set<HTMLElement>(inside.map((c) => c.el));
-  // Elements between a known link and the container: each wraps that link.
-  const wrappers = new Set<HTMLElement>();
-  for (const { el } of known) {
-    let p = el.parentElement;
-    while (p !== null && p !== container && !wrappers.has(p)) {
-      wrappers.add(p);
-      p = p.parentElement;
-    }
-  }
-
+  const taken = linksAndWrappers(container, known);
   for (const child of [...container.children] as HTMLElement[]) {
-    if (seen.has(child)) continue;
-    if (wrappers.has(child)) continue; // child wraps a pre-classified item
+    if (taken.has(child)) continue;
     // Skip Movar-added marker elements (e.g., text-divider spans from
     // trimContainerTextSeparators). They're structural wrappers around
     // separator-bearing text nodes, not language entries — classifying
@@ -77,10 +80,7 @@ function classifyChildren(container: HTMLElement, known: ClassifiedLink[]): Clas
     // wrapper to filter/hide logic that's meant for real switchers.
     if (child.dataset['movarKind'] === TEXT_DIVIDER_KIND) continue;
     const classified = classifyLanguageElement(child);
-    if (classified) {
-      inside.push(classified);
-      seen.add(child);
-    }
+    if (classified) inside.push(classified);
   }
   return dedupNested(inside);
 }

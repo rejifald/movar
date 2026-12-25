@@ -188,7 +188,8 @@ describe('post-convergence characterization (langtell-backed)', () => {
 });
 
 describe('names every object inherits', () => {
-  const inherited = ['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty'];
+  // Lookups lower-case the input, so only all-lower-case names can collide.
+  const inherited = ['__proto__', 'constructor'];
 
   it.each(inherited)('%s is not a language code to the strict normalizer', (name) => {
     expect(normalizeLanguageCode(name)).toBeNull();

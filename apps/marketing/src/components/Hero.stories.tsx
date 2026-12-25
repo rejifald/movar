@@ -64,6 +64,7 @@ function HeroMock({ lang = 'en' as Locale }): JSX.Element {
             {installLabel} →
           </a>
         </p>
+        <p className="text-ink-soft mt-4 text-sm">{t.phones}</p>
       </div>
     </section>
   );

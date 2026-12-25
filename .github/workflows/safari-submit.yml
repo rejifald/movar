@@ -52,6 +52,10 @@ on:
         description: 'Comma-separated App Store platforms.'
         type: string
         default: 'IOS,MAC_OS'
+      previous_version:
+        description: 'Version that must already be at Apple (blank = the release before this one). Set it when a release is skipped on purpose.'
+        type: string
+        default: ''
       build_number:
         description: 'CFBundleVersion to attach (blank = newest processed build for the version).'
         type: string
@@ -97,19 +101,20 @@ jobs:
       # users take two releases' worth of change in one step. `gh release list`
       # cannot see it; only Apple knows what Apple received.
       #
-      # Report-only until it has produced one correct verdict against real
-      # credentials: this check has never run against live App Store Connect
-      # data, and a bug in it would block the submission it exists to protect.
-      # Flip `STRICT` to '1' once its output has been read and believed once.
+      # A blocking gate (STRICT '1'): a lagging store stops the run before the
+      # plan and before any write. An unreadable API or a missing credential
+      # still only skips (see the script). If the previous version is being
+      # skipped on purpose, name the last one that shipped in
+      # `previous_version`.
       - name: Store parity — did the previous release ship?
-        continue-on-error: true
         env:
           APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
           APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
           APPLE_ASC_API_KEY_P8: ${{ secrets.APPLE_ASC_API_KEY_P8 }}
           VERSION: ${{ steps.resolve.outputs.version }}
           PLATFORMS: ${{ inputs.platforms }}
-          STRICT: '0'
+          PREVIOUS_VERSION: ${{ inputs.previous_version }}
+          STRICT: '1'
         shell: bash
         run: node scripts/check-store-parity.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 

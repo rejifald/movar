@@ -104,18 +104,16 @@ inspect_zip "$firefox_zip" "firefox zip"
 
 # addons-linter is Mozilla's official linter — it's what AMO runs on
 # every upload. Catching its findings locally means zero "instant
-# rejection" surprises on submission. We pin `web-ext@10` — the same major
-# the release workflow's `sign` step uses (.github/workflows/release.yml) —
-# rather than tracking `@latest`, so nothing in the release-critical path
-# floats: a new web-ext major can't turn a release red without a reviewed
-# change. The pin is not set-and-forget, though — web-ext bundles
-# addons-linter, and that bundled version is what keeps this gate in step
-# with AMO's server-side rules. Let the major fall too far behind and the
-# local check goes laxer than AMO, resurfacing the rejection surprises this
-# step exists to prevent. Renovate opens a reviewable PR to bump the major
-# when web-ext ships a new one (the web-ext customManager in renovate.json);
-# bump deliberately — re-check the new major's findings against the
-# acknowledged lists below and move the `sign` step's major in lockstep.
+# rejection" surprises on submission. web-ext comes from its own lockfile
+# (.github/tools/web-ext, see the README beside it), and the release workflow's
+# `sign` step installs the same one: this step runs next to the finished store
+# zips, so nothing here may be resolved from the registry on the day.
+# The pin is not set-and-forget, though — web-ext bundles addons-linter, and
+# that bundled version is what keeps this gate in step with AMO's server-side
+# rules. Let it fall too far behind and the local check goes laxer than AMO,
+# resurfacing the rejection surprises this step exists to prevent. Renovate
+# opens the bump PR; re-check a new major's findings against the acknowledged
+# lists below.
 #
 # We fail on any finding (error/warning/notice) that isn't on the
 # allowlist below. Two reasons we don't just use the linter's exit code
@@ -168,6 +166,9 @@ addons_linter_acknowledged_chrome=(
   "MISSING_DATA_COLLECTION_PERMISSIONS|manifest.json"
 )
 
+npm ci --ignore-scripts --no-audit --no-fund --prefix .github/tools/web-ext
+web_ext=".github/tools/web-ext/node_modules/.bin/web-ext"
+
 # Lint one built extension directory with addons-linter and apply our own gate.
 # Args: <build-dir> <label> [extra-acknowledged-entry ...]. addons-linter is
 # Mozilla's ruleset, but most findings are browser-agnostic, so running it on the
@@ -184,14 +185,14 @@ lint_build() {
   linter_json=$(mktemp)
   # web-ext lint exits non-zero on errors; we want the JSON regardless of
   # exit code so we can apply our own gate.
-  npx --yes web-ext@10 lint \
+  "$web_ext" lint \
     --source-dir="$dir" \
     --output=json --pretty > "$linter_json" 2>/dev/null || true
 
   if ! jq empty "$linter_json" 2>/dev/null; then
     cat "$linter_json"
     rm -f "$linter_json"
-    fail "addons-linter did not produce valid JSON for $label (run \`pnpm exec web-ext lint --source-dir=$dir\` for the human-readable output)"
+    fail "addons-linter did not produce valid JSON for $label (run \`$web_ext lint --source-dir=$dir\` for the human-readable output)"
   fi
 
   # Flatten errors/warnings/notices into one TSV stream: severity \t code \t file \t message

@@ -39,6 +39,7 @@ import {
   refreshTabIcon,
 } from '../lib/toolbar-icon';
 import { handleCommand } from '../lib/commands';
+import { createSerialQueue } from '../lib/serial-queue';
 import { appendCorrectionEventsSerialized } from '../lib/events';
 import type { MovarMessage, WriteReply } from '../lib/messaging';
 
@@ -98,9 +99,23 @@ async function syncUninstallUrl(): Promise<void> {
   }
 }
 
-/** Recompute the DNR rules from the current settings and every stored reason to
- *  stand down. */
+/** One queue for every writer of the dynamic rules: a sync reads the rules,
+ *  compares and writes, so two that overlap both try to write the same id. */
+const serialiseRuleWrites = createSerialQueue();
+
+/**
+ * Recompute the DNR rules from the current settings and every stored reason to
+ * stand down — one run at a time. A single worker wake fires several triggers
+ * at once (the wake chain, `onStartup`, `onInstalled`, a stand-down change), and
+ * Safari's extension error list showed the overlap as "Rule 1 does not have a
+ * unique ID". Queued, every run sees the previous run's result.
+ */
 async function resync(): Promise<void> {
+  return serialiseRuleWrites(resyncNow);
+}
+
+/** The body of {@link resync}; only ever called through its queue. */
+async function resyncNow(): Promise<void> {
   const state = await readStandDown();
   const isActive = standDownFor(state, null) === null;
   const excluded = excludedHosts(state);
@@ -161,7 +176,9 @@ const WORKER_REQUESTS: {
     await warmFranc();
   },
   'movar:suspendGoogleRedirect': async () => {
-    await suspendGoogleSearchRedirectRule();
+    // Queued with the resyncs: one already reading the rules would otherwise
+    // re-install the redirect right after the suspension removed it.
+    await serialiseRuleWrites(suspendGoogleSearchRedirectRule);
     // Self-healing restore. 0.5 min is Chrome's floor for a sub-minute alarm;
     // re-creating the same-named alarm resets the timer, so back-to-back
     // recoveries keep the rule down until searches recover.

@@ -42,4 +42,8 @@ describe('makeLanguageDisplay', () => {
     );
     expect(makeLanguageDisplay('en')('zz')).toBe('zz');
   });
+
+  it('falls back to the bare code when .of() rejects it as malformed', () => {
+    expect(makeLanguageDisplay('en')('[object Object]')).toBe('[object Object]');
+  });
 });

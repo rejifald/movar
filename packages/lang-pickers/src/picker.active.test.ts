@@ -157,8 +157,8 @@ describe('activeLanguageFromPicker — marker signals', () => {
     // `<li><a>Русский</a></li>`. dedupNested keeps the `<li>` wrappers. Unlike
     // yato's `href="#"` (which resolves to a real anchor and abstains), a `<li>`
     // whose only anchor has NO href has no `a[href]` descendant, so it is a
-    // genuine "you are here" marker and must be read as active. Pre-fix the FIRST
-    // `<li>` ('uk') was returned, mis-detecting this Russian page as Ukrainian.
+    // genuine "you are here" marker and must be read as active. Reading the FIRST
+    // `<li>` ('uk') instead would take this Russian page for a Ukrainian one.
     // The active entry is the MIDDLE option, so this also guards ordering.
     const p = pickerFromBody(
       '<ul id="p">' +

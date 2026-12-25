@@ -50,6 +50,9 @@ final class AuditModel: ObservableObject {
     /// How many previous audits the list keeps.
     static let maxRememberedRuns = 25
 
+    /// How long one audit may take before it is given up.
+    static let runDeadline: TimeInterval = 180
+
     /// What the URL box starts on: Movar's own site.
     ///
     /// Dogfooding, and the honest kind. movar.fyi ships **no** language picker,
@@ -184,7 +187,7 @@ final class AuditModel: ObservableObject {
         pendingRun = pending
         // The progress screen is the selection while the run is in flight.
         openedRunID = pending.id
-        engine.runAudit(
+        let request = engine.runAudit(
             url: target,
             uaPack: applyUaPack,
             onProgress: { [weak self] done, total in
@@ -211,12 +214,21 @@ final class AuditModel: ObservableObject {
                     // Only when the failed run is what is open: on macOS the
                     // selection is shared with the sidebar's settings rows, and
                     // a failure must not yank the reader off one of those.
-                    self.pendingRun = nil
-                    if self.openedRunID == pending.id {
-                        self.openedRunID = Self.homeSelection
-                    }
+                    self.endPendingRun(pending.id)
                 }
             })
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.runDeadline) { [weak self] in
+            guard let self = self, self.pendingRun?.id == pending.id else { return }
+            self.engine.abandonAudit(request)
+            self.activity = .failed(message: HostStrings.auditFailed)
+            self.endPendingRun(pending.id)
+        }
+    }
+
+    /// Forget a run that ended without a report.
+    private func endPendingRun(_ id: String) {
+        pendingRun = nil
+        if openedRunID == id { openedRunID = Self.homeSelection }
     }
 
     private func remember(id: String, target: String, outcome: AuditOutcome) {

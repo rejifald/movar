@@ -342,3 +342,35 @@ describe('ua/state-language-version-lesser', () => {
     );
   });
 });
+
+describe('ua/state-language-version-lesser, a Ukrainian alternate that redirects', () => {
+  const ORIGIN = 'https://example.com.ua';
+  const alternates: readonly AlternateLink[] = [
+    { hreflang: 'uk', href: `${ORIGIN}/uk/`, source: 'link' },
+  ];
+  const russianPage = (id: string, path: string) =>
+    pageIn(id, path, 'ru', { document: makeDocument({ htmlLang: 'ru', alternates }) });
+  /** `/uk/` redirected, and the run collected where it ended under that URL. */
+  const resultWhenLandingOn = (landedLang: string) =>
+    resultFor(
+      'ua/state-language-version-lesser',
+      networkEvidence(
+        [
+          russianPage('ru-1', '/ru/'),
+          russianPage('ru-2', '/ru/about'),
+          pageIn('moved', '/ua/', landedLang),
+        ],
+        [makeProbe({ pageId: 'moved', url: `${ORIGIN}/uk/` })],
+      ),
+    );
+
+  it('counts the page it ends on as collected', () => {
+    const result = resultWhenLandingOn('uk');
+    expect(result.verdict).toBe('pass');
+    expect(result.findings).toEqual([]);
+  });
+
+  it('keeps the credit when the redirect ends on another language', () => {
+    expect(resultWhenLandingOn('en').findings[0]?.summary).toMatch(/did not collect/);
+  });
+});

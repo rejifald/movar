@@ -33,6 +33,7 @@ import {
   updateSettings,
 } from '../lib/settings-bootstrap';
 import {
+  forgetTab,
   initBadgeStyle,
   refreshActiveTabs,
   refreshTabById,
@@ -364,6 +365,10 @@ export default defineBackground({
     // cover the tab/navigation transitions the push can't observe.
     browser.tabs.onActivated.addListener(({ tabId }) => {
       void refreshTabById(tabId);
+    });
+    // A closed tab's id can be handed to a new tab: drop what its page reported.
+    browser.tabs.onRemoved.addListener((tabId) => {
+      void forgetTab(tabId);
     });
     browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       if (changeInfo.status === 'complete' || changeInfo.url != null) {

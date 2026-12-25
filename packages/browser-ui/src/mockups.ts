@@ -35,7 +35,7 @@ import {
   Settings2,
 } from 'lucide';
 import { esc, icon, join } from './html';
-import { EXAMPLE_HOST, EXTENSION_NAME, labelsFor } from './labels';
+import { EXAMPLE_HOST, labelsFor } from './labels';
 import type { BrowserUiLabels, BrowserUiLocale } from './labels';
 
 /** Every piece of browser UI the install guidance can point at. Named
@@ -180,7 +180,7 @@ function chromiumToolbar(l: BrowserUiLabels, { iconSrc }: BuilderOptions): strin
     `<p class="bui-chrome__popover-title">${esc(l.chrome.extensions)}</p>`,
     '<div class="bui-chrome__row">',
     extIcon(iconSrc, 'bui-chrome__ext-icon'),
-    `<span class="bui-chrome__row-name">${esc(EXTENSION_NAME)}</span>`,
+    `<span class="bui-chrome__row-name">${esc(l.extensionName)}</span>`,
     `<span class="bui-chrome__pin bui-chrome__pin--on">${icon(Pin, '')}</span>`,
     `<span class="bui-chrome__more">${icon(EllipsisVertical, '')}</span>`,
     CLOSE,
@@ -216,7 +216,7 @@ function chromiumSiteAccess(l: BrowserUiLabels, { iconSrc }: BuilderOptions): st
     '<div class="bui-chrome__popover bui-chrome__popover--menu">',
     '<div class="bui-chrome__row">',
     extIcon(iconSrc, 'bui-chrome__ext-icon'),
-    `<span class="bui-chrome__row-name">${esc(EXTENSION_NAME)}</span>`,
+    `<span class="bui-chrome__row-name">${esc(l.extensionName)}</span>`,
     CLOSE,
     '<div class="bui-chrome__divider"></div>',
     `<p class="bui-chrome__section-label">${esc(l.chrome.siteAccess)}</p>`,
@@ -269,7 +269,7 @@ function firefoxToolbar(l: BrowserUiLabels, { iconSrc }: BuilderOptions): string
     '<div class="bui-firefox__panel">',
     '<div class="bui-firefox__row">',
     extIcon(iconSrc, 'bui-firefox__ext-icon'),
-    `<span class="bui-firefox__row-label">${esc(EXTENSION_NAME)}</span>`,
+    `<span class="bui-firefox__row-label">${esc(l.extensionName)}</span>`,
     // In Firefox this "More options" button is the only route to Pin to
     // Toolbar, so the step's instruction has to start here.
     `<span class="bui-firefox__row-more">${icon(Ellipsis, '', TOOLBAR_STROKE)}</span>`,
@@ -323,7 +323,7 @@ function safariPane(l: BrowserUiLabels, iconSrc: string, detail: string): string
     '<div class="bui-macos__list-row bui-macos__list-row--selected">',
     `<span class="bui-macos__checkbox">${icon(Check, '', APPLE_STROKE)}</span>`,
     extIcon(iconSrc, 'bui-macos__ext-icon'),
-    `<span class="bui-macos__ext-name">${esc(EXTENSION_NAME)}</span>`,
+    `<span class="bui-macos__ext-name">${esc(l.extensionName)}</span>`,
     CLOSE,
     '<div class="bui-macos__list-row">',
     '<span class="bui-macos__checkbox bui-macos__checkbox--off"></span>',
@@ -336,7 +336,7 @@ function safariPane(l: BrowserUiLabels, iconSrc: string, detail: string): string
     // permission sentence.
     '<div class="bui-macos__detail-head">',
     extIcon(iconSrc, 'bui-macos__detail-icon'),
-    `<p class="bui-macos__detail-name">${esc(EXTENSION_NAME)}</p>`,
+    `<p class="bui-macos__detail-name">${esc(l.extensionName)}</p>`,
     CLOSE,
     detail,
     CLOSE,
@@ -383,7 +383,7 @@ function iosScreen(l: BrowserUiLabels, iconSrc: string, body: string): string {
     '</span>',
     '<span class="bui-ios__navbar-title">',
     extIcon(iconSrc, 'bui-ios__ext-icon'),
-    `<span>${esc(EXTENSION_NAME)}</span>`,
+    `<span>${esc(l.extensionName)}</span>`,
     '</span>',
     CLOSE,
     body,

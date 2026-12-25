@@ -74,12 +74,12 @@ describe('createProber', () => {
    */
   it('records the FIRST response’s headers, not the redirect destination’s', async () => {
     const { fetchImpl } = stubFetch({
-      [HOME]: { status: 302, headers: { location: 'https://example.com/uk/', 'x-leg': 'first' } },
-      'https://example.com/uk/': { status: 200, headers: { 'x-leg': 'final' }, body: 'uk' },
+      [HOME]: { status: 302, headers: { location: 'https://example.com/uk/', server: 'first' } },
+      'https://example.com/uk/': { status: 200, headers: { server: 'final' }, body: 'uk' },
     });
     const prober = createProber({ vantage: LOCAL_VANTAGE, fetchImpl });
     const { probe } = await prober.probe({ url: HOME, acceptLanguage: 'uk' });
-    expect(probe.responseHeaders['x-leg']).toBe('first');
+    expect(probe.responseHeaders['server']).toBe('first');
   });
 
   /**
@@ -89,12 +89,12 @@ describe('createProber', () => {
    */
   it('records the destination’s headers too, as a separate field', async () => {
     const { fetchImpl } = stubFetch({
-      [HOME]: { status: 302, headers: { location: 'https://example.com/uk/', 'x-leg': 'first' } },
-      'https://example.com/uk/': { status: 200, headers: { 'x-leg': 'final' }, body: 'uk' },
+      [HOME]: { status: 302, headers: { location: 'https://example.com/uk/', server: 'first' } },
+      'https://example.com/uk/': { status: 200, headers: { server: 'final' }, body: 'uk' },
     });
     const prober = createProber({ vantage: LOCAL_VANTAGE, fetchImpl });
     const { probe } = await prober.probe({ url: HOME, acceptLanguage: 'uk' });
-    expect(probe.finalResponseHeaders?.['x-leg']).toBe('final');
+    expect(probe.finalResponseHeaders?.['server']).toBe('final');
   });
 
   /**
@@ -205,12 +205,12 @@ describe('createProber', () => {
           status: 302,
           headers: { ...REDIRECT_HEADERS, location: 'https://example.com/uk/' },
         },
-        'https://example.com/uk/': { status: 200, headers: { 'x-leg': 'final' }, body: 'uk' },
+        'https://example.com/uk/': { status: 200, headers: { server: 'final' }, body: 'uk' },
       });
       const prober = createProber({ vantage: LOCAL_VANTAGE, fetchImpl });
       const { probe } = await prober.probe({ url: HOME, acceptLanguage: null });
 
-      expect(probe.finalResponseHeaders?.['x-leg']).toBe('final');
+      expect(probe.finalResponseHeaders?.['server']).toBe('final');
       expect(probe.finalResponseHeaders?.['link']).toBeUndefined();
     });
   });

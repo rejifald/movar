@@ -9,18 +9,18 @@
   and the never-shown "Main Menu" container are intentionally left out.
 
   Wording follows the app's own Ukrainian voice, which carries the brand bare
-  ("Увімкнути Movar", "Призупинити Movar" in @movar/i18n) rather than Apple's
-  generic «програму «X»» phrasing.
+  and in Cyrillic («Увімкнути Мовар», «Призупинити Мовар» in @movar/i18n) rather
+  than Apple's generic «програму «X»» phrasing.
 */
 
 /* Application menu */
-"5kV-Vb-QxS.title" = "Про Movar";       /* About Movar */
-"Olw-nP-bQN.title" = "Сховати Movar";   /* Hide Movar */
+"5kV-Vb-QxS.title" = "Про Мовар";       /* About Movar */
+"Olw-nP-bQN.title" = "Сховати Мовар";   /* Hide Movar */
 "Vdr-fp-XzO.title" = "Сховати інші";    /* Hide Others */
 "Kd2-mp-pUS.title" = "Показати все";    /* Show All */
-"4sb-4s-VLi.title" = "Завершити Movar";  /* Quit Movar */
+"4sb-4s-VLi.title" = "Завершити Мовар";  /* Quit Movar */
 
 /* Help menu */
 "wpr-3q-Mcd.title" = "Довідка";         /* Help (menu bar item) */
 "F2S-fz-NVQ.title" = "Довідка";         /* Help (submenu) */
-"FKE-Sm-Kum.title" = "Довідка Movar";   /* Movar Help */
+"FKE-Sm-Kum.title" = "Довідка Мовара";   /* Movar Help */

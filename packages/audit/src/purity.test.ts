@@ -116,7 +116,7 @@ describe('kernel purity', () => {
  * is visible, rather than discovered in an Xcode build.
  */
 describe('browser-reusable collector modules', () => {
-  const BROWSER_SAFE = ['collect/digest-dom.ts', 'collect/assemble.ts'];
+  const BROWSER_SAFE = ['collect/digest-dom.ts', 'collect/assemble.ts', 'collect/headers.ts'];
   /** `node:` catches every builtin at once; `jsdom` is the bundle-size one. */
   const NOT_IN_A_BUNDLE = ['jsdom', 'node:'];
 

@@ -436,6 +436,8 @@
 
 /* --- Audit report (draft copy, host-app one-list redesign) --- */
 
+/* NEW: stands for the findings a card does not draw */
+"audit.report.andMore" = "And %d more";
 /* NEW: dashed badge beside the coverage line */
 "audit.report.notChecked" = "%d not checked";
 /* NEW: row at the end of each findings family; scrolls to all rules filtered to passed */

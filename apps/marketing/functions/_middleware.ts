@@ -168,7 +168,12 @@ function markVaryAcceptLanguage(response: Response): Response {
  */
 function apexRedirect(url: URL): Response | null {
   if (url.hostname !== 'www.movar.fyi') return null;
-  const apexUrl = new URL(url.pathname + url.search, 'https://movar.fyi');
+  // Set the host on a copy of the URL. Resolving the path against the apex would
+  // read a path that starts with `//` as another host.
+  const apexUrl = new URL(url);
+  apexUrl.protocol = 'https:';
+  apexUrl.port = '';
+  apexUrl.hostname = 'movar.fyi';
   return Response.redirect(apexUrl.toString(), 301);
 }
 

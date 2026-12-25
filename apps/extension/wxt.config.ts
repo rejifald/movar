@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -23,6 +24,17 @@ const persistChromiumProfile = process.env['MOVAR_CHROMIUM_PERSIST'] === '1';
 const firefoxProfileDir = path.resolve(import.meta.dirname, '.firefox-profile');
 const chromiumProfileDir = path.resolve(import.meta.dirname, '.chromium-profile');
 const chromiumOutputDir = path.resolve(import.meta.dirname, '.output/chrome-mv3');
+/** Files that replace their `src/public/` namesakes in the Safari build (the
+ *  `build:publicAssets` hook below). */
+const safariPublicDir = path.resolve(import.meta.dirname, 'src/public-safari');
+
+/** Point a copied public file at its Safari replacement, when there is one. A
+ *  file the build generates has no source to replace and is left alone. */
+function useSafariCut(file: { relativeDest: string; absoluteSrc?: string }): void {
+  if (file.absoluteSrc === undefined) return;
+  const replacement = path.resolve(safariPublicDir, file.relativeDest);
+  if (existsSync(replacement)) file.absoluteSrc = replacement;
+}
 if (persistFirefoxProfile) {
   // web-ext requires the path to exist as a directory; otherwise it falls back
   // to treating it as a named profile and errors with "cannot be resolved to a
@@ -573,6 +585,16 @@ export default defineConfig({
     },
   }),
   hooks: {
+    // Safari-only: a file under `src/public-safari/` replaces its `src/public/`
+    // namesake in the Safari build, and ships nowhere else. Today that is the
+    // idle toolbar head: Safari repaints a pure-grey toolbar icon in its accent
+    // colour, so its build gets a cut with a little colour in it under the same
+    // `icon/state/<state>-<size>.png` names the worker already asks for
+    // (scripts/generate-icons.mts writes both sets).
+    'build:publicAssets': (wxt, files) => {
+      if (wxt.config.browser !== 'safari') return;
+      for (const file of files) useSafariCut(file);
+    },
     // Safari-only: the host app's settings panel shares MovarSettings with the
     // extension through an App Group, reached via browser.runtime.sendNativeMessage
     // → SafariWebExtensionHandler (src/lib/native-settings.ts), which needs the

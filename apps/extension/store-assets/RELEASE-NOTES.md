@@ -97,7 +97,8 @@ hiding is off by default.
 Що нового у версії 1.11.0
 
 Нове
-• У Мовара новий логотип — боривітер. Коли Мовар працює, на кнопці в панелі браузера кольорова голова птаха. Сіра — коли він на паузі, вимкнений, пропускає сайт або чекає на ваш клік. Лічильника на кнопці більше немає: що приховано, видно у спливному вікні.
+• У Мовара новий логотип — боривітер. Його голова тепер і на кнопці в панелі браузера. Коли Мовар на паузі, на ній є знак паузи, а коли чекає на ваш клік — знак оклику. Лічильника на кнопці більше немає: що приховано, видно у спливному вікні.
+• Chrome і Firefox: українською розширення тепер називається «Мовар».
 • Chrome: якщо Мовар не має доступу до сайтів, спливне вікно пропонує дати його — для всіх сайтів або лише для цього. Тоді Мовар просить сайт про вашу мову ще до завантаження сторінки.
 
 Виправлено
@@ -116,7 +117,8 @@ hiding is off by default.
 What's new in 1.11.0
 
 New
-• Movar has a new logo: a kestrel. The toolbar button shows the bird's head in colour while Movar is on, and in grey when it is paused, switched off, skipping a site or waiting for your click. The button no longer carries a count; the popup shows what is hidden.
+• Movar has a new logo: a kestrel. Its head is now on the toolbar button too, with a pause sign while Movar is paused and an exclamation mark when it is waiting for your click. The button no longer carries a count; the popup shows what is hidden.
+• Chrome and Firefox: in Ukrainian, the extension is now named «Мовар».
 • Chrome: when Movar has no access to sites, the popup offers it for all sites or just this one. Movar then asks the site for your language before the page loads.
 
 Fixed

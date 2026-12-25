@@ -12,6 +12,7 @@ import {
   makeHead,
   makePage,
   makePicker,
+  makeProbe,
   networkEvidence,
 } from '../../test/fixtures';
 
@@ -337,6 +338,20 @@ describe('core/picker-no-navigable-target', () => {
 
 describe('core/picker-target-unresolvable', () => {
   const RULE = 'core/picker-target-unresolvable';
+
+  it.each([
+    ['refused', { refused: 'non-public-address' as const }],
+    ['cut', { bodyTruncated: true }],
+  ])('accuses nobody over a target the collector %s', (_name, unread) => {
+    const home = makePage({
+      url: 'https://example.com.ua/uk/',
+      document: makeDocument({ picker: makePicker({ options: [option('de', '/de/')] }) }),
+      reach: 'declared-target',
+    });
+    const probe = makeProbe({ url: 'https://example.com.ua/de/', pageId: 'none', ...unread });
+
+    expect(resultFor(RULE, networkEvidence([home], [probe])).verdict).toBe('not-applicable');
+  });
 
   it('fires when no collected page matches the declared target', () => {
     const page = makeBuildPage({

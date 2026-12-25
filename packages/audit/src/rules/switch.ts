@@ -311,6 +311,7 @@ const switchNoEffect: CoreRule<'page'> = {
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
   hybrid: true,
+  followsTargets: true,
   reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
@@ -483,6 +484,7 @@ const switchBounces: CoreRule<'page'> = {
   title: 'The target redirects back to the original language version',
   capabilities: HTTP_AND_TRAVERSAL,
   grounding: OBSERVED,
+  followsTargets: true,
   reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
@@ -555,6 +557,7 @@ const switchLosesPath: CoreRule<'page'> = {
   title: 'Switching lands on the homepage instead of the translated page',
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
+  followsTargets: true,
   reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {

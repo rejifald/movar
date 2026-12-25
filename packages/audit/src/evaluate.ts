@@ -26,7 +26,7 @@
 
 import type { Capability } from './capability';
 import { adjudicableProbes, deriveCapabilities, missingCapabilities } from './capability';
-import type { Evidence, PageEvidence } from './evidence';
+import type { Evidence, PageEvidence, EvidenceSource } from './evidence';
 import type { Finding, Verdict } from './finding';
 import { gradeFinding } from './grading';
 import type {
@@ -40,6 +40,7 @@ import type {
 } from './report';
 import { REPORT_SCHEMA_VERSION } from './report';
 import { cutListReason } from './list-cut';
+import { targetLeftUnread } from './response-reading';
 import type { Rule, RuleContext, RuleOutcome } from './rule';
 import { notApplicable } from './rule';
 import type { Ruleset } from './ruleset';
@@ -198,24 +199,42 @@ function pageCounts(
   return { pagesAdjudicated: adjudicated, pagesNotApplicable: outcomes.length - adjudicated };
 }
 
-/** A rule that found nothing in a list it could only partly read did not pass. */
-function uncheckedOnCut(
+const TARGET_UNREAD =
+  'the collector did not request or read every declared target, so not every one was checked';
+
+/** Did the collector choose not to read something one of these pages declares? */
+function leftATargetUnread(source: EvidenceSource, pages: readonly PageEvidence[]): boolean {
+  return pages.some((page) => {
+    const { alternates, picker } = page.document;
+    const hrefs = [
+      ...alternates.map((alternate) => alternate.href),
+      ...(picker?.options.flatMap((option) => option.href ?? []) ?? []),
+    ];
+    return hrefs.some((href) => targetLeftUnread(source, page, href));
+  });
+}
+
+/** A rule that found nothing where it could only look in part did not pass. */
+function uncheckedPass(
   rule: Rule,
   outcome: RuleOutcome,
+  shared: SharedContext,
   pages: readonly PageEvidence[],
 ): RuleOutcome {
   if (outcome.status !== 'pass') return outcome;
-  const reason = cutListReason(pages, rule.reads ?? []);
-  return reason === null ? outcome : notApplicable(reason);
+  const cut = cutListReason(pages, rule.reads ?? []);
+  if (cut !== null) return notApplicable(cut);
+  const unread = rule.followsTargets === true && leftATargetUnread(shared.evidence.source, pages);
+  return unread ? notApplicable(TARGET_UNREAD) : outcome;
 }
 
 /** Every outcome of one rule: a page rule's per page, a site rule's one. */
 function outcomesOf(rule: Rule, shared: SharedContext): readonly RuleOutcome[] {
   if (rule.scope !== 'page') {
-    return [uncheckedOnCut(rule, rule.run(siteContext(shared)), shared.pages)];
+    return [uncheckedPass(rule, rule.run(siteContext(shared)), shared, shared.pages)];
   }
   return shared.pages.map((page) =>
-    uncheckedOnCut(rule, rule.run(pageContext(shared, page)), [page]),
+    uncheckedPass(rule, rule.run(pageContext(shared, page)), shared, [page]),
   );
 }
 

@@ -261,6 +261,24 @@ export function probesBehindLink(
 }
 
 /**
+ * Did the collector itself choose not to read what a declared href serves? A
+ * destination it refused as non-public, a body over its size ceiling, or a
+ * target past its cap. None of those says the target is unreachable.
+ */
+export function targetLeftUnread(
+  source: EvidenceSource,
+  from: PageEvidence,
+  href: string,
+): boolean {
+  if (source.kind !== 'network') return false;
+  const asked = probesBehindLink(source.probes, from, href);
+  if (asked.length === 0) return source.declaredTargetsCut !== undefined;
+  return asked.some(
+    (probe) => probe.refused === 'non-public-address' || probe.bodyTruncated === true,
+  );
+}
+
+/**
  * The collected pages at a declared href, or, when it redirected, the pages its
  * requests ended on; empty when the run holds neither. A collected page is named
  * by its final URL, so a target that moved is found only through its probe.

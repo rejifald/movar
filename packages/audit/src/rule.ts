@@ -88,6 +88,11 @@ interface RuleDefinition<S extends RuleScope> {
    * found nothing, the kernel answers `not-applicable` in place of `pass`.
    */
   readonly reads?: readonly CappedList[];
+  /**
+   * The rule follows declared targets. Where the collector chose not to read one
+   * and the rule found nothing, the kernel answers `not-applicable` likewise.
+   */
+  readonly followsTargets?: true;
   readonly scope: S;
   run(ctx: RuleContext<S>): RuleOutcome;
 }

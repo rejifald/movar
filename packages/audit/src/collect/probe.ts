@@ -18,6 +18,10 @@
  * - **A declared `User-Agent`** naming the tool and linking to what it does. A
  *   browser UA is never spoofed: that would make this bot-protection evasion,
  *   which is both an abuse posture and a store-listing risk.
+ * - **Public destinations only.** Each hop and each declared target is checked
+ *   before it is requested (`./destination`); a refused one is recorded.
+ * - **Bounded bodies.** At most {@link MAX_BODY_BYTES} decoded bytes of a body
+ *   are read, or the lower ceiling a request names.
  * - **Cold by default.** No cookie jar unless a warm run is asked for, and the
  *   choice is stamped on every probe.
  * - **Redirect chains are walked, not delegated.** `redirect: 'manual'` and one
@@ -33,7 +37,7 @@
  *   another.
  *
  * Two provenance items the ADR asks for are **not** met here, deliberately
- * rather than silently: Node's `fetch` exposes no peer certificate, so
+ * rather than silently: the transport records no peer certificate, so
  * `certificateChain` is omitted rather than faked, and `ProbeEvidence` carries
  * no timing field yet. Both need the raw-TLS path, and `schemaVersion` exists so
  * a later revision can add them additively.
@@ -41,8 +45,12 @@
 
 import { createHash } from 'node:crypto';
 import packageJson from '../../package.json';
+import { MAX_BODY_BYTES } from './assemble';
 import { decodeDocument, decodeHeaderValue } from './charset';
-import type { CookieState, ProbeEvidence, RedirectHop, Vantage } from '../evidence';
+import { createDestinationCheck } from './destination';
+import type { ResolveHost } from './destination';
+import { nodeTransport, systemResolveHost } from './transport';
+import type { CookieState, ProbeEvidence, ProbeRefusal, RedirectHop, Vantage } from '../evidence';
 
 /**
  * Identifies the tool and links to what it does, per ADR §6. Deliberately not
@@ -110,6 +118,11 @@ export type FetchLike = (
     readonly redirect: 'manual';
     readonly headers: Record<string, string>;
     readonly signal?: AbortSignal;
+    /**
+     * The addresses already checked for this host, when the prober resolved it.
+     * A transport that connects itself must connect to one of them.
+     */
+    readonly addresses?: readonly string[];
   },
 ) => Promise<FetchLikeResponse>;
 
@@ -122,11 +135,17 @@ export interface FetchLikeResponse {
     forEach?: unknown;
   };
   /**
-   * The body as bytes, never `text()`: that decodes UTF-8 whatever the response
-   * declared. `./charset` settles the encoding.
+   * The body as a stream of decoded bytes, never `text()`: that decodes UTF-8
+   * whatever the response declared. `./charset` settles the encoding. A web
+   * `ReadableStream` fits as it is.
    */
-  arrayBuffer(): Promise<ArrayBuffer>;
+  readonly body: ResponseBody | null;
 }
+
+export type ResponseBody = AsyncIterable<Uint8Array> & {
+  /** Drop a body nobody will read, releasing its connection. */
+  readonly cancel?: () => Promise<void>;
+};
 
 /** One probe the orchestrator asks for. The matrix varies only `acceptLanguage`. */
 export interface ProbeRequest {
@@ -137,6 +156,8 @@ export interface ProbeRequest {
   readonly cookieState?: CookieState;
   /** Links this probe to the page its body produced. */
   readonly pageId?: string;
+  /** Decoded bytes of the body to read. Defaults to {@link MAX_BODY_BYTES}. */
+  readonly maxBodyBytes?: number;
 }
 
 /** A probe, plus the body the digest tier needs. The body never enters Evidence. */
@@ -153,6 +174,14 @@ export interface ProberOptions {
   readonly cookieState?: CookieState;
   readonly maxHops?: number;
   readonly timeoutMs?: number;
+  /** URLs the operator typed: their hosts may be at any address. */
+  readonly operatorUrls?: readonly string[];
+  /**
+   * Resolves a host name before it is requested. Defaults to the system
+   * resolver with the default transport; a supplied `fetchImpl` brings its own
+   * resolution, and without this only literal addresses are checked.
+   */
+  readonly resolveHost?: ResolveHost;
 }
 
 export interface Prober {
@@ -208,11 +237,41 @@ function locationOf(response: FetchLikeResponse): string | null {
   return raw === null ? null : decodeHeaderValue(raw);
 }
 
+/** A body as far as it was read. */
+interface ReadBody {
+  readonly text: string;
+  /** It was longer than the ceiling; `text` is only its start. */
+  readonly truncated: boolean;
+}
+
+/** At most `limit` bytes of a body. Leaving the loop early cancels the rest. */
+async function bytesOf(
+  body: ResponseBody,
+  limit: number,
+): Promise<{ readonly bytes: Uint8Array; readonly truncated: boolean }> {
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  let truncated = false;
+  for await (const chunk of body) {
+    const room = limit - length;
+    chunks.push(chunk.subarray(0, room));
+    length += Math.min(chunk.byteLength, room);
+    if (chunk.byteLength > room) {
+      truncated = true;
+      break;
+    }
+  }
+  return { bytes: Buffer.concat(chunks), truncated };
+}
+
 /** The body as text, or `null` when the connection died before it was all here. */
-async function bodyOf(response: FetchLikeResponse): Promise<string | null> {
+async function bodyOf(response: FetchLikeResponse, limit: number): Promise<ReadBody | null> {
   try {
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    return decodeDocument(bytes, response.headers.get('content-type'));
+    const { bytes, truncated } =
+      response.body === null
+        ? { bytes: new Uint8Array(), truncated: false }
+        : await bytesOf(response.body, limit);
+    return { text: decodeDocument(bytes, response.headers.get('content-type')), truncated };
   } catch {
     return null;
   }
@@ -252,6 +311,19 @@ function setCookiesOf(response: FetchLikeResponse): readonly string[] {
   return single === null ? [] : [single];
 }
 
+/** Rejects when the signal fires, and never settles otherwise. */
+async function aborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    signal.addEventListener(
+      'abort',
+      () => {
+        reject(new Error('the request timed out'));
+      },
+      { once: true },
+    );
+  });
+}
+
 function requestHeaders(acceptLanguage: string | null, cookie: string | null) {
   return {
     'user-agent': AUDIT_USER_AGENT,
@@ -267,6 +339,10 @@ interface Hop {
   readonly response: FetchLikeResponse | null;
   readonly body: string | null;
   readonly transportError: boolean;
+  /** The body was longer than the ceiling. */
+  readonly bodyTruncated: boolean;
+  /** Why the walk would not request the next URL. */
+  readonly refused?: ProbeRefusal;
   /**
    * The walk stopped at a ceiling of this prober's — `maxHops`, or the request
    * budget running out mid-chain — with the chain still going. Distinct from
@@ -515,10 +591,6 @@ function expiryOf(attributes: ReadonlyMap<string, string>): number | null {
   return null;
 }
 
-/** The platform `fetch`, narrowed to the slice this module uses. */
-const defaultFetch: FetchLike = async (url, init) =>
-  (globalThis.fetch as unknown as FetchLike)(url, init);
-
 /** How a refused value reads back to the caller: `NaN`, `-1`, `'40'`, `null`. */
 function shown(value: unknown): string {
   return typeof value === 'string' ? `'${value}'` : String(value);
@@ -560,7 +632,12 @@ export function createProber(options: ProberOptions): Prober {
   const budget = requireCount('budget', options.budget ?? DEFAULT_REQUEST_BUDGET);
   const maxHops = requireCount('maxHops', options.maxHops ?? DEFAULT_MAX_HOPS);
   const timeoutMs = requireCount('timeoutMs', options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const doFetch: FetchLike = options.fetchImpl ?? defaultFetch;
+  const doFetch: FetchLike = options.fetchImpl ?? nodeTransport;
+  const checkDestination = createDestinationCheck({
+    operatorUrls: options.operatorUrls ?? [],
+    resolveHost:
+      options.resolveHost ?? (options.fetchImpl === undefined ? systemResolveHost : undefined),
+  });
   const runCookieState = options.cookieState ?? 'cold';
   let spent = 0;
   let sequence = 0;
@@ -581,43 +658,93 @@ export function createProber(options: ProberOptions): Prober {
     spent += 1;
   };
 
+  type Exchange =
+    | { readonly refused: ProbeRefusal }
+    | { readonly refused?: undefined; readonly response: null }
+    | {
+        readonly refused?: undefined;
+        readonly response: FetchLikeResponse;
+        readonly body: ReadBody | null;
+      };
+
   /** One request. Never throws for an ordinary network failure. */
   async function once(
     url: string,
     acceptLanguage: string | null,
     jar: CookieJar | null,
-  ): Promise<{ response: FetchLikeResponse | null; body: string | null }> {
-    spend();
+    limit: number,
+  ): Promise<Exchange> {
+    // The timeout covers the name lookup too.
     const controller = new AbortController();
     const timer = setTimeout(() => {
       controller.abort();
     }, timeoutMs);
     try {
+      // A name that will not resolve is a failed request, and is charged as one.
+      // A refused destination sends nothing, so it costs nothing.
+      const destination = await Promise.race([
+        checkDestination(url),
+        aborted(controller.signal),
+      ]).catch(() => null);
+      if (destination?.refused !== undefined) return { refused: destination.refused };
+      spend();
+      if (destination === null) return { response: null };
+      return await send(url, requestHeaders(acceptLanguage, jar?.header(url) ?? null), {
+        addresses: destination.addresses,
+        signal: controller.signal,
+        jar,
+        limit,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** The request itself, under the caller's timeout. */
+  async function send(
+    url: string,
+    headers: Record<string, string>,
+    {
+      addresses,
+      signal,
+      jar,
+      limit,
+    }: {
+      readonly addresses: readonly string[] | undefined;
+      readonly signal: AbortSignal;
+      readonly jar: CookieJar | null;
+      readonly limit: number;
+    },
+  ): Promise<Exchange> {
+    try {
       const response = await doFetch(url, {
         method: 'GET',
         redirect: 'manual',
-        headers: requestHeaders(acceptLanguage, jar?.header(url) ?? null),
-        signal: controller.signal,
+        headers,
+        signal,
+        ...(addresses === undefined ? {} : { addresses }),
       });
       jar?.absorb(url, setCookiesOf(response));
-      const redirecting = REDIRECT_STATUSES.has(response.status) && locationOf(response) !== null;
-      // A redirect's body is never the site's content; don't spend memory on it.
-      const body = redirecting ? null : await bodyOf(response);
-      return { response, body };
+      // A redirect's body is never the site's content: drop it, or the unread
+      // transfer keeps its connection, and the process, alive.
+      if (REDIRECT_STATUSES.has(response.status) && locationOf(response) !== null) {
+        await response.body?.cancel?.();
+        return { response, body: null };
+      }
+      return { response, body: await bodyOf(response, limit) };
     } catch {
-      return { response: null, body: null };
-    } finally {
-      clearTimeout(timer);
+      return { response: null };
     }
   }
 
   /** What one hop decided, without deciding what `walk` does about it. */
   type HopStep =
     | { readonly kind: 'transport-error' }
+    | { readonly kind: 'refused'; readonly refused: ProbeRefusal }
     | {
         readonly kind: 'landed';
         readonly response: FetchLikeResponse;
-        readonly body: string | null;
+        readonly body: ReadBody | null;
       }
     | {
         readonly kind: 'unresolvable';
@@ -641,9 +768,12 @@ export function createProber(options: ProberOptions): Prober {
     acceptLanguage: string | null,
     jar: CookieJar | null,
     seen: ReadonlySet<string>,
+    limit: number,
   ): Promise<HopStep> {
-    const { response, body } = await once(url, acceptLanguage, jar);
-    if (response === null) return { kind: 'transport-error' };
+    const exchange = await once(url, acceptLanguage, jar, limit);
+    if (exchange.refused !== undefined) return { kind: 'refused', refused: exchange.refused };
+    if (exchange.response === null) return { kind: 'transport-error' };
+    const { response, body } = exchange;
     const location = locationOf(response);
     if (!REDIRECT_STATUSES.has(response.status) || location === null) {
       return { kind: 'landed', response, body };
@@ -684,6 +814,7 @@ export function createProber(options: ProberOptions): Prober {
     startUrl: string,
     acceptLanguage: string | null,
     jar: CookieJar | null,
+    limit: number,
   ): Promise<Hop> {
     const hops: RedirectHop[] = [];
     const seen = new Set<string>();
@@ -694,13 +825,19 @@ export function createProber(options: ProberOptions): Prober {
     /** One shape for all four exits, so no field is stated four ways. */
     const finish = (
       response: FetchLikeResponse | null,
-      body: string | null,
-      flags: { readonly transportError?: boolean; readonly truncated?: boolean } = {},
+      body: ReadBody | null,
+      flags: {
+        readonly transportError?: boolean;
+        readonly truncated?: boolean;
+        readonly refused?: ProbeRefusal;
+      } = {},
     ): Hop => ({
       hops,
       finalUrl: url,
       response,
-      body,
+      body: body?.text ?? null,
+      bodyTruncated: body?.truncated === true,
+      ...(flags.refused === undefined ? {} : { refused: flags.refused }),
       transportError: flags.transportError === true,
       truncated: flags.truncated === true,
       firstHeaders: firstHeaders ?? {},
@@ -714,8 +851,14 @@ export function createProber(options: ProberOptions): Prober {
       // the first request of a probe is the caller's, and `spend()` throws.
       const outOfBudget = hops.length > 0 && spent >= budget;
       if (outOfBudget) return finish(lastResponse, null, { truncated: true });
-      const outcome = await step(url, acceptLanguage, jar, seen);
+      const outcome = await step(url, acceptLanguage, jar, seen, limit);
       if (outcome.kind === 'transport-error') return finish(null, null, { transportError: true });
+      // Refused mid-chain, the chain ends unfinished, like one a ceiling ended:
+      // its last `Location` names a URL nobody fetched.
+      if (outcome.kind === 'refused') {
+        const truncated = hops.length > 0;
+        return finish(lastResponse, null, { truncated, refused: outcome.refused });
+      }
       firstHeaders ??= headerRecord(outcome.response.headers);
       if (outcome.kind === 'landed') return finish(outcome.response, outcome.body);
       hops.push({ url, status: outcome.response.status, location: outcome.location });
@@ -737,7 +880,8 @@ export function createProber(options: ProberOptions): Prober {
       const cookieState = request.cookieState ?? runCookieState;
       const jar = jarFor(cookieState);
       sequence += 1;
-      const walked = await walk(request.url, request.acceptLanguage, jar);
+      const limit = request.maxBodyBytes ?? MAX_BODY_BYTES;
+      const walked = await walk(request.url, request.acceptLanguage, jar, limit);
       const { response, body } = walked;
 
       const finalHeaders = response === null ? {} : headerRecord(response.headers);
@@ -798,13 +942,24 @@ function omittableFields(
   request: ProbeRequest,
   walked: Hop,
   finalHeaders: Readonly<Record<string, string>>,
-): Pick<ProbeEvidence, 'pageId' | 'finalResponseHeaders' | 'redirectChainTruncated' | 'bodyHash'> {
+): Pick<
+  ProbeEvidence,
+  | 'pageId'
+  | 'finalResponseHeaders'
+  | 'redirectChainTruncated'
+  | 'bodyHash'
+  | 'refused'
+  | 'bodyTruncated'
+> {
   const servedTheBody = walked.hops.length > 0 && walked.body !== null;
   return {
     ...(request.pageId === undefined ? {} : { pageId: request.pageId }),
     ...(servedTheBody ? { finalResponseHeaders: finalHeaders } : {}),
     ...(walked.truncated ? { redirectChainTruncated: true } : {}),
-    ...(walked.body === null ? {} : { bodyHash: sha256(walked.body) }),
+    // A hash of a cut body would equate two documents that only start alike.
+    ...(walked.body === null || walked.bodyTruncated ? {} : { bodyHash: sha256(walked.body) }),
+    ...(walked.bodyTruncated ? { bodyTruncated: true } : {}),
+    ...(walked.refused === undefined ? {} : { refused: walked.refused }),
   };
 }
 

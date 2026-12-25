@@ -284,6 +284,9 @@ Wording it as an absolute today would mean retracting it later in front of
 - **`robots.txt`**: ignored for the single URL the user typed (that is a page view);
   **honoured for site-scope expansion** (that is automated multi-page access);
   `--ignore-robots` for audits of a site you own.
+- **Direct connections.** The CLI connects to the address it checked, so `HTTP_PROXY`,
+  `HTTPS_PROXY` and `NODE_USE_ENV_PROXY` are not used; on a network reachable only through a
+  proxy every request fails.
 - **Cold by default**, per §4: no cookie jar unless `--warm` asks for one, and the choice
   is stamped on the evidence (`source.cookies`) as well as on every probe. A warm leg is
   collected _beside_ the cold matrix, never instead of it — a leg is
@@ -309,6 +312,14 @@ Wording it as an absolute today would mean retracting it later in front of
   costs one rule a reading and over-sending puts somebody's data on the wire. `CookieJar`
   in `src/collect/probe.ts` states what is deliberately not honoured and why it costs
   nothing.
+- **Public destinations only.** A redirect's `Location` and a declared target are requested
+  only over `http` or `https`, and never at a loopback, private, link-local, unique-local or
+  unspecified address unless the user typed a URL on that same host. The CLI connects to the
+  address it checked. A refused request is recorded on the probe (`refused`), and no rule
+  calls such a target unreachable.
+- **Bounded reading.** 4 MiB of decoded page, 500 KiB of `robots.txt`, 200 declared targets
+  per run. A longer page is recorded (`bodyTruncated`) and not judged; a longer target list
+  is recorded (`source.declaredTargetsCut`).
 - **A future `relay` is an open-proxy/SSRF surface** and must be designed as one when it
   lands: scheme allowlist, private-range blocking, per-account rate limits, no arbitrary
   response passthrough. It is infrastructure for Movar's own client, never a general proxy

@@ -245,11 +245,11 @@ describe('collectNetwork', () => {
      * A picker entry can declare a target with no origin to ask — the
      * `javascript:` href is the common one. There is no `robots.txt` for an
      * opaque origin, so none is invented: asking would spend a request on a URL
-     * that cannot exist, and the target is left exactly as it was.
+     * that cannot exist, and the target itself is recorded as refused.
      */
     it('asks no robots.txt for a target with no fetchable origin', async () => {
       const fetched: string[] = [];
-      await collectNetwork({
+      const evidence = await collectNetwork({
         url: HOME,
         headers: [null],
         followDeclaredTargets: true,
@@ -263,7 +263,10 @@ describe('collectNetwork', () => {
         ),
       });
 
-      expect(fetched).toContain('javascript:void(0)');
+      expect(fetched).not.toContain('javascript:void(0)');
+      expect(networkSource(evidence).probes).toContainEqual(
+        expect.objectContaining({ url: 'javascript:void(0)', refused: 'unsupported-scheme' }),
+      );
       expect(fetched.filter((url) => url.endsWith('/robots.txt'))).toEqual([HOME_ROBOTS]);
     });
 

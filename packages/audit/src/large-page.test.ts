@@ -213,6 +213,26 @@ describe('a cut list', () => {
   });
 });
 
+describe('a target the collector did not read', () => {
+  it.each(['core/hreflang-not-reciprocal', 'core/hreflang-target-wrong-language'])(
+    '%s does not pass over it',
+    (rule) => {
+      const target = URL_OF('en');
+      const page = pageAt('uk', { alternates: [alternate('en', target)] });
+      const probes = [
+        makeProbe({ pageId: page.id, url: URL_OF('uk'), acceptLanguage: null }),
+        makeProbe({ id: 'unread', url: target, acceptLanguage: null, bodyTruncated: true }),
+      ];
+      const other: PageEvidence = { ...pageAt('about', {}), reach: 'declared-target' };
+      probes.push(makeProbe({ id: 'other', pageId: other.id, url: URL_OF('about') }));
+      const report = evaluate(networkEvidence([page, other], probes), CORE_RULESET);
+      const result = report.results.find((entry) => entry.rule === rule);
+
+      expect(result?.verdict).toBe('not-applicable');
+    },
+  );
+});
+
 describe('totals across pages', () => {
   it('counts what is not listed, in the report and under a suppression', () => {
     const perPage = MAX_LISTED_FINDINGS_PER_PAGE + 50;

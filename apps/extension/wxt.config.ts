@@ -448,8 +448,12 @@ export default defineConfig({
     // MV3-reliable way to wake the worker at expiry and switch the rule back on:
     // `setTimeout` dies with the torn-down service worker, and a lazy "resync on
     // next popup/navigation" would leave Russian content un-blocked past the hour
-    // the user was promised. Sole use — see src/lib/pause.ts (RESUME_ALARM) and
-    // deployment-checklist.md §Permission justifications.
+    // the user was promised. Two more alarms do the same kind of job: the sweep
+    // that ends a one-hour per-site snooze (SNOOZE_ALARM), and the restore of
+    // the Google redirect rule about 30 s after the empty-results retry suspends
+    // it (RESTORE_GOOGLE_REDIRECT_ALARM). See src/lib/pause.ts,
+    // src/entrypoints/background.ts and deployment-checklist.md §Permission
+    // justifications.
     permissions: ['storage', 'declarativeNetRequest', 'alarms'],
     // Safari additionally needs `nativeMessaging` for the host-app App Group
     // bridge (src/lib/native-settings.ts), added to the Safari manifest only by

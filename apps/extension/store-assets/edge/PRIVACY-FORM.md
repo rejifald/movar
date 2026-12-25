@@ -28,7 +28,7 @@ The Chrome Web Store equivalent lives at [`../chrome/PRIVACY-FORM.md`](../chrome
 
 **`alarms`**
 
-> Schedule Movar's automatic resume when a timed (1-hour) pause expires, so protection comes back exactly when the user was told it would. No other use.
+> Three timers that bring protection back on time: resume Movar when a timed (1-hour) pause expires; end a 1-hour snooze of a single site; and, about 30 seconds after Movar retries an empty Google search with its redirect rule switched off, switch that rule back on.
 
 **Host permission `<all_urls>`**
 

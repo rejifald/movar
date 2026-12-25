@@ -1232,7 +1232,7 @@ const en: Strings = {
         },
         permissions: {
           title: 'Movar never asks for the permission it would need to report on you',
-          body: 'Its manifest requests three narrow APIs: storage for your settings, alarms so a timed pause can end on its own, and declarativeNetRequest for the language preference it sends to sites. Access to the pages you visit is optional on Chrome and Firefox — you grant it during setup and can take it back. And the language rewrite is declarative: Movar hands the browser a rule and the browser applies it. Movar never sees the request, and never sees what came back.',
+          body: 'Its manifest requests three narrow APIs: storage for your settings, alarms so Movar comes back on its own after a timed pause, a site snooze or a retried Google search, and declarativeNetRequest for the language preference it sends to sites. Access to the pages you visit is optional on Chrome and Firefox — you grant it during setup and can take it back. And the language rewrite is declarative: Movar hands the browser a rule and the browser applies it. Movar never sees the request, and never sees what came back.',
         },
         permissionChange: {
           title: "A new permission can't arrive quietly",
@@ -2132,7 +2132,7 @@ const uk: Strings = {
         },
         permissions: {
           title: 'Мовар ніколи не просить дозволу, який дав би змогу за вами стежити',
-          body: 'Його маніфест запитує три вузькі API: storage — для ваших налаштувань, alarms — щоб тимчасова пауза сама завершилася, і declarativeNetRequest — для мовних уподобань, які він повідомляє сайтам. Доступ до сторінок, які ви відвідуєте, у Chrome і Firefox необовʼязковий: ви надаєте його під час налаштування й можете забрати назад. А заміна мови — декларативна: Мовар передає браузерові правило, і застосовує його браузер. Мовар не бачить ні самого запиту, ні того, що прийшло у відповідь.',
+          body: 'Його маніфест запитує три вузькі API: storage — для ваших налаштувань, alarms — щоб Мовар сам повертався до роботи після тимчасової паузи, призупинення на окремому сайті чи повторного пошуку в Google, і declarativeNetRequest — для мовних уподобань, які він повідомляє сайтам. Доступ до сторінок, які ви відвідуєте, у Chrome і Firefox необовʼязковий: ви надаєте його під час налаштування й можете забрати назад. А заміна мови — декларативна: Мовар передає браузерові правило, і застосовує його браузер. Мовар не бачить ні самого запиту, ні того, що прийшло у відповідь.',
         },
         permissionChange: {
           title: 'Новий дозвіл не може зʼявитися непомітно',

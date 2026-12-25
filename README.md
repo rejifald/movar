@@ -121,7 +121,7 @@ length-and-register caps.
 - **Permissions** `3 requested` — browser permissions the extension manifest requests, each scoped to one job:
   - `storage` — persist your settings, pause state, and the local corrections log (preferences sync; state stays on-device)
   - `declarativeNetRequest` — rewrite the outgoing `Accept-Language` request header to your preferred language order via one declarative rule — request and response bodies are never read
-  - `alarms` — auto-resume Movar when a timed (1-hour) pause expires
+  - `alarms` — end a timed (1-hour) pause or a 1-hour per-site snooze, and restore the Google redirect rule after an empty-results retry
   - `<all_urls>` host access — run the language-correction content script on whatever site you allow it — requested at runtime on Chrome/Firefox (a one-click native prompt, see the onboarding page), granted at install on Safari; no page content or browsing history leaves the device
 - **Lines of code** `67.9k` — TypeScript under `apps/` + `packages/`, tests excluded; snapshotted by `pnpm metrics`.
 - **Suppressions** `51 eslint-disable · 20 fallow-ignore` — inline lint / complexity opt-outs across the tree; the fallow-ignore set is budgeted and each is justified at the call site.

@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import type { CorrectionEvent } from '@movar/events';
 import type { MovarMessage } from './messaging';
+import { siteKey } from './site-key';
 import { DAY_MS } from './time';
 
 const EVENTS_KEY = 'movar:events';
@@ -12,11 +13,9 @@ export const MAX_EVENTS = 1000;
  *  "today" + "this week" + "this month" UI surfaces. */
 const RETENTION_DAYS = 30;
 export const EVENT_TTL_MS = RETENTION_DAYS * DAY_MS;
-/** The most one domain takes from the others once the log is full: a quarter
- *  of {@link MAX_EVENTS}. */
-export const DOMAIN_SHARE = 250;
-/** A correction identical to one this recent is that one, reported again. */
-export const REPEAT_WINDOW_MS = 5000;
+/** The most one site takes from the others once the log is full: a quarter of
+ *  {@link MAX_EVENTS}. */
+export const SITE_SHARE = 250;
 
 export function pruneCorrectionEvents(
   events: readonly CorrectionEvent[],
@@ -54,36 +53,22 @@ export async function getCorrectionEvents(): Promise<CorrectionEvent[]> {
  *  anchor, and its rejection-swallowing tail resolves to `null`. */
 let correctionWriteQueue: Promise<unknown> = Promise.resolve();
 
-/** True when `log` already holds this correction from moments ago. `dom` entries
- *  count hidden items one by one, so identical ones are expected there. */
-function isRepeat(log: readonly CorrectionEvent[], event: CorrectionEvent): boolean {
-  if (event.mechanism === 'dom') return false;
-  return log.some(
-    (seen) =>
-      seen.domain === event.domain &&
-      seen.mechanism === event.mechanism &&
-      seen.fromLang === event.fromLang &&
-      seen.toLang === event.toLang &&
-      Math.abs(event.timestamp - seen.timestamp) < REPEAT_WINDOW_MS,
-  );
-}
-
-/** Add `event` to `log` (oldest first). Once the log is full, a domain holding
- *  its share replaces its own oldest entry, so one site doesn't push out the
- *  others'. */
+/** Add `event` to `log` (oldest first). Once the log is full, a site holding
+ *  its share, across all its hostnames, replaces its own oldest entry, so one
+ *  site doesn't push out the others'. */
 function addWithinShare(log: CorrectionEvent[], event: CorrectionEvent): void {
   if (log.length >= MAX_EVENTS) {
-    const sameDomain = (seen: CorrectionEvent): boolean => seen.domain === event.domain;
-    if (log.filter(sameDomain).length >= DOMAIN_SHARE) log.splice(log.findIndex(sameDomain), 1);
+    const site = siteKey(event.domain);
+    const sameSite = (seen: CorrectionEvent): boolean => siteKey(seen.domain) === site;
+    if (log.filter(sameSite).length >= SITE_SHARE) log.splice(log.findIndex(sameSite), 1);
   }
   log.push(event);
 }
 
 async function appendAndPrune(events: readonly CorrectionEvent[]): Promise<void> {
-  const stored = await getCorrectionEvents();
-  for (const event of events) {
-    if (!isRepeat(stored, event)) addWithinShare(stored, event);
-  }
+  // Expired entries go first, so they don't count towards a full log.
+  const stored = pruneCorrectionEvents(await getCorrectionEvents(), Date.now());
+  for (const event of events) addWithinShare(stored, event);
   await browser.storage.local.set({ [EVENTS_KEY]: pruneCorrectionEvents(stored, Date.now()) });
 }
 

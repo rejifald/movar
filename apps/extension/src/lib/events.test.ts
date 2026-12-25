@@ -20,8 +20,7 @@ function event(timestamp: number): CorrectionEvent {
   return {
     timestamp,
     domain: 'example.com',
-    // `dom` entries are counted one by one, so identical ones all stay.
-    mechanism: 'dom',
+    mechanism: 'cookie',
     fromLang: 'ru',
     toLang: 'uk',
   };

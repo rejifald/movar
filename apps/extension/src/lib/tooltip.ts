@@ -505,7 +505,8 @@ export function attachTooltip(anchor: HTMLElement, opts: TooltipOptions): Toolti
   surface.append(arrow);
   shadow.append(surface);
 
-  document.body.append(host);
+  // `document.body` can be null at runtime despite its type (see live-region.ts).
+  ((document.body as HTMLElement | null) ?? document.documentElement).append(host);
 
   const state: AttachState = {
     host,

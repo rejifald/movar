@@ -26,6 +26,11 @@ extension HostStrings {
             format: reportLocal("audit.report.meta.\(reportPluralForm(requests))"), when, requests)
     }
 
+    /// «І ще 12» — stands for the findings a card does not draw.
+    static func reportAndMore(_ count: Int) -> String {
+        String(format: reportLocal("audit.report.andMore"), count)
+    }
+
     /// «Ще N правил пройдено» — the row at the end of a findings family.
     static func reportPassedMore(_ count: Int) -> String {
         String(format: reportLocal("audit.report.passedMore.\(reportPluralForm(count))"), count)

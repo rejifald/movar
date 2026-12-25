@@ -145,6 +145,11 @@ Taken in this handover. Each can be reversed here before dispatch:
     and "Keep the internet in your language." at the right. A near-white ground was drawn too and
     turned down: the store's page is white or light grey, so the tile lost its edges. The bird is
     196 px wide here, under the 240 px rule, as it was in the stacked tile.
+28. **Safari's idle head has a little colour in it; Chrome and Firefox keep the grey.** The owner,
+    2026-12-25, on a Safari screenshot of the grey head painted blue (§5.4). The choices were this,
+    the same faintly coloured head in every browser, or leaving it blue. The head is a mix of two
+    logo files cut by the icon script, not a drawn file: the one exception to "never recoloured".
+    Switch: add a drawn idle head to `@movar/logo` and point the script at it.
 
 Rejected by the owner: Pine `#10553a` (shown beside Deep, not chosen). Its 2.0:1 on dark surfaces
 was the argument against it.
@@ -338,8 +343,18 @@ drawn on the bird.
 - **The badge** (`apps/extension/src/lib/toolbar-icon.ts`). Text: `!` in `attention`, empty in
   every other state (decision 24). Fill: `#b91c1c`, set once for every tab by `initBadgeStyle`.
   A browser that refuses the colour call still shows the text: keep the non-fatal catch.
-- **Not verified here: Safari.** Whether Safari honours a badge colour, and how it draws `!`, was
-  not checked. Look at it in the Safari build and report what it shows.
+- **Safari, checked on the owner's build on 2026-12-25.** It shows the `!` in white on a red of its
+  own, close to `#e84840`, and ignores the fill Movar asks for. It paints a toolbar icon with no
+  colour in it in its accent colour on every page the extension can read, so the grey head showed
+  as a blue bird there. The Safari build therefore ships its own cut of the four idle states
+  (decision 28): the grey head with 40% of the colour head mixed in
+  (`SAFARI_IDLE_COLOUR_SHARE` in `apps/extension/scripts/generate-icons.mts`), written to
+  `apps/extension/src/public-safari/icon/state/`. The `build:publicAssets` hook in `wxt.config.ts`
+  puts each file in place of its `src/public/` namesake in the Safari build only, so the worker asks
+  for the same `icon/state/<state>-<size>.png` in every browser.
+- **The share, checked.** Apple documents no threshold for "has colour". At 40% the owner saw a
+  muted, slightly warm head on a paused tab in the Safari build, not a blue one (2026-12-25). Raise
+  the share if a later Safari paints it blue again; lower it if it stops reading as idle.
 - **Never.** No mark, disc, sign or cut-out on the bird, and no shape added to it. The head is the
   same size in every state.
 - **Consequences to know.** `blocking` looks the same as `active`: both mean Movar is working
@@ -366,6 +381,7 @@ Keep sharp at density 384.
 | `apps/extension/src/public/icon/{48,128}.png`                        | `head-round-linen`                            |
 | `apps/extension/src/public/icon/default-{16,32,48}.png`              | `defaultActionIconSvg`                        |
 | `apps/extension/src/public/icon/state/<state>-{16,32,48}.png`        | `actionIconSvg`                               |
+| `apps/extension/src/public-safari/icon/state/<idle>-{16,32,48}.png`  | `head-free-idle` with 40% of `head-free`      |
 | `apps/extension/src/public/icon.svg`                                 | copy of `head-free`                           |
 | `apps/extension/store-assets/chrome/icon-128.png`                    | `head-round-linen`                            |
 | `apps/extension/store-assets/firefox/icon-32.png`                    | `head-free`                                   |

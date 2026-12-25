@@ -204,6 +204,41 @@ describe('syncAcceptLanguageRule', () => {
     expect(rules[0]!.id).toBe(RULE_ID);
   });
 
+  it('replaces the rule in two steps when the platform rejects remove+add of one id in a single call', async () => {
+    // Safari has rejected `{ removeRuleIds: [1], addRules: [rule 1] }` with
+    // "Rule 1 does not have a unique ID", which left the stale rule live.
+    const update = spyUpdate().mockImplementation(async (arg: unknown) => {
+      const { removeRuleIds = [], addRules = [] } = arg as {
+        removeRuleIds?: number[];
+        addRules?: unknown[];
+      };
+      if (removeRuleIds.length > 0 && addRules.length > 0) {
+        throw new Error('Rule 1 does not have a unique ID.');
+      }
+      await Promise.resolve();
+    });
+
+    await syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, true, []);
+
+    const calls = update.mock.calls.map(([arg]: unknown[]) => arg as Record<string, unknown>);
+    expect(calls).toHaveLength(3);
+    expect(calls[1]).toEqual({ removeRuleIds: [RULE_ID] });
+    expect((calls[2]!.addRules as { id: number }[]).map((r) => r.id)).toEqual([RULE_ID]);
+  });
+
+  it('still surfaces an add the platform rejects outright', async () => {
+    spyUpdate().mockImplementation(async (arg: unknown) => {
+      if ((arg as { addRules?: unknown[] }).addRules !== undefined) {
+        throw new Error('Rule with id 1 is invalid.');
+      }
+      await Promise.resolve();
+    });
+
+    await expect(
+      syncAcceptLanguageRule({ ...defaultSettings, priority: ['uk'] }, true, []),
+    ).rejects.toThrow('invalid');
+  });
+
   it('re-installing while already active still leaves exactly one rule (idempotent install)', async () => {
     // Two consecutive active syncs (e.g. a settings change re-running the
     // sync): each names RULE_ID in removeRuleIds, so the second replaces the

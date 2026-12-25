@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { ACTION_ICON_STATES, actionIconSvg, defaultActionIconSvg } from './action-icon-svg';
+import {
+  ACTION_ICON_STATES,
+  actionIconSvg,
+  defaultActionIconSvg,
+  wearsIdleHead,
+} from './action-icon-svg';
 import type { ActionIconState } from './action-icon-svg';
 
 const COLOUR_HEAD =
@@ -28,5 +33,15 @@ describe('actionIconSvg', () => {
 
   it('returns the colour head unchanged for the default', () => {
     expect(defaultActionIconSvg(ART)).toBe(COLOUR_HEAD);
+  });
+});
+
+describe('wearsIdleHead', () => {
+  it.each(IDLE_STATES)('%s wears the idle head', (state) => {
+    expect(wearsIdleHead(state)).toBe(true);
+  });
+
+  it.each(COLOUR_STATES)('%s wears the colour head', (state) => {
+    expect(wearsIdleHead(state)).toBe(false);
   });
 });

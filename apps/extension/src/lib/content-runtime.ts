@@ -36,18 +36,18 @@ import {
   markAttempt,
   recentlyAttemptedHere,
 } from './loop-guard';
-import {
-  getPauseState,
-  isHostDisabledUntilUpdate,
-  isHostSnoozed,
-  onPauseChange,
-  onSnoozeChange,
-} from './pause';
 import { clearPickerChoice, getPickerChoice, recordPickerChoice } from './session-choice';
-import { createSettingsWriter, getSettings, onSettingsChange } from './settings';
+import { createSettingsWriter, onSettingsChange } from './settings';
+import {
+  LIVE_REASONS,
+  onStandDownChange,
+  readStandDown,
+  RELOAD_REASONS,
+  standDownFor,
+} from './stand-down';
+import type { StandDownState } from './stand-down';
 import { applyStrategy, isInSearchParamsScope } from './strategy';
 import type { StrategyContext } from './strategy';
-import { hostMatchesAllowlist } from './host-match';
 import { pickerChoiceForTarget } from './picker-click';
 import { buildHiddenSummary } from './hidden-summary';
 import { attemptLanguageSwitch, tryBlockedLocaleParam } from './language-switch';
@@ -71,20 +71,12 @@ import type { ResolvedLocale } from '@movar/i18n/resolve';
  *  re-hiding the picker items we just restored. Resets on page reload. */
 let userOverride = false;
 
-/** True while Movar is paused (timed or indefinite). Makes applyOnce a no-op so
- *  the MutationObserver / locationchange ticks do nothing and no redirect or
- *  concealment fires — WITHOUT detaching listeners, so an explicit resume
- *  re-arms the page without a reload. Seeded at bootstrap from the persisted
- *  pause state and flipped by the onPauseChange listener (installPauseListener). */
-let pausedActive = false;
-
-/** True while THIS host is snoozed (a timed per-site break, distinct from the
- *  global pause and the permanent allowlist). Same inert-not-detached mechanism
- *  as {@link pausedActive}: applyOnce is a no-op for the window, and an explicit
- *  "Resume now" or the snooze expiring (the background sweep prunes the entry →
- *  storage change → installSnoozeListener) re-arms the page without a reload.
- *  Seeded at bootstrap from the persisted snooze map. */
-let snoozedActive = false;
+/** True while Movar is paused, or snoozed on this host. Makes applyOnce a no-op
+ *  so the MutationObserver / locationchange ticks do nothing and no redirect or
+ *  concealment fires, WITHOUT detaching listeners, so a resume (or the pause or
+ *  snooze running out) re-arms the page without a reload. Seeded at bootstrap
+ *  and flipped by installStandDownListener. */
+let standingDown = false;
 
 /** True once the enforce-mode ladder has reached a verdict at least once for
  *  the current page/pathname lineage. A repeat tick — the MutationObserver,
@@ -403,10 +395,6 @@ async function persistConcealHide(): Promise<void> {
   await settingsWriter.change({ concealMode: 'hide' });
 }
 
-async function isPaused(): Promise<boolean> {
-  return (await getPauseState()).paused;
-}
-
 /** Partial strategy context that wires the loop guard into hreflang
  *  navigation. `applyStrategy` merges this onto its default DOM-bound
  *  context, so we only override the predicate without restating every
@@ -603,7 +591,7 @@ function invalidateInFlightApplies(): void {
 // enforce-mode, content-modification flag).
 // fallow-ignore-next-line complexity
 async function applyOnce(settings: MovarSettings): Promise<boolean> {
-  if (pausedActive || snoozedActive) return false;
+  if (standingDown) return false;
   if (applyingInFlight) {
     // Remember the request instead of dropping it — see rerunPending.
     rerunPending = settings;
@@ -820,7 +808,7 @@ async function applyOnceInner(settings: MovarSettings, generation: number): Prom
       // Staleness for the async confirm: any settings change, restoreAll, or
       // route change bumps applyGeneration; pause/snooze must silence pending
       // retries too (a navigation firing while paused would violate "inert").
-      isActive: () => !pausedActive && !snoozedActive && generation === applyGeneration,
+      isActive: () => !standingDown && generation === applyGeneration,
     });
   }
 
@@ -1166,40 +1154,20 @@ function installLocationChangeListener(live: LiveSettings, ctx: ContentScriptCon
   });
 }
 
-/** React live to pause/resume (the popup writes pause state to storage.local).
- *  On pause: abort any in-flight tick and tear down concealment, then make
- *  applyOnce inert via `pausedActive` — so the redirect ladder and content
- *  concealment stop firing in this already-open tab (the background also drops
- *  the DNR rule, but that only affects new requests). On resume: clear the flag
- *  and re-evaluate the page with the latest settings. Listeners/observer are
- *  deliberately left installed so resume needs no reload. */
-function installPauseListener(live: LiveSettings): void {
-  onPauseChange((next) => {
-    if (next.paused) {
-      pausedActive = true;
-      invalidateInFlightApplies();
-      teardownContentModification();
-    } else if (pausedActive) {
-      pausedActive = false;
-      void applyOnce(live.current);
-    }
-  });
-}
-
-/** React live to this host being snoozed or resumed (the popup writes the
- *  snooze map; the background sweep prunes it at expiry). Mirrors
- *  installPauseListener: snooze → tear down + make applyOnce inert; un-snooze
- *  (explicit resume or expiry) → re-apply. The redirect (Accept-Language) is the
- *  background's DNR rule and only affects the NEXT navigation; this re-arms the
- *  in-page concealment immediately. Listeners stay installed so no reload is
- *  needed. */
-function installSnoozeListener(live: LiveSettings): void {
-  onSnoozeChange(() => {
+/** React live to a pause or a snooze starting or ending on this host. On a
+ *  start: abort any in-flight tick, tear down concealment and make applyOnce
+ *  inert, so the redirect ladder and concealment stop in this already-open tab
+ *  (the background's DNR rules only affect new requests). On an end: re-evaluate
+ *  the page with the latest settings. The other reasons to stand down take
+ *  effect on the next load, so a change to one of them changes nothing here. */
+function installStandDownListener(live: LiveSettings): void {
+  onStandDownChange(() => {
     void (async () => {
-      const snoozed = (await isHostSnoozed(location.hostname)) != null;
-      if (snoozed === snoozedActive) return;
-      snoozedActive = snoozed;
-      if (snoozed) {
+      const state = await readStandDown();
+      const isStanding = standDownFor(state, location.hostname, LIVE_REASONS) !== null;
+      if (isStanding === standingDown) return;
+      standingDown = isStanding;
+      if (isStanding) {
         invalidateInFlightApplies();
         teardownContentModification();
       } else {
@@ -1217,8 +1185,7 @@ export interface ContentRuntime {
   rememberPickerContainers: typeof rememberPickerContainers;
   installMessageBridge: typeof installMessageBridge;
   installSettingsListener: typeof installSettingsListener;
-  installPauseListener: typeof installPauseListener;
-  installSnoozeListener: typeof installSnoozeListener;
+  installStandDownListener: typeof installStandDownListener;
   handleLocationChange: typeof handleLocationChange;
   main: typeof main;
 }
@@ -1232,8 +1199,7 @@ export function createContentRuntime(): ContentRuntime {
     rememberPickerContainers,
     installMessageBridge,
     installSettingsListener,
-    installPauseListener,
-    installSnoozeListener,
+    installStandDownListener,
     handleLocationChange,
     main,
   };
@@ -1260,14 +1226,6 @@ function isTopFrame(): boolean {
   }
 }
 
-/** Everything `main` reads from storage before it decides what this tab does. */
-interface BootState {
-  settings: MovarSettings;
-  isDisabledUntilUpdate: boolean;
-  isPaused: boolean;
-  isSnoozed: boolean;
-}
-
 /**
  * Read the stored state the bootstrap starts from, and read it again if storage
  * changed meanwhile. The live listeners go up only after these reads, so without
@@ -1276,29 +1234,18 @@ interface BootState {
  * a host-app change, because that page's load is also what wakes the worker that
  * folds the change into `storage.sync` (native-settings.ts).
  */
-async function readBootState(host: string): Promise<BootState> {
+async function readBootState(): Promise<StandDownState> {
   let changeCount = 0;
   const countChange = (): void => {
     changeCount += 1;
   };
   browser.storage.onChanged.addListener(countChange);
   try {
-    let state: BootState;
+    let state: StandDownState;
     let countBeforeRead: number;
     do {
       countBeforeRead = changeCount;
-      const [settings, isDisabledUntilUpdate, paused, snoozedUntil] = await Promise.all([
-        getSettings(),
-        isHostDisabledUntilUpdate(host),
-        isPaused(),
-        isHostSnoozed(host),
-      ]);
-      state = {
-        settings,
-        isDisabledUntilUpdate,
-        isPaused: paused,
-        isSnoozed: snoozedUntil != null,
-      };
+      state = await readStandDown();
     } while (changeCount !== countBeforeRead);
     return state;
   } finally {
@@ -1306,8 +1253,8 @@ async function readBootState(host: string): Promise<BootState> {
   }
 }
 
-// Content-script bootstrap: settings load → enabled/allowlist guards → pause
-// seed → watcher/listeners/bridge install → first apply → observer. Each step
+// Content-script bootstrap: stored state → stand-down guards and seed →
+// watcher/listeners/bridge install → first apply → observer. Each step
 // is sequential and reads top-to-bottom. The remaining branching is the
 // inert-tab guard chain. `ctx` is WXT's ContentScriptContext (optional only so
 // the unit test harness can drive main() without one — production always passes it).
@@ -1319,30 +1266,25 @@ async function main(ctx?: ContentScriptContext): Promise<void> {
   if (!isSupportedProtocol(location.protocol)) return;
   if (!isTopFrame()) return;
 
-  const boot = await readBootState(location.hostname);
-  if (!boot.settings.enabled) return;
-  if (hostMatchesAllowlist(location.hostname, boot.settings.allowlist)) return;
-  // Turned off from the popup's crash screen — same bootstrap-only guard as
-  // the allowlist above (cleared on the next Movar update, not reactively;
-  // re-enabling needs a reload either way, same as un-exempting).
-  if (boot.isDisabledUntilUpdate) return;
+  const boot = await readBootState();
+  // Off, exempt, or turned off from the crash screen: read once, here. Coming
+  // back from any of them needs a reload, so nothing below is installed.
+  if (standDownFor(boot, location.hostname, RELOAD_REASONS)) return;
   const live: LiveSettings = { current: boot.settings };
-  // Seed the pause + snooze flags instead of early-returning: a tab that loads
-  // while paused or while its host is snoozed stays inert (applyOnce is a no-op)
-  // but still installs the listeners below, so an explicit resume / the snooze
-  // expiring re-arms it without a reload. No `await` may come between
-  // readBootState and those listeners: a change landing there would be lost.
-  pausedActive = boot.isPaused;
-  snoozedActive = boot.isSnoozed;
+  // Paused or snoozed seeds the flag instead of returning: the tab stays inert
+  // (applyOnce is a no-op) but still installs the listeners below, so a resume
+  // or the time running out re-arms it without a reload. No `await` may come
+  // between readBootState and those listeners: a change landing there would be
+  // lost.
+  standingDown = standDownFor(boot, location.hostname, LIVE_REASONS) !== null;
 
   // Wake the background worker and warm franc's tables now (fire-and-forget):
   // tier-7 and the content filter both reach franc by message, and warming it
   // before the first need keeps the worker cold-start off the 150 ms tier-7
-  // budget. Skipped while paused — nothing detects until resume.
-  if (!pausedActive && !snoozedActive) void warmBackgroundFranc();
+  // budget. Skipped while standing down — nothing detects until resume.
+  if (!standingDown) void warmBackgroundFranc();
 
-  installPauseListener(live);
-  installSnoozeListener(live);
+  installStandDownListener(live);
   installPickerClickListener();
   installUserInteractionListener();
   installMessageBridge();

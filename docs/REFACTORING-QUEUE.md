@@ -2,7 +2,7 @@
 type: queue
 id: REFACTORING-QUEUE
 status: live
-date: 2026-12-21
+date: 2026-12-24
 summary: Auto-generated agent task queue from fallow refactoring targets.
 ---
 

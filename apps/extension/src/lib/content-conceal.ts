@@ -22,6 +22,7 @@ import type {
   HideMode,
   PageContentModel,
 } from '@movar/page-content/types';
+import { CONTENT_REASON_PREFIX, hideElement, restoreElement } from './concealment';
 import {
   HIDDEN_ATTR,
   CONTENT_CHECKED_ATTR as CHECKED_ATTR,
@@ -131,35 +132,43 @@ export interface ConcealOptions {
 
 // ─── Internal hide helpers ────────────────────────────────────────────────
 
-function attachBlurCurtain(node: ContentNode, language: LanguageCode, opts: ConcealOptions): void {
-  const presenter = opts.presenter;
-  if (presenter?.hasVisiblePresentation !== true) {
-    hideCard(node.el, node, language);
-    return;
+/**
+ * Stand a curtain on `el`, or hide it outright under `fallbackReason` when there
+ * is no presenter or it declines: blocked content must not stay readable for
+ * want of an overlay. Returns whether the curtain is up.
+ *
+ * The only place a card is curtained, so "Show" and "Hide all" mean the same on
+ * a card concealed just now and on one the hide → curtain switch brought back.
+ */
+function curtainCard(
+  el: HTMLElement,
+  language: LanguageCode,
+  fallbackReason: string,
+  { presenter, onHideAll }: Pick<ConcealOptions, 'presenter' | 'onHideAll'>,
+): boolean {
+  if (presenter?.hasVisiblePresentation === true) {
+    el.setAttribute(BLURRED_ATTR, language);
+    const handle = presenter.attachContentCurtain({
+      target: el,
+      language,
+      reveal: () => {
+        el.removeAttribute(BLURRED_ATTR);
+        el.setAttribute(REVEALED_ATTR, 'true');
+      },
+      hideAll: () => {
+        hideAllConcealed(document, presenter);
+        onHideAll?.();
+      },
+    });
+    if (handle !== null) return true;
+    el.removeAttribute(BLURRED_ATTR);
   }
-  const el = node.el;
-  el.setAttribute(BLURRED_ATTR, language);
-  const handle = presenter.attachContentCurtain({
-    target: el,
-    language,
-    reveal: () => {
-      el.removeAttribute(BLURRED_ATTR);
-      el.setAttribute(REVEALED_ATTR, 'true');
-    },
-    hideAll: () => {
-      hideAllConcealed(document, presenter);
-      opts.onHideAll?.();
-    },
-  });
-  if (handle !== null) return;
-
-  el.removeAttribute(BLURRED_ATTR);
-  hideCard(el, node, language);
+  hideElement(el, fallbackReason);
+  return false;
 }
 
-function hideCard(el: HTMLElement, node: ContentNode, language: LanguageCode): void {
-  el.setAttribute(HIDDEN_ATTR, `content-filter:${node.kind}:${language}`);
-  el.style.setProperty('display', 'none', 'important');
+function cardReason(kind: string, language: LanguageCode): string {
+  return `${CONTENT_REASON_PREFIX}${kind}:${language}`;
 }
 
 // ─── Empty-container cleanup ──────────────────────────────────────────────
@@ -202,6 +211,14 @@ function isVisibleElement(el: Element, ignoreHeadings = false): boolean {
   if (isHiddenElement(el)) return false;
   if (ignoreHeadings && isHeadingLabel(el)) return false;
   if (VISUAL_LEAF_TAGS.has(el.tagName.toLowerCase())) return true;
+  return hasVisibleContentInside(el, ignoreHeadings);
+}
+
+/** True when something inside `el` would show if `el` itself did. Whether `el`
+ *  is on show is a separate question: an outer card's curtain marks its children
+ *  `aria-hidden`, and a site keeps closed panels in the page, and neither says
+ *  there is nothing in them. */
+function hasVisibleContentInside(el: Element, ignoreHeadings = false): boolean {
   if (el.shadowRoot !== null && hasVisibleContent(el.shadowRoot, ignoreHeadings)) return true;
   return [...el.childNodes].some((child) => hasVisibleContent(child, ignoreHeadings));
 }
@@ -235,7 +252,7 @@ function hasVisibleContent(node: Node, ignoreHeadings = false): boolean {
  *  {@link curtainAllHidden}, which must clear an emptied wrapper back to plain
  *  on a mode switch rather than wrap it in a curtain of its own: there's no
  *  content of its own behind it to curtain (#296). */
-const EMPTY_CONTAINER_REASON_PREFIX = 'content-filter:container:';
+const EMPTY_CONTAINER_REASON_PREFIX = `${CONTENT_REASON_PREFIX}container:`;
 
 /**
  * After concealing `el`, climb its ancestor chain and hard-hide any ancestor
@@ -262,9 +279,8 @@ function concealEmptyAncestors(el: HTMLElement): void {
   let parent = el.parentElement;
   while (parent !== null && parent !== document.body && parent !== document.documentElement) {
     if (parent.hasAttribute(HIDDEN_ATTR)) return;
-    if (hasVisibleContent(parent, /* ignoreHeadings */ true)) return;
-    parent.setAttribute(HIDDEN_ATTR, `${EMPTY_CONTAINER_REASON_PREFIX}empty`);
-    parent.style.setProperty('display', 'none', 'important');
+    if (hasVisibleContentInside(parent, /* ignoreHeadings */ true)) return;
+    hideElement(parent, `${EMPTY_CONTAINER_REASON_PREFIX}empty`);
     parent = parent.parentElement;
   }
 }
@@ -293,11 +309,9 @@ export function concealNode(
   // was last judged on, not whether it is hidden; concealNode may be called
   // directly by callers who set their own gate before this point.
   if (isRevealed(node) || isConcealed(node)) return false;
-  if (concealModeToHideMode(opts.concealMode) === 'hide') {
-    hideCard(node.el, node, language);
-  } else {
-    attachBlurCurtain(node, language, opts);
-  }
+  const reason = cardReason(node.kind, language);
+  if (concealModeToHideMode(opts.concealMode) === 'hide') hideElement(node.el, reason);
+  else curtainCard(node.el, language, reason, opts);
   concealEmptyAncestors(node.el);
   return true;
 }
@@ -316,13 +330,14 @@ export function revealNode(node: ContentNode, presenter?: ContentPresenter): voi
  *  `content-filter:…`), as opposed to picker links hidden with reason
  *  `not-in-priority`. Keeps the two concealment channels from crossing in the
  *  page-wide sweeps below. */
-const HIDDEN_CONTENT_SELECTOR = `[${HIDDEN_ATTR}^="content-filter"]`;
+const HIDDEN_CONTENT_SELECTOR = `[${HIDDEN_ATTR}^="${CONTENT_REASON_PREFIX}"]`;
 
 /**
  * Sweep every concealed content card inside `root` and reveal them all, marking
  * each REVEALED so subsequent filter passes skip it. Covers BOTH concealment
  * shapes symmetrically: blurred cards (curtain detached) and hard-hidden cards
- * (display:none cleared). Used by the popup's "Show everything on this page".
+ * (put back as the site had them). Used by the popup's "Show everything on this
+ * page".
  *
  * The hard-hide branch is what makes a popup reveal durable: without the
  * REVEALED stamp, the next applyContentFilter pass would re-hide the card the
@@ -336,11 +351,14 @@ export function revealAllNodes(root: ParentNode = document, presenter?: ContentP
     presenter?.detachCurtains(card);
   }
   for (const card of root.querySelectorAll<HTMLElement>(HIDDEN_CONTENT_SELECTOR)) {
-    card.removeAttribute(HIDDEN_ATTR);
-    card.style.removeProperty('display');
+    restoreElement(card);
     card.setAttribute(REVEALED_ATTR, 'true');
   }
 }
+
+/** Stands in for the card's kind in the reason of a card a mode switch hid,
+ *  where only the element is at hand. */
+const ESCALATED_KIND = 'escalated';
 
 /**
  * Escalate every blurred content card inside `root` to a hard hide: detach the
@@ -357,8 +375,7 @@ export function hideAllConcealed(root: ParentNode = document, presenter?: Conten
     const language = card.getAttribute(BLURRED_ATTR) ?? '';
     presenter?.detachCurtains(card);
     card.removeAttribute(BLURRED_ATTR);
-    card.setAttribute(HIDDEN_ATTR, `content-filter:escalated:${language}`);
-    card.style.setProperty('display', 'none', 'important');
+    hideElement(card, cardReason(ESCALATED_KIND, language));
   }
 }
 
@@ -367,40 +384,28 @@ export function hideAllConcealed(root: ParentNode = document, presenter?: Conten
  *  hid alongside it (reason prefix {@link EMPTY_CONTAINER_REASON_PREFIX}) — the
  *  latter has no content of its own to curtain, so it's cleared back to plain
  *  and left uncurtained; its real cards get their own curtain from this same
- *  sweep (#296). Assumes `presenter.hasVisiblePresentation`, checked once by
- *  the caller. */
-function curtainOrClearHiddenAncestor(card: HTMLElement, presenter: ContentPresenter): void {
+ *  sweep (#296). Returns false when the presenter declined and the card is
+ *  hidden again. Assumes `presenter.hasVisiblePresentation`, checked once by the
+ *  caller. */
+function curtainOrClearHiddenAncestor(
+  card: HTMLElement,
+  presenter: ContentPresenter,
+  onHideAll: (() => void) | undefined,
+): boolean {
   const reason = card.getAttribute(HIDDEN_ATTR) ?? '';
-  card.removeAttribute(HIDDEN_ATTR);
-  card.style.removeProperty('display');
-  if (reason.startsWith(EMPTY_CONTAINER_REASON_PREFIX)) return;
+  restoreElement(card);
+  if (reason.startsWith(EMPTY_CONTAINER_REASON_PREFIX)) return true;
 
   const language: LanguageCode = reason.slice(reason.lastIndexOf(':') + 1);
-  card.setAttribute(BLURRED_ATTR, language);
-  const handle = presenter.attachContentCurtain({
-    target: card,
-    language,
-    reveal: () => {
-      card.removeAttribute(BLURRED_ATTR);
-      card.setAttribute(REVEALED_ATTR, 'true');
-    },
-    hideAll: () => {
-      hideAllConcealed(document, presenter);
-    },
+  return curtainCard(card, language, cardReason(ESCALATED_KIND, language), {
+    presenter,
+    onHideAll,
   });
-  if (handle !== null) return;
-  // Presentation failed after DOM was already updated for the new mode —
-  // fall back to a hard hide rather than leaving the card BLURRED with no
-  // curtain attached (invisible/unreachable, since blur alone applies no
-  // visual treatment without the presenter's curtain UI).
-  card.removeAttribute(BLURRED_ATTR);
-  card.setAttribute(HIDDEN_ATTR, `content-filter:escalated:${language}`);
-  card.style.setProperty('display', 'none', 'important');
 }
 
 /**
  * De-escalate every hard-hidden content card inside `root` back into a curtain:
- * clear `display:none` + HIDDEN_ATTR, attach a curtain, and mark BLURRED. Mirror
+ * put it back as the site had it, attach a curtain, and mark BLURRED. Mirror
  * of {@link hideAllConcealed} for the opposite mode switch — used by the
  * content-modification facade to enforce 'curtain' mode on cards hidden before
  * the user de-escalated. Idempotent — already-curtained cards have no
@@ -416,16 +421,27 @@ function curtainOrClearHiddenAncestor(card: HTMLElement, presenter: ContentPrese
  * plain rather than wrapping it in a spurious curtain of its own (#296).
  *
  * No ContentNode is available for a card found this way (only a raw element
- * survives in the DOM), so this bypasses {@link concealNode}/attachBlurCurtain
- * and calls the presenter directly. When presentation isn't available (no
- * presenter, or attach fails), the card is left exactly as it was — hidden is
- * still a valid concealed state, just not the requested one.
+ * survives in the DOM), so this goes through {@link curtainCard} rather than
+ * {@link concealNode}. When presentation isn't available (no presenter, or
+ * attach fails), the card stays hidden — still a valid concealed state, just
+ * not the requested one.
+ *
+ * `onHideAll` is what each curtain's "Hide all" calls to store the choice;
+ * without it the next pass would curtain the page again.
  */
-export function curtainAllHidden(root: ParentNode = document, presenter?: ContentPresenter): void {
+export function curtainAllHidden(
+  root: ParentNode = document,
+  presenter?: ContentPresenter,
+  onHideAll?: () => void,
+): void {
   if (presenter?.hasVisiblePresentation !== true) return;
+  const stillHidden: HTMLElement[] = [];
   for (const card of root.querySelectorAll<HTMLElement>(HIDDEN_CONTENT_SELECTOR)) {
-    curtainOrClearHiddenAncestor(card, presenter);
+    if (!curtainOrClearHiddenAncestor(card, presenter, onHideAll)) stillHidden.push(card);
   }
+  // Their wrappers were cleared above and may be empty again. Only once the sweep
+  // is over: until then a neighbour still waiting for its curtain reads as hidden.
+  for (const card of stillHidden) concealEmptyAncestors(card);
 }
 
 /**
@@ -682,14 +698,10 @@ function unconcealNode(el: HTMLElement, presenter?: ContentPresenter): void {
     el.removeAttribute(BLURRED_ATTR);
     presenter?.detachCurtainOf(el);
   }
-  if ((el.getAttribute(HIDDEN_ATTR) ?? '').startsWith('content-filter:')) {
-    el.removeAttribute(HIDDEN_ATTR);
-    el.style.removeProperty('display');
-  }
+  if ((el.getAttribute(HIDDEN_ATTR) ?? '').startsWith(CONTENT_REASON_PREFIX)) restoreElement(el);
   for (let parent = el.parentElement; parent !== null; parent = parent.parentElement) {
     if (!(parent.getAttribute(HIDDEN_ATTR) ?? '').startsWith(EMPTY_CONTAINER_REASON_PREFIX)) break;
-    parent.removeAttribute(HIDDEN_ATTR);
-    parent.style.removeProperty('display');
+    restoreElement(parent);
   }
 }
 

@@ -6,18 +6,7 @@ import type { MovarSettings } from '@movar/settings';
 
 import type { HiddenSummary } from './messaging';
 
-// The storage-backed collaborators are mocked so the test controls the resolved
-// state directly; the REAL resolveActionIconState + path building run, so a
-// wrong state→PNG mapping still fails here.
-vi.mock('./settings', () => ({ getSettings: vi.fn() }));
-vi.mock('./pause', () => ({
-  getPauseState: vi.fn(),
-  isHostSnoozed: vi.fn(),
-  isHostDisabledUntilUpdate: vi.fn(),
-}));
-
-import { getSettings } from './settings';
-import { getPauseState, isHostDisabledUntilUpdate, isHostSnoozed } from './pause';
+import { disableHostUntilUpdate, pauseFor, resume, storeSnooze } from './pause';
 import {
   forgetTab,
   initBadgeStyle,
@@ -50,8 +39,10 @@ function makeHidden(over: Partial<HiddenSummary> = {}): HiddenSummary {
   };
 }
 
-function seedSettings(over: Partial<MovarSettings> = {}): void {
-  vi.mocked(getSettings).mockResolvedValue({ ...defaultSettings, allowlist: [], ...over });
+/** Store settings the way the product does; the real read, matching and
+ *  precedence run, so a wrong reason → PNG mapping fails here. */
+async function seedSettings(over: Partial<MovarSettings> = {}): Promise<void> {
+  await fakeBrowser.storage.sync.set({ settings: { ...defaultSettings, ...over } });
 }
 
 function pathFor(state: string): Record<string, string> {
@@ -69,13 +60,10 @@ async function runRecheck(url: string | undefined = PAGE): Promise<void> {
   await vi.advanceTimersByTimeAsync(GRACE_MS);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   fakeBrowser.reset();
-  seedSettings({ enabled: true });
-  vi.mocked(getPauseState).mockResolvedValue({ paused: false, until: null, indefinite: false });
-  vi.mocked(isHostSnoozed).mockResolvedValue(null);
-  vi.mocked(isHostDisabledUntilUpdate).mockResolvedValue(false);
+  await seedSettings({ enabled: true });
   // fakeBrowser ships no `action` namespace — inject spies for setIcon/setBadgeText.
   (browser as unknown as { action: unknown }).action = {
     setIcon,
@@ -249,7 +237,7 @@ describe('refreshTabIcon', () => {
   });
 
   it('sets the off icon when globally disabled', async () => {
-    seedSettings({ enabled: false });
+    await seedSettings({ enabled: false });
     vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden() as never);
 
     await refreshTabIcon(TAB, PAGE);
@@ -272,7 +260,7 @@ describe('refreshTabIcon', () => {
     // Crash-disabled folds into `exempt` alongside the permanent allowlist
     // (mirrors the popup's resolvePopupView) — even though the fixture
     // concealed things, the site-level exemption wins.
-    vi.mocked(isHostDisabledUntilUpdate).mockResolvedValue(true);
+    await disableHostUntilUpdate('example.com');
     vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(
       makeHidden({ feedCurtained: 2, languages: ['ru'] }) as never,
     );
@@ -304,17 +292,16 @@ describe('refreshTabIcon', () => {
   });
 
   it('resolves a snoozed site from the URL the content script reports when the tab URL is unreadable', async () => {
-    vi.mocked(isHostSnoozed).mockResolvedValue(Date.now() + 60_000);
+    await storeSnooze('example.com', Date.now() + 60_000);
     vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden({ url: PAGE }) as never);
 
     await refreshTabIcon(TAB, UNREADABLE_TAB.url);
 
-    expect(isHostSnoozed).toHaveBeenCalledWith('example.com');
     expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('paused') });
   });
 
   it('resolves an exempt site from a pushed summary whose sender URL is unreadable', async () => {
-    seedSettings({ enabled: true, allowlist: ['example.com'] });
+    await seedSettings({ enabled: true, allowlist: ['example.com'] });
     const send = vi.spyOn(browser.tabs, 'sendMessage');
 
     await refreshTabIcon(TAB, UNREADABLE_TAB.url, makeHidden({ url: PAGE, languages: ['ru'] }));
@@ -323,14 +310,24 @@ describe('refreshTabIcon', () => {
     expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('exempt') });
   });
 
+  it('sets the paused icon on a subdomain of a snoozed site', async () => {
+    await storeSnooze('example.com', Date.now() + 60_000);
+    vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(makeHidden() as never);
+
+    await refreshTabIcon(TAB, 'https://news.example.com/x');
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('paused') });
+  });
+
   it('trusts a readable tab URL over the one the content script reports', async () => {
+    await storeSnooze('example.com', Date.now() + 60_000);
     vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(
       makeHidden({ url: 'https://other.example/' }) as never,
     );
 
     await refreshTabIcon(TAB, PAGE);
 
-    expect(isHostSnoozed).toHaveBeenCalledWith('example.com');
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('paused') });
   });
 
   it('keeps a silent unreadable tab active on the Chrome build (a non-web page)', async () => {
@@ -526,12 +523,12 @@ describe('badge per state', () => {
     vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(
       makeHidden({ languages: ['ru'] }) as never,
     );
-    vi.mocked(getPauseState).mockResolvedValue({ paused: true, until: null, indefinite: true });
+    await pauseFor('indefinite');
     await paint();
-    seedSettings({ enabled: false });
-    vi.mocked(getPauseState).mockResolvedValue({ paused: false, until: null, indefinite: false });
+    await seedSettings({ enabled: false });
+    await resume();
     await paint();
-    seedSettings({ enabled: true, allowlist: ['example.com'] });
+    await seedSettings({ enabled: true, allowlist: ['example.com'] });
     await paint();
     expect(setBadgeText.mock.calls).toEqual([
       [{ tabId: TAB, text: '' }],

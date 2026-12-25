@@ -27,14 +27,8 @@ import type { EvidenceRef, FindingSubject, GroundedFindingDraft } from '../findi
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import { alternateLanguage, X_DEFAULT } from '../inventory';
 import type { Locator } from '../locator';
-import {
-  declaredLocator,
-  locatorOf,
-  parseLocator,
-  resolveTargetPage,
-  sameLocation,
-  tryUrl,
-} from '../locator';
+import { declaredLocator, locatorOf, resolveTargetPage, sameLocation, tryUrl } from '../locator';
+import { findingForEvery, pagesBehindLink, probesBehindLink } from '../response-reading';
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import type { DominantLanguage } from '../text-samples';
@@ -121,6 +115,16 @@ function declaresLocator(page: PageEvidence, locator: Locator): boolean {
   );
 }
 
+function notReciprocalDraft(source: PageEvidence, target: PageEvidence): GroundedFindingDraft {
+  return {
+    grounding: DECLARED,
+    verdict: FAIL,
+    subject: subjectOf(source),
+    evidence: [pageRef(source), pageRef(target)],
+    summary: `${locatorLabel(source)} declares an hreflang alternate to ${locatorLabel(target)}, but ${locatorLabel(target)} does not declare one back, so the pair is not reciprocal.`,
+  };
+}
+
 const hreflangNotReciprocal: CoreRule<'site'> = {
   id: 'core/hreflang-not-reciprocal',
   title: 'An hreflang alternate is not declared back by its target',
@@ -135,15 +139,11 @@ const hreflangNotReciprocal: CoreRule<'site'> = {
       for (const alt of source.document.alternates) {
         const targetLocator = declaredLocator(source, alt.href);
         if (sameLocator(targetLocator, own)) continue; // a self-reference is trivially reciprocal
-        const target = resolveTargetPage(ctx.pages, source, alt.href);
-        if (target === null || declaresLocator(target, own)) continue;
-        drafts.push({
-          grounding: DECLARED,
-          verdict: FAIL,
-          subject: subjectOf(source),
-          evidence: [pageRef(source), pageRef(target)],
-          summary: `${locatorLabel(source)} declares an hreflang alternate to ${locatorLabel(target)}, but ${locatorLabel(target)} does not declare one back, so the pair is not reciprocal.`,
-        });
+        const draft = findingForEvery(
+          pagesBehindLink(ctx.pages, ctx.probes, source, alt.href),
+          (target) => (declaresLocator(target, own) ? null : notReciprocalDraft(source, target)),
+        );
+        if (draft !== null) drafts.push(draft);
       }
     }
     return drafts.length === 0 ? pass() : findings(...drafts);
@@ -316,14 +316,6 @@ const hreflangXDefaultMissing: CoreRule<'page'> = {
   },
 };
 
-function matchingProbe(
-  probes: readonly ProbeEvidence[],
-  locator: Locator | null,
-): ProbeEvidence | null {
-  if (locator === null) return null;
-  return probes.find((probe) => sameLocator(parseLocator(probe.url), locator)) ?? null;
-}
-
 function unresolvableDraft(
   page: PageEvidence,
   alt: AlternateLink,
@@ -360,8 +352,20 @@ function unresolvableDraft(
  * naming the hops it did see, which is the honest statement; a `fail` beside it
  * is the same report contradicting itself, with the accusing half winning.
  */
-function chainNeverFinished(probe: ProbeEvidence | null): boolean {
-  return probe?.redirectChainTruncated === true;
+function chainNeverFinished(probe: ProbeEvidence): boolean {
+  return probe.redirectChainTruncated === true;
+}
+
+/** The finding for a target with no collected page, or `null` when it was never followed to its end. */
+function unreachedDraft(
+  page: PageEvidence,
+  alt: AlternateLink,
+  probes: readonly ProbeEvidence[],
+): GroundedFindingDraft | null {
+  if (probes.some((probe) => chainNeverFinished(probe))) return null;
+  // A 404 is quoted only from a request that got one.
+  const notFound = probes.find((probe) => probe.status === HTTP_STATUS_NOT_FOUND);
+  return unresolvableDraft(page, alt, notFound ?? probes[0] ?? null);
 }
 
 const hreflangTargetUnresolvable: CoreRule<'page'> = {
@@ -377,15 +381,11 @@ const hreflangTargetUnresolvable: CoreRule<'page'> = {
     const drafts: GroundedFindingDraft[] = [];
     let withheld = false;
     for (const alt of alternates) {
-      const locator = declaredLocator(ctx.page, alt.href);
-      if (own !== null && sameLocator(locator, own)) continue;
+      if (own !== null && sameLocator(declaredLocator(ctx.page, alt.href), own)) continue;
       if (resolveTargetPage(ctx.pages, ctx.page, alt.href) !== null) continue;
-      const probe = matchingProbe(ctx.probes, locator);
-      if (chainNeverFinished(probe)) {
-        withheld = true;
-        continue;
-      }
-      drafts.push(unresolvableDraft(ctx.page, alt, probe));
+      const draft = unreachedDraft(ctx.page, alt, probesBehindLink(ctx.probes, ctx.page, alt.href));
+      if (draft === null) withheld = true;
+      else drafts.push(draft);
     }
     if (drafts.length > 0) return findings(...drafts);
     // Withholding must not become `pass`: that would say every declared target
@@ -477,9 +477,11 @@ const hreflangTargetWrongLanguage: CoreRule<'page'> = {
     for (const alt of alternates) {
       const declared = alternateLanguage(alt);
       if (declared === null) continue; // x-default is routing, not a language
-      const target = resolveTargetPage(ctx.pages, ctx.page, alt.href);
-      if (target === null) continue; // unresolvable — core/hreflang-target-unresolvable's job
-      const draft = wrongLanguageDraft(ctx.page, ctx.classify, alt, target, declared);
+      // No page there at all is core/hreflang-target-unresolvable's job.
+      const draft = findingForEvery(
+        pagesBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href),
+        (target) => wrongLanguageDraft(ctx.page, ctx.classify, alt, target, declared),
+      );
       if (draft !== null) drafts.push(draft);
     }
     return drafts.length === 0 ? pass() : findings(...drafts);

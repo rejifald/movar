@@ -337,24 +337,14 @@ The live picker-filter test (test 4) asserts on Movar's DOM signals:
 - `data-movar-hidden` count ≥ `minHiddenLinks`.
 - Each `hiddenSelectors` entry resolved to a node with `display:none` or
   `aria-hidden="true"`.
-- Each `visibleSelectors` entry is **either** visible **or** its picker
-  container has a Movar curtain (`data-movar-curtain` +
-  `data-movar-kind="picker-container"`) immediately preceding an
-  ancestor.
-
-The two-mode tolerance is intentional: `filterPickers` collapses a
-picker container into a chip overlay in strict mode (when no `blocked`
-array is provided and only ≤1 language survives), but in production —
-where `settings.blocked` is always populated — survives stay visible
-with a tooltip. The fixture accepts both because the user-facing
-property ("Movar reacted, the user still has access to the language they
-want") is satisfied either way.
+- Each `visibleSelectors` entry is visible. (The assertion still accepts a
+  curtained picker container, `data-movar-kind="picker-container"`, from when
+  `filterPickers` could replace a whole picker. It no longer does.)
 
 The default-suite picker-filter test
 ([`content-script.spec.ts`](src/offline/content-script.spec.ts)) uses a
 narrower fixture shape and asserts the strict signal directly — `<a
-hreflang="ru">` has `data-movar-hidden` within 5 seconds. No
-two-mode tolerance needed because the fixture is controlled.
+hreflang="ru">` has `data-movar-hidden` within 5 seconds.
 
 ## What these suites are NOT
 

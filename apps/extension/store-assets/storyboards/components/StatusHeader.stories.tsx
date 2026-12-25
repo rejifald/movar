@@ -8,7 +8,7 @@ import { withBrowserMock } from '../../../.storybook/decorators/with-browser-moc
 import { StatusHeader } from '../../../src/entrypoints/popup/StatusHeader';
 import { I18nProvider } from '@movar/i18n';
 import type { HiddenSummary } from '../../../src/lib/messaging';
-import type { PauseState } from '../../../src/lib/pause';
+import type { StandDown } from '../../../src/lib/stand-down';
 
 /**
  * Component showcase for the popup's `StatusHeader` — the redesigned hero that
@@ -35,10 +35,10 @@ const BASE_SETTINGS: MovarSettings = {
   uiLanguage: 'en',
 };
 
-const NOT_PAUSED: PauseState = { paused: false, until: null, indefinite: false };
-
 /** Fixed instant so the paused story reads deterministically. */
 const PAUSED_UNTIL = new Date('2026-06-06T17:30:00').getTime();
+
+const TIMED_PAUSE: StandDown = { reason: 'paused', until: PAUSED_UNTIL, indefinite: false };
 
 const noop = (): void => {
   // stories don't need the toggle to do anything
@@ -74,11 +74,9 @@ function Frame({ locale, children }: { locale: UiLanguage; children: ReactNode }
 function fullProps(over: Partial<Props>): Props {
   return {
     settings: BASE_SETTINGS,
-    pause: NOT_PAUSED,
+    standDown: null,
     hidden: snap(),
-    exempt: false,
     hasPage: true,
-    snoozedUntil: null,
     actions: { onReloadTab: noop, onEnableForSite: noop, onTurnOn: noop, onResumeSite: noop },
     ...over,
   };
@@ -130,13 +128,16 @@ const CASES: { label: string; over: Partial<Props> }[] = [
     label: 'No access — Safari settings guidance (iOS)',
     over: { hidden: null, siteAccess: 'missing', isIOS: true },
   },
-  { label: 'Exempt — site on the allowlist', over: { hidden: null, exempt: true } },
+  {
+    label: 'Exempt — site on the allowlist',
+    over: { hidden: null, standDown: { reason: 'exempt' } },
+  },
   { label: 'No page — non-web tab', over: { hidden: null, hasPage: false } },
   {
     label: 'Paused — until a time',
-    over: { pause: { paused: true, until: PAUSED_UNTIL, indefinite: false } },
+    over: { standDown: TIMED_PAUSE },
   },
-  { label: 'Off — Movar disabled', over: { settings: { ...BASE_SETTINGS, enabled: false } } },
+  { label: 'Off — Movar disabled', over: { standDown: { reason: 'off' } } },
 ];
 
 function Gallery({ locale }: { locale: UiLanguage }) {
@@ -236,22 +237,24 @@ export const NoAccessUkrainian: Story = {
     ),
 };
 
-export const Exempt: Story = { render: () => show({ hidden: null, exempt: true }) };
+export const Exempt: Story = {
+  render: () => show({ hidden: null, standDown: { reason: 'exempt' } }),
+};
 
 export const NonWebTab: Story = { render: () => show({ hidden: null, hasPage: false }) };
 
 // ─── Paused / off ──────────────────────────────────────────────────────────
 
 export const Paused: Story = {
-  render: () => show({ pause: { paused: true, until: PAUSED_UNTIL, indefinite: false } }),
+  render: () => show({ standDown: TIMED_PAUSE }),
 };
 
 export const PausedIndefinitely: Story = {
-  render: () => show({ pause: { paused: true, until: null, indefinite: true } }),
+  render: () => show({ standDown: { reason: 'paused', until: null, indefinite: true } }),
 };
 
 export const Off: Story = {
-  render: () => show({ settings: { ...BASE_SETTINGS, enabled: false } }),
+  render: () => show({ standDown: { reason: 'off' } }),
 };
 
 // ─── Localised variants ────────────────────────────────────────────────────

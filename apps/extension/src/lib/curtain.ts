@@ -30,8 +30,8 @@
  *          for icon legibility. The whole chip is a button — clicking it
  *          invokes the first action. Description copy lives in the
  *          aria-label and the host `title` attribute instead of in the
- *          DOM. Used by replace-mode curtains over picker containers,
- *          where the slot is too narrow for a pill.
+ *          DOM. Used by the replace-mode curtain standing in a hidden
+ *          picker row, where the slot is too narrow for a pill.
  *
  * Both skins render inside an isolated shadow root, so site CSS doesn't
  * leak in.
@@ -69,6 +69,8 @@ import {
 } from '@movar/page-mode/apply';
 import type { PageMode } from '@movar/page-mode/types';
 import { containerBand, duration, easing } from '@movar/theme';
+import { readInline, removeInline, restoreInline } from './inline-style';
+import type { InlineValue } from './inline-style';
 import { CURTAIN_HOST_ATTR as HOST_ATTR } from './movar-markers';
 
 const ARIA_HIDDEN_ATTR = 'aria-hidden';
@@ -177,50 +179,22 @@ interface HostWithHandle extends HTMLElement {
   [HANDLE_KEY]?: CurtainHandle;
 }
 
-interface CoverChildFilter {
+/** One inline property a curtain wrote, and what the site had there. */
+interface InlineOverride {
   el: HTMLElement;
-  value: string;
-  priority: string;
-}
-
-interface InlinePropSnapshot {
-  value: string;
-  priority: string;
+  property: string;
+  was: InlineValue;
 }
 
 interface CoverRestore {
-  positionWasSet: boolean;
-  pointerEventsWasSet: boolean;
   ariaHiddenChildren: HTMLElement[];
-  /** Children whose inline `filter` we overrode. Empty when no childFilter
-   *  was applied (caller passed an empty string). */
-  blurredChildren: CoverChildFilter[];
-  /** Snapshots of the target's pre-attach inline `overflow-x`/`overflow-y`
-   *  LONGHANDS, captured only when we forced overflow:hidden for halo
-   *  clipping. `null` when we didn't touch overflow (no childFilter applied).
-   *  We snapshot the longhands individually rather than reading the
-   *  `overflow` shorthand: `getPropertyValue('overflow')` returns '' whenever
-   *  the site inlined only ONE longhand (e.g. `overflow-y: auto`), so a
-   *  shorthand snapshot would come back empty and revert would then
-   *  `removeProperty('overflow')` — which the CSSOM expands to clearing
-   *  BOTH longhands, permanently losing the site's own overflow-y. */
-  overflowX: InlinePropSnapshot | null;
-  overflowY: InlinePropSnapshot | null;
-  /** Snapshot of the target's pre-attach inline `display`, captured only when we
-   *  promoted a bare inline target to `inline-block` so the overlay had a box to
-   *  fill and clip against. `null` when the target already established a box (the
-   *  common case — every block/flex/grid/inline-block card). */
-  display: InlinePropSnapshot | null;
+  /** Every inline property written on the target and its children, each once. */
+  overrides: InlineOverride[];
   /** Watches `target` for children a site streams in AFTER attach, so they get
    *  the same aria-hidden + inert + blur containment as the initial children.
    *  `null` only transiently while applyCoverSideEffects builds the record;
    *  disconnected by revertCoverSideEffects on detach. */
   observer: MutationObserver | null;
-}
-
-interface ReplaceRestore {
-  inlineDisplay: string;
-  inlineDisplayPriority: string;
 }
 
 /** Dark-mode token bundle — applied either by explicit attribute or by
@@ -788,19 +762,26 @@ function markChildContained(child: HTMLElement, ariaHiddenChildren: HTMLElement[
   ariaHiddenChildren.push(child);
 }
 
-/** Override one child's inline `filter` with the curtain blur, snapshotting the
- *  prior value. Applied via var(--movar-curtain-filter, <default>) so the
- *  hover-peek handler in mountCoverCurtain can swap the var on the target and
- *  re-filter every child in one write — no re-walking the subtree per mouse move. */
-function blurChild(
-  child: HTMLElement,
-  childFilter: string,
-  blurredChildren: CoverChildFilter[],
+/** Write one inline property and record what the site had, so detach can put it
+ *  back. Every inline style a cover curtain sets on a site element goes through
+ *  here, except the hover variable, which is Movar's own. */
+function overrideInline(
+  overrides: InlineOverride[],
+  el: HTMLElement,
+  property: string,
+  value: string,
+  priority = '',
 ): void {
-  const value = child.style.getPropertyValue('filter');
-  const priority = child.style.getPropertyPriority('filter');
-  blurredChildren.push({ el: child, value, priority });
-  child.style.setProperty('filter', `var(${FILTER_VAR}, ${childFilter})`, 'important');
+  overrides.push({ el, property, was: readInline(el, property) });
+  el.style.setProperty(property, value, priority);
+}
+
+/** Override one child's inline `filter` with the curtain blur. Applied via
+ *  var(--movar-curtain-filter, <default>) so the hover-peek handler in
+ *  mountCoverCurtain can swap the var on the target and re-filter every child in
+ *  one write — no re-walking the subtree per mouse move. */
+function blurChild(child: HTMLElement, childFilter: string, overrides: InlineOverride[]): void {
+  overrideInline(overrides, child, 'filter', `var(${FILTER_VAR}, ${childFilter})`, 'important');
 }
 
 /** Contain one direct child of a cover target — the unit of work shared by the
@@ -816,7 +797,7 @@ function blurChild(
 function containCoverChild(child: HTMLElement, childFilter: string, restore: CoverRestore): void {
   if (child.hasAttribute(PRIOR_ARIA_HIDDEN_ATTR)) return;
   markChildContained(child, restore.ariaHiddenChildren);
-  if (childFilter) blurChild(child, childFilter, restore.blurredChildren);
+  if (childFilter) blurChild(child, childFilter, restore.overrides);
 }
 
 /** Contain a node the observer reported as added to the target: skip non-element
@@ -849,9 +830,8 @@ function observeCoverChildren(
 }
 
 /** Promote a bare inline target to `inline-block` so the cover overlay has a real
- *  box to fill and clip against, snapshotting the prior inline `display` for exact
- *  revert. An inline element gives an absolutely-positioned child a degenerate
- *  (0-width) containing block AND ignores `overflow`, so an inset:0 overlay can
+ *  box to fill and clip against. An inline element gives an absolutely-positioned
+ *  child a degenerate (0-width) containing block AND ignores `overflow`, so an inset:0 overlay can
  *  neither fill nor clip it — the pill escapes its target and overlaps its
  *  neighbours. inline-block gives the element a box sized to its own content while
  *  keeping it inline in the surrounding flow. No-op for anything that already
@@ -859,22 +839,13 @@ function observeCoverChildren(
  *  site rule pinning `display: inline`. */
 function promoteInlineTarget(target: HTMLElement, restore: CoverRestore): void {
   if (getComputedStyle(target).display !== 'inline') return;
-  restore.display = {
-    value: target.style.getPropertyValue('display'),
-    priority: target.style.getPropertyPriority('display'),
-  };
-  target.style.setProperty('display', 'inline-block', 'important');
+  overrideInline(restore.overrides, target, 'display', 'inline-block', 'important');
 }
 
 function applyCoverSideEffects(target: HTMLElement, childFilter: string): CoverRestore {
   const restore: CoverRestore = {
-    positionWasSet: false,
-    pointerEventsWasSet: false,
     ariaHiddenChildren: [],
-    blurredChildren: [],
-    overflowX: null,
-    overflowY: null,
-    display: null,
+    overrides: [],
     observer: null,
   };
 
@@ -884,34 +855,24 @@ function applyCoverSideEffects(target: HTMLElement, childFilter: string): CoverR
   promoteInlineTarget(target, restore);
 
   if (getComputedStyle(target).position === 'static') {
-    target.style.setProperty('position', 'relative');
-    restore.positionWasSet = true;
+    overrideInline(restore.overrides, target, 'position', 'relative');
   }
 
   if (!target.style.getPropertyValue('pointer-events')) {
-    target.style.setProperty('pointer-events', 'none');
-    restore.pointerEventsWasSet = true;
+    overrideInline(restore.overrides, target, 'pointer-events', 'none');
   }
 
   // Obscure pass: only force overflow:hidden when a filter is active. `blur(16px)`
   // throws a ~16px halo past each filtered child's box; without clipping, that
   // halo bleeds into neighboring page elements. !important so a site's own
-  // `overflow: visible` (e.g. for tooltips) can't override us. Snapshot and set
+  // `overflow: visible` (e.g. for tooltips) can't override us. Record and set
   // the overflow-x/overflow-y LONGHANDS individually rather than the `overflow`
   // shorthand: the shorthand getter returns '' when the site inlined only one
   // longhand (e.g. `overflow-y: auto`), which would snapshot empty and then,
   // via the shorthand setter, clobber the longhand we never meant to touch.
   if (childFilter) {
-    restore.overflowX = {
-      value: target.style.getPropertyValue('overflow-x'),
-      priority: target.style.getPropertyPriority('overflow-x'),
-    };
-    restore.overflowY = {
-      value: target.style.getPropertyValue('overflow-y'),
-      priority: target.style.getPropertyPriority('overflow-y'),
-    };
-    target.style.setProperty('overflow-x', 'hidden', 'important');
-    target.style.setProperty('overflow-y', 'hidden', 'important');
+    overrideInline(restore.overrides, target, 'overflow-x', 'hidden', 'important');
+    overrideInline(restore.overrides, target, 'overflow-y', 'hidden', 'important');
   }
 
   // Contain every existing child (aria-hidden + inert, plus the blur when a
@@ -948,75 +909,26 @@ function restoreChildContainment(child: HTMLElement): void {
   }
 }
 
-/** Restore one inline style property to exactly its pre-curtain snapshot: put
- *  the site's own value back verbatim (with its original priority) when it
- *  had one inline, else fully remove the property — a blind `removeProperty`
- *  would be a no-op when the site never set it, but would wipe a value the
- *  site DID set once we start snapshotting `null` only for "never touched".
- *  Shared by every {@link revertCoverSideEffects} guard that mirrors an
- *  applyCoverSideEffects snapshot (overflow-x, overflow-y, display) so the
- *  set-or-remove branching lives here once instead of three times over —
- *  pulled out for the same reason as {@link restoreChildContainment}: keeps
- *  revertCoverSideEffects under the complexity bar. */
-function restoreInlineProp(
-  target: HTMLElement,
-  prop: string,
-  snapshot: InlinePropSnapshot | null,
-): void {
-  if (snapshot === null) return;
-  if (snapshot.value) {
-    target.style.setProperty(prop, snapshot.value, snapshot.priority);
-  } else {
-    target.style.removeProperty(prop);
-  }
-}
-
-// Mirror of applyCoverSideEffects — each guard pairs with one set in the
-// apply pass, restoring exactly what we touched. Splitting would untether
-// the apply/revert symmetry that's load-bearing for the restore contract.
+// Mirror of applyCoverSideEffects.
 function revertCoverSideEffects(target: HTMLElement, restore: CoverRestore): void {
   // Stop watching for streamed-in children first — pairs with observeCoverChildren
   // in the apply pass. Children it already contained are reverted by the loops below.
   restore.observer?.disconnect();
-  if (restore.positionWasSet) {
-    target.style.removeProperty('position');
-  }
-  if (restore.pointerEventsWasSet) {
-    target.style.removeProperty('pointer-events');
-  }
   for (const child of restore.ariaHiddenChildren) {
     restoreChildContainment(child);
   }
-  for (const { el, value, priority } of restore.blurredChildren) {
-    if (value) {
-      el.style.setProperty('filter', value, priority);
-    } else {
-      el.style.removeProperty('filter');
-    }
-  }
-  restoreInlineProp(target, 'overflow-x', restore.overflowX);
-  restoreInlineProp(target, 'overflow-y', restore.overflowY);
-  restoreInlineProp(target, 'display', restore.display);
-  // Clean up the hover variable in case detach fires while hovered. Safe to
-  // call even when no childFilter was applied — removeProperty is a no-op.
-  target.style.removeProperty(FILTER_VAR);
+  // Detach can fire while hovered, with the variable still set.
+  removeInline(target, FILTER_VAR);
+  for (const { el, property, was } of restore.overrides) restoreInline(el, property, was);
 }
 
-function applyReplaceSideEffects(target: HTMLElement): ReplaceRestore {
-  const inlineDisplay = target.style.getPropertyValue('display');
-  const inlineDisplayPriority = target.style.getPropertyPriority('display');
-  // Use !important to defeat site stylesheets that set display on the picker
-  // container — same approach as picker.ts hideElement.
+/** Take a replace-mode target out of the flow; returns its own inline `display`. */
+function applyReplaceSideEffects(target: HTMLElement): InlineValue {
+  const was = readInline(target, 'display');
+  // Use !important to defeat site stylesheets that set display on the row —
+  // same approach as concealment.ts hideElement.
   target.style.setProperty('display', 'none', 'important');
-  return { inlineDisplay, inlineDisplayPriority };
-}
-
-function revertReplaceSideEffects(target: HTMLElement, restore: ReplaceRestore): void {
-  if (restore.inlineDisplay) {
-    target.style.setProperty('display', restore.inlineDisplay, restore.inlineDisplayPriority);
-  } else {
-    target.style.removeProperty('display');
-  }
+  return was;
 }
 
 /** Mark a block replace-mode host and floor it at the slot it stands in. The
@@ -1118,13 +1030,13 @@ export function attachCurtain(target: HTMLElement, opts: CurtainOptions): Curtai
 
   let detached = false;
   let coverRestore: CoverRestore | null = null;
-  let replaceRestore: ReplaceRestore | null = null;
+  let replaceRestore: InlineValue | null = null;
 
   function detach(): void {
     if (detached) return;
     detached = true;
     if (coverRestore) revertCoverSideEffects(target, coverRestore);
-    if (replaceRestore) revertReplaceSideEffects(target, replaceRestore);
+    if (replaceRestore) restoreInline(target, 'display', replaceRestore);
     host.remove();
     opts.onDetach?.();
   }

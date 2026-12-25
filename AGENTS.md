@@ -35,7 +35,8 @@ The content-script engine is split so the reusable logic is package-clean:
   page-mode color-scheme singleton. Consumed by both the extension and the diagnostics
   shadow-oracle.
 - **App orchestration** — the DOM-mutating concealment (`content-conceal.ts` →
-  `applyContentFilter`, `picker-filter.ts` → `filterPickers`), the overlays
+  `applyContentFilter`, `picker-filter.ts` → `filterPickers`, both through
+  `concealment.ts`, which owns the undo), the overlays
   (`curtain.ts`/`tooltip.ts`), and the i18n catalog all live in
   [`apps/extension`](apps/extension/AGENTS.md). Don't move these into the model packages.
 

@@ -13,7 +13,7 @@
  * sentence (see `ContentStrings.liveRegion`), not a per-card running total.
  */
 
-const LIVE_ATTR = 'data-movar-live';
+import { LIVE_REGION_ATTR } from './movar-markers';
 
 /** Quiet window before the latest pending message is spoken. Long enough to
  *  coalesce a scroll burst's worth of conceal passes into one announcement. */
@@ -28,7 +28,7 @@ let pending: string | null = null;
 function ensureRegion(): HTMLElement {
   if (region?.isConnected === true) return region;
   const el = document.createElement('div');
-  el.setAttribute(LIVE_ATTR, '');
+  el.setAttribute(LIVE_REGION_ATTR, '');
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
   el.setAttribute('aria-atomic', 'true');

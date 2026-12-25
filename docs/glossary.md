@@ -85,6 +85,13 @@ layers** that run in order on every page; the first that succeeds stops the seco
   marked so Movar does nothing on them (no redirect, no filtering). "Allowlist" is the
   code identifier; "exempt sites" is the UI label. (Movar avoids the words
   whitelist/blacklist.)
+- <a id="stand-down"></a>**Stand down** — Movar doing nothing on a host, for one stated
+  reason: **paused** or **off** (everywhere), turned off **until the next update** from
+  the popup's crash screen, **[exempt](#allowlist)**, or **snoozed** (a timed break on
+  one site). When several hold, the first in that order is the one shown. A stored host
+  covers its subdomains too, whatever the reason. The network rules, the content script,
+  the toolbar button and the popup all take the answer from
+  `apps/extension/src/lib/stand-down.ts`.
 - <a id="correction"></a>**Correction** — One language action Movar applied to a page
   (a redirect or a concealment). The options-page insights section counts them
   ("7 corrections this week").
@@ -135,6 +142,15 @@ reports on sites from the outside rather than fixing them for one user. See
   language preference" is a differential property of _(site × egress IP × header × cookie
   state)_, so one observation proves nothing and the matrix proves whether the header is
   read at all.
+- <a id="response-reading"></a>**Response reading** — One response together with the
+  request that asked for it: which page came back, what language the request asked for, and
+  what language the page declares. A page on its own cannot say whether it is what the site
+  serves by default or only its answer to `Accept-Language: en`.
+- <a id="default-response"></a>**Default response** — The response to a request that stated
+  no language preference and carried no cookies, so the site alone chose the language. The
+  only response a claim about what "loads by default" may rest on, and only at a URL the run
+  was asked to audit: following a declared link to `/en/` is a default request too, and rightly
+  gives English.
 - <a id="vantage"></a>**Vantage** — The network location an observation is made _from_:
   which egress IP, and therefore which country the site thinks you are in. Part of a
   finding's identity — the same rule can legitimately pass from one vantage and fail from
@@ -181,6 +197,14 @@ How blocked content actually gets hidden, and what the user sees.
   like YouTube videos. Its wording is governed by [copy.md](copy.md).
 - <a id="hide"></a>**Hide** — The irreversible conceal mode: `display: none` on the
   card, no overlay.
+- <a id="concealment-record"></a>**Concealment record** — What Movar notes on an element
+  before changing it: the site's own inline `display`, border width, option state or text,
+  kept in `data-movar-original-*` attributes. Undo reads the record instead of guessing, so
+  the page comes back as the site wrote it. Owned by `concealment.ts`.
+- <a id="inserted-stamped"></a>**Inserted / stamped** — The two ways Movar leaves a trace on
+  a page. An **inserted** node is one Movar added (a curtain, a tooltip, the live region, a
+  separator span); a **stamped** element is the site's own, carrying a Movar mark. Only
+  inserted nodes count as Movar's when it decides whether the page has changed.
 - <a id="conceal-mode"></a>**Conceal mode** — The user setting that picks `curtain`
   (blur) or `hide` globally. See [content-filtering-modes.md](content-filtering-modes.md).
 - <a id="content-modification"></a>**Content modification** (`contentModification`) —
@@ -195,21 +219,20 @@ How blocked content actually gets hidden, and what the user sees.
 - <a id="picker-filter"></a>**Picker-filter** — Hiding blocked-language entries inside a
   site's language picker (as opposed to concealing content cards). What marks the gap
   depends on the picker's [layout](#picker-layout): a chip in the hidden row for a list,
-  a hover tooltip on the survivors for an inline strip.
+  a hover tooltip on the survivors for an inline strip, the option's own label for a
+  native `<select>`.
 - <a id="picker-layout"></a>**Picker layout** — Whether a picker is a `list` (an ARIA
   listbox/menu — a dropdown of stacked `role="option"` rows, like bigfive-test.com's), an
   `inline` strip (`UA | RU | EN` in a header), or `native` (a real `<select>`). A list has
   a row where the removed entry used to be, so Movar marks it there; a strip has no such
   slot, and a hover tooltip over a list's rows would cover the very options the visitor is
-  reading. A `native` picker's entries can carry nothing at all — the browser draws its
-  popup outside the document — so Movar stands a [badge](#picker-badge) beside the control
-  instead.
-- <a id="picker-badge"></a>**Picker badge** — The mark Movar leaves beside a native
-  `<select>` whose entries it cannot mark: a curtain in `badge` mode, floating next to the
-  control and deliberately inert — appended to `<body>` rather than the site's tree, with
-  `pointer-events: none`, `aria-hidden`, and no tab stop, so it can neither take a click,
-  shift the layout, nor add a keyboard stop. Hovering or focusing the control expands it
-  to its label and opens the tooltip that carries the hidden languages and the way back.
+  reading. A `native` picker's entries can hold no element — the browser draws its popup
+  outside the document — but they hold text, so Movar [marks the option](#marked-option)
+  itself.
+- <a id="marked-option"></a>**Marked option** — A blocked entry of a native `<select>`,
+  concealed where it stands: disabled, so it can't be chosen, and relabelled
+  «Мовар: приховано» ("Movar: hidden"). It stays in the list, so the site's own indexes
+  into it still hold, and nothing is added to the page.
 - <a id="active-picker"></a>**Active picker / active language** — The option currently
   selected in a site's picker. It's the most reliable signal of what language the site
   is actually serving, because the picker state and the rendered content are set

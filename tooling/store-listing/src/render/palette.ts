@@ -11,7 +11,7 @@ export interface TonePalette {
   ground: string;
   /** Headline. */
   ink: string;
-  /** The name beside the bird: umber on a light ground, cream on a dark one. */
+  /** The name beside the bird: near black on a light ground, near white on a dark one. */
   brandInk: string;
   /** CTA pill fill / label. */
   ctaFill: string;

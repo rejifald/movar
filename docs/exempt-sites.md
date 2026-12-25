@@ -51,8 +51,9 @@ the allowlist on every read and before every write. Legacy or hand-edited
 
 ## Where it takes effect (and when)
 
-Two runtime consumers read the same normalised `settings.allowlist`, so they
-always agree for a given host and its subdomains:
+Being exempt is one of the reasons Movar [stands down](glossary.md#stand-down) on
+a host. Two runtime consumers get it from the same module (`lib/stand-down.ts`),
+so they always agree for a given host and its subdomains:
 
 - **Content script** (`content-runtime.ts`) — bails at load for an exempt host,
   so nothing is switched or concealed.

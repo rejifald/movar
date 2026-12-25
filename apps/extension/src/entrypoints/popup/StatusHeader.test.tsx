@@ -5,13 +5,11 @@ import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import { messagesEn } from '@movar/i18n';
 import type { HiddenSummary } from '../../lib/messaging';
-import type { PauseState } from '../../lib/pause';
+import type { StandDown } from '../../lib/stand-down';
 import { resolveHero, StatusHeader } from './StatusHeader';
-import type { HeroActions, StatusHeaderProps } from './StatusHeader';
+import type { HeroActions, HeroState, StatusHeaderProps } from './StatusHeader';
 
 afterEach(cleanup);
-
-const NOT_PAUSED: PauseState = { paused: false, until: null, indefinite: false };
 
 function settings(overrides: Partial<MovarSettings> = {}): MovarSettings {
   return { ...defaultSettings, ...overrides };
@@ -43,11 +41,9 @@ function noopActions(overrides: Partial<HeroActions> = {}): HeroActions {
 function renderHeader(overrides: Partial<StatusHeaderProps> = {}) {
   const props: StatusHeaderProps = {
     settings: settings(),
-    pause: NOT_PAUSED,
+    standDown: null,
     hidden: hiddenSummary(),
-    exempt: false,
     hasPage: true,
-    snoozedUntil: null,
     actions: noopActions(),
     ...overrides,
   };
@@ -57,66 +53,56 @@ function renderHeader(overrides: Partial<StatusHeaderProps> = {}) {
 
 // ─── resolveHero (the pure dispatch) ──────────────────────────────────────
 describe('resolveHero', () => {
-  it('prefers exempt over everything', () => {
-    expect(resolveHero(hiddenSummary(), true, true, settings())).toEqual({
-      kind: 'exempt',
-      untilUpdate: false,
-    });
-  });
-
-  it('carries untilUpdate through when the exemption came from the crash screen', () => {
-    expect(resolveHero(hiddenSummary(), true, true, settings(), null, true)).toEqual({
-      kind: 'exempt',
-      untilUpdate: true,
-    });
+  it.each<[StandDown, HeroState]>([
+    [{ reason: 'off' }, { kind: 'off' }],
+    [
+      { reason: 'paused', until: 42_000, indefinite: false },
+      { kind: 'paused', until: 42_000, indefinite: false },
+    ],
+    [{ reason: 'exempt' }, { kind: 'exempt', untilUpdate: false }],
+    [{ reason: 'until-update' }, { kind: 'exempt', untilUpdate: true }],
+    [
+      { reason: 'snoozed', until: 42_000 },
+      { kind: 'snoozed', until: 42_000 },
+    ],
+  ])('states the reason Movar stands down, over the page-content read: %j', (reason, hero) => {
+    // A blocked page: without the reason this would be the `blocked` hero.
+    expect(resolveHero(reason, hiddenSummary({ pageLang: 'ru' }), true, settings())).toEqual(hero);
   });
 
   it('reports noPage on a non-web tab (no URL, no content-script answer)', () => {
-    expect(resolveHero(null, false, false, settings())).toEqual({ kind: 'noPage' });
+    expect(resolveHero(null, null, false, settings())).toEqual({ kind: 'noPage' });
   });
 
   it('reports reload when no content script answered', () => {
-    expect(resolveHero(null, false, true, settings())).toEqual({ kind: 'reload' });
+    expect(resolveHero(null, null, true, settings())).toEqual({ kind: 'reload' });
   });
 
   it('reports hiding when something is concealed', () => {
-    expect(resolveHero(hiddenSummary({ languages: ['ru'] }), false, true, settings())).toEqual({
+    expect(resolveHero(null, hiddenSummary({ languages: ['ru'] }), true, settings())).toEqual({
       kind: 'hiding',
       languages: ['ru'],
     });
   });
 
   it('classifies a blocked page language', () => {
-    const hero = resolveHero(hiddenSummary({ pageLang: 'ru' }), false, true, settings());
+    const hero = resolveHero(null, hiddenSummary({ pageLang: 'ru' }), true, settings());
     expect(hero).toEqual({ kind: 'blocked', language: 'ru' });
   });
 
   it('classifies a served (preferred) page language', () => {
-    const hero = resolveHero(hiddenSummary({ pageLang: 'uk' }), false, true, settings());
+    const hero = resolveHero(null, hiddenSummary({ pageLang: 'uk' }), true, settings());
     expect(hero).toEqual({ kind: 'served', language: 'uk' });
   });
 
   it('falls through to clean for an unblocked, non-preferred language', () => {
-    const hero = resolveHero(hiddenSummary({ pageLang: 'fr' }), false, true, settings());
+    const hero = resolveHero(null, hiddenSummary({ pageLang: 'fr' }), true, settings());
     expect(hero).toEqual({ kind: 'clean' });
   });
 
   it('is clean when the page language is unknown', () => {
-    const hero = resolveHero(hiddenSummary({ pageLang: null }), false, true, settings());
+    const hero = resolveHero(null, hiddenSummary({ pageLang: null }), true, settings());
     expect(hero).toEqual({ kind: 'clean' });
-  });
-
-  it('reports snoozed (outranking the page-content read) when the host is snoozed', () => {
-    // A blocked page that is also snoozed shows the snoozed hero, not blocked.
-    const hero = resolveHero(hiddenSummary({ pageLang: 'ru' }), false, true, settings(), 42_000);
-    expect(hero).toEqual({ kind: 'snoozed', until: 42_000 });
-  });
-
-  it('still prefers exempt over snoozed', () => {
-    expect(resolveHero(hiddenSummary(), true, true, settings(), 42_000)).toEqual({
-      kind: 'exempt',
-      untilUpdate: false,
-    });
   });
 });
 
@@ -125,7 +111,7 @@ describe('StatusHeader', () => {
   describe('off state', () => {
     it('shows the off hero with a "turn on" CTA and no priority chain', async () => {
       const onTurnOn = vi.fn();
-      renderHeader({ settings: settings({ enabled: false }), actions: noopActions({ onTurnOn }) });
+      renderHeader({ standDown: { reason: 'off' }, actions: noopActions({ onTurnOn }) });
 
       expect(screen.getByText(messagesEn.offTitle)).toBeTruthy();
       expect(screen.getByText(messagesEn.offMessage)).toBeTruthy();
@@ -140,20 +126,20 @@ describe('StatusHeader', () => {
 
   describe('paused state', () => {
     it('renders the indefinite-pause subtitle', () => {
-      renderHeader({ pause: { paused: true, until: null, indefinite: true } });
+      renderHeader({ standDown: { reason: 'paused', until: null, indefinite: true } });
       expect(screen.getByText(messagesEn.pausedTitle)).toBeTruthy();
       expect(screen.getByText(messagesEn.pausedIndefinitely)).toBeTruthy();
     });
 
     it('renders a "no scheduled end" subtitle when paused without an until', () => {
       // paused but not indefinite and no `until` — the defensive third branch.
-      renderHeader({ pause: { paused: true, until: null, indefinite: false } });
+      renderHeader({ standDown: { reason: 'paused', until: null, indefinite: false } });
       expect(screen.getByText(messagesEn.pausedNoEnd)).toBeTruthy();
     });
 
     it('renders a localised "until <date>" subtitle for a timed pause', () => {
       const until = Date.parse('2099-01-02T03:04:00Z');
-      renderHeader({ pause: { paused: true, until, indefinite: false } });
+      renderHeader({ standDown: { reason: 'paused', until, indefinite: false } });
       const expected = messagesEn.pausedUntilDate(new Date(until).toLocaleString('en'));
       expect(screen.getByText(expected)).toBeTruthy();
     });
@@ -163,7 +149,10 @@ describe('StatusHeader', () => {
     it('snoozed: shows the snoozed copy, a localised "until" subtitle, and a "resume now" CTA', async () => {
       const onResumeSite = vi.fn();
       const until = Date.parse('2099-01-02T03:04:00Z');
-      renderHeader({ snoozedUntil: until, actions: noopActions({ onResumeSite }) });
+      renderHeader({
+        standDown: { reason: 'snoozed', until },
+        actions: noopActions({ onResumeSite }),
+      });
 
       expect(screen.getByText(messagesEn.pageStatus.snoozedTitle)).toBeTruthy();
       expect(
@@ -178,7 +167,7 @@ describe('StatusHeader', () => {
 
     it('exempt: shows the exempt copy and an "enable for site" CTA', async () => {
       const onEnableForSite = vi.fn();
-      renderHeader({ exempt: true, actions: noopActions({ onEnableForSite }) });
+      renderHeader({ standDown: { reason: 'exempt' }, actions: noopActions({ onEnableForSite }) });
 
       expect(screen.getByText(messagesEn.pageStatus.exemptTitle)).toBeTruthy();
       expect(screen.getByText(messagesEn.pageStatus.exemptDetail)).toBeTruthy();
@@ -189,7 +178,7 @@ describe('StatusHeader', () => {
     });
 
     it('exempt via crash-screen disable: shows the until-update detail instead', () => {
-      renderHeader({ exempt: true, disabledUntilUpdate: true });
+      renderHeader({ standDown: { reason: 'until-update' } });
 
       expect(screen.getByText(messagesEn.pageStatus.exemptTitle)).toBeTruthy();
       expect(screen.getByText(messagesEn.pageStatus.exemptUntilUpdateDetail)).toBeTruthy();

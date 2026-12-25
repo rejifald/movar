@@ -304,7 +304,7 @@ describe('pause listener', () => {
       concealMode: 'hide' as const,
     };
     const live = { current: settings };
-    runtime.installPauseListener(live);
+    runtime.installStandDownListener(live);
 
     // Baseline: on an active tab applyOnce runs the conceal facade.
     await runtime.applyOnce(settings);
@@ -347,7 +347,7 @@ describe('snooze listener', () => {
       concealMode: 'hide' as const,
     };
     const live = { current: settings };
-    runtime.installSnoozeListener(live);
+    runtime.installStandDownListener(live);
 
     // Baseline: the host isn't snoozed, so applyOnce conceals.
     await runtime.applyOnce(settings);

@@ -298,8 +298,11 @@ function answersFor(page: Locator, target: Locator, claimed: ReadonlySet<string>
 }
 
 /**
- * The collected page a declared href resolves to, or `null` when the audit
- * never collected it. Never fetches — `null` means "not in this evidence".
+ * Every collected page at the location a declared href names, in collection
+ * order; empty when the audit never collected one. Never fetches — empty means
+ * "not in this evidence". One location holds several pages when its URL
+ * answered differently to different requests: `pagesBehindLink` in
+ * `./response-reading` says which of them following the link gives.
  *
  * When the declaring page {@link claimedOrigins | claims an origin} and the
  * href names a different host, no build path answers for it. Matching on the
@@ -314,21 +317,32 @@ function answersFor(page: Locator, target: Locator, claimed: ReadonlySet<string>
  * The href is read through {@link declaredLocator}, so it resolves against the
  * declaring page whether that page carries a URL or a build path.
  */
+export function targetPages(
+  pages: readonly PageEvidence[],
+  from: PageEvidence,
+  href: string,
+): readonly PageEvidence[] {
+  const target = declaredLocator(from, href);
+  if (target === null) return [];
+  const claimed = target.host === null ? NO_ORIGINS : claimedOrigins(from);
+  return pages.filter((page) => {
+    const locator = locatorOf(page);
+    if (locator === null || !sameLocation(locator, target)) return false;
+    return answersFor(locator, target, claimed);
+  });
+}
+
+/**
+ * The first collected page at a declared href's location, or `null`. Enough to
+ * ask whether the target was collected, or where it is. A rule that reads what
+ * the page **says** must ask `pagesBehindLink` instead.
+ */
 export function resolveTargetPage(
   pages: readonly PageEvidence[],
   from: PageEvidence,
   href: string,
 ): PageEvidence | null {
-  const target = declaredLocator(from, href);
-  if (target === null) return null;
-  const claimed = target.host === null ? NO_ORIGINS : claimedOrigins(from);
-  for (const page of pages) {
-    const locator = locatorOf(page);
-    if (locator === null || !sameLocation(locator, target)) continue;
-    if (!answersFor(locator, target, claimed)) continue;
-    return page;
-  }
-  return null;
+  return targetPages(pages, from, href)[0] ?? null;
 }
 
 /** Did a declared href resolve to something the audit actually collected? */

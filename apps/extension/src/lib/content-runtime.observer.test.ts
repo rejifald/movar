@@ -45,13 +45,22 @@ describe('createDebouncedApplyScheduler', () => {
 
   it('does NOT schedule for an in-place hide (no added nodes, only a marker attr)', () => {
     // Movar's hide path sets display:none + data-movar-hidden on a *site* node —
-    // an attribute mutation, surfaced here as a record with no added nodes.
+    // an attribute mutation, so a batch it shares holds no added nodes.
     const apply = vi.fn();
     const onMutations = createDebouncedApplyScheduler(apply);
 
-    onMutations([record([el(HIDDEN_ATTR)]), record([])]);
+    onMutations([record([]), record([])]);
     vi.advanceTimersByTime(MUTATION_DEBOUNCE_MS * 4);
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it('schedules when the site adds an element back with a Movar stamp still on it', () => {
+    const apply = vi.fn();
+    const onMutations = createDebouncedApplyScheduler(apply);
+
+    onMutations([record([el(HIDDEN_ATTR)])]);
+    vi.advanceTimersByTime(MUTATION_DEBOUNCE_MS);
+    expect(apply).toHaveBeenCalledTimes(1);
   });
 
   it('still schedules when a page node arrives alongside Movar nodes', () => {

@@ -16,11 +16,6 @@ import {
 } from '../lib/dnr';
 import {
   clearDisabledUntilUpdateHosts,
-  getDisabledUntilUpdateHosts,
-  getPauseState,
-  getSnoozedHosts,
-  onPauseChange,
-  onSnoozeChange,
   RESUME_ALARM,
   resume,
   resumeIfExpired,
@@ -28,6 +23,7 @@ import {
   storeSnooze,
   sweepExpiredSnoozes,
 } from '../lib/pause';
+import { excludedHosts, onStandDownChange, readStandDown, standDownFor } from '../lib/stand-down';
 import { getSettings, isSettingsChange, onSettingsChange } from '../lib/settings';
 import {
   initialiseSettings,
@@ -102,23 +98,17 @@ async function syncUninstallUrl(): Promise<void> {
   }
 }
 
-/** Recompute the DNR rules from current settings + pause + per-site snooze +
- *  crash-screen disables. */
+/** Recompute the DNR rules from the current settings and every stored reason to
+ *  stand down. */
 async function resync(): Promise<void> {
-  // Independent reads — fetch settings, pause, snoozed hosts, and
-  // crash-disabled hosts concurrently.
-  const [settings, { paused }, snoozed, disabledUntilUpdate] = await Promise.all([
-    getSettings(),
-    getPauseState(),
-    getSnoozedHosts(),
-    getDisabledUntilUpdateHosts(),
-  ]);
-  const temporarilyExcludedHosts = [...snoozed.map((s) => s.host), ...disabledUntilUpdate];
+  const state = await readStandDown();
+  const isActive = standDownFor(state, null) === null;
+  const excluded = excludedHosts(state);
   // Both rules read the same inputs so they always tell the same story about
   // whether Movar is active; sequential because each updateDynamicRules call
   // must replace its own rule id atomically, not race the other's sweep.
-  await syncAcceptLanguageRule(settings, !paused, temporarilyExcludedHosts);
-  await syncGoogleSearchRedirectRule(settings, !paused, temporarilyExcludedHosts);
+  await syncAcceptLanguageRule(state.settings, isActive, excluded);
+  await syncGoogleSearchRedirectRule(state.settings, isActive, excluded);
 }
 
 /** Every locale's curtain strings live here, not in the always-on content
@@ -265,8 +255,8 @@ export default defineBackground({
     // doesn't pay the parse on the content script's critical path.
     registerWorkerMessageHandler();
     // Toolbar-icon plumbing: the content-script concealment push and the
-    // one-time badge colour now; the tab + settings/pause/snooze listeners that
-    // keep each tab's icon in sync are registered below.
+    // one-time badge colour now; the tab + stand-down listeners that keep each
+    // tab's icon in sync are registered below.
     registerHiddenPushHandler();
     void initBadgeStyle();
     void warmFranc();
@@ -286,8 +276,8 @@ export default defineBackground({
       await resync();
       // Self-heal expired per-site snoozes whose sweep alarm was dropped while
       // the SW slept (same hazard as resumeIfExpired for the global pause). Runs
-      // AFTER resync — resync already excludes only LIVE snoozes (getSnoozedHosts
-      // filters expired on read), so the sweep is pure storage/alarm cleanup.
+      // AFTER resync — resync already excludes only LIVE snoozes (expired ones
+      // are dropped on read), so the sweep is pure storage/alarm cleanup.
       await sweepExpiredSnoozes();
       // Safari only: fold any host-app settings change (made while the worker
       // slept) in from the shared App Group, or seed it on first run. Queued
@@ -331,23 +321,16 @@ export default defineBackground({
       void syncFromNative();
     });
 
-    onSettingsChange(() => {
+    // Any settings change included: the rules carry the language order too.
+    onStandDownChange(() => {
       void resync();
+      void refreshActiveTabs();
+    });
+    onSettingsChange(() => {
       // Mirror the change out to the host app's App Group (Safari).
       void syncToNative();
-      // enabled / allowlist changes flip the icon (off ↔ active ↔ exempt).
-      void refreshActiveTabs();
       // The UI language is a setting, and it picks the uninstall page's locale.
       void syncUninstallUrl();
-    });
-    onPauseChange(() => {
-      void resync();
-      void refreshActiveTabs();
-    });
-    // A host snoozed or resumed → re-apply the DNR rule (exclude / re-include it).
-    onSnoozeChange(() => {
-      void resync();
-      void refreshActiveTabs();
     });
 
     // Per-tab toolbar icon: repaint on tab switch, and when a page finishes

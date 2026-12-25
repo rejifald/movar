@@ -6,13 +6,7 @@ import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import type { SnippetVerdict } from '@movar/lang-detect';
 import { findLanguagePickers } from '@movar/lang-pickers/extract';
-import {
-  ORIGINAL_DISPLAY_ATTR,
-  ORIGINAL_DISPLAY_PRIORITY_ATTR,
-  ORIGINAL_TEXT_ATTR,
-  RESTORED_ATTR,
-  TEXT_DIVIDER_KIND,
-} from '@movar/lang-pickers/types';
+import { RESTORED_ATTR } from '@movar/lang-pickers/types';
 import type { PageContentModel } from '@movar/page-content/types';
 import { YOUTUBE_EXTRACTOR } from '@movar/page-content/youtube';
 import {
@@ -188,6 +182,35 @@ describe('applyContentModification — language pickers', () => {
 // ─── applyContentModification — content-card path ─────────────────────────
 
 describe('applyContentModification — content cards', () => {
+  it('stores "Hide all" pressed on a card the mode switch curtained', async () => {
+    const presenter = await testPresenter();
+    try {
+      document.body.innerHTML = ytCard('Всё, что нужно знать о тестировании');
+      const tick = { pageLang: 'uk', target: 'uk', pickers: [] };
+      spySendMessage().mockResolvedValue([{ language: 'ru', margin: 1, rung: 1 }]);
+      await applyContentModification({
+        ...tick,
+        settings: settingsWith({ concealMode: 'hide' }),
+        model: youtubeModel(),
+      });
+      const onHideAll = vi.fn();
+      await applyContentModification({
+        ...tick,
+        settings: settingsWith({ concealMode: 'curtain' }),
+        model: youtubeModel(),
+        presenter,
+        onHideAll,
+      });
+
+      const shadow = document.querySelector(`[${CURTAIN_ATTR}]`)!.shadowRoot!;
+      [...shadow.querySelectorAll('button')].find((b) => b.textContent === 'Hide all')!.click();
+
+      expect(onHideAll).toHaveBeenCalledTimes(1);
+    } finally {
+      presenter.teardown();
+    }
+  });
+
   it('gates the content filter to profiled codes — a profile-less target (de) is not over-concealed (#125)', async () => {
     // A Latin diaspora target (`de`) in priority: the redirect layer is
     // multi-target, but the detector ships no `de` profile, so the content
@@ -381,6 +404,35 @@ describe('applyContentModification — content cards', () => {
 // ─── teardownContentModification ──────────────────────────────────────────
 
 describe('teardownContentModification', () => {
+  it.each(['curtain', 'hide'] as const)(
+    'leaves an option exactly as the site had it, its own disabled and display included (%s)',
+    async (concealMode) => {
+      const presenter = await testPresenter();
+      try {
+        document.body.innerHTML =
+          '<select id="lang"><option value="uk">Українська</option>' +
+          '<option value="ru" disabled="disabled" hidden="hidden" style="display: block;">Русский</option>' +
+          '<option value="en">English</option></select>';
+        const before = document.body.innerHTML;
+        await applyContentModification({
+          settings: settingsWith({ concealMode }),
+          pageLang: 'uk',
+          target: 'uk',
+          pickers: findLanguagePickers(),
+          model: null,
+          presenter,
+        });
+        expect(document.body.innerHTML).not.toBe(before);
+
+        teardownContentModification(presenter);
+
+        expect(document.body.innerHTML).toBe(before);
+      } finally {
+        presenter.teardown();
+      }
+    },
+  );
+
   it('removes a blur curtain attached by the content path', async () => {
     const presenter = await testPresenter();
     try {
@@ -409,9 +461,9 @@ describe('teardownContentModification', () => {
     }
   });
 
-  it('un-hides a display:none link and restores HTMLOptionElement.hidden', () => {
-    // Two HIDDEN_ATTR shapes the picker filter produces: an inline-styled link
-    // and an <option hidden> inside a <select> switcher.
+  it('un-hides what a build that recorded nothing left hidden', () => {
+    // The stamp alone, as an older version wrote it: on an inline-styled link,
+    // and on an <option hidden> inside a <select> switcher.
     document.body.innerHTML = `
       <a id="ru-link" ${HIDDEN_ATTR}="x" style="display: none;">RU</a>
       <select><option id="ru-opt" ${HIDDEN_ATTR}="x">Русский</option></select>`;
@@ -425,126 +477,6 @@ describe('teardownContentModification', () => {
     expect(link.style.display).toBe('');
     expect(opt.hasAttribute(HIDDEN_ATTR)).toBe(false);
     expect(opt.hidden).toBe(false);
-  });
-
-  it("restores a link's own inline display (and !important priority) from the ORIGINAL_DISPLAY snapshot (#300)", () => {
-    // hideElement (picker-filter.ts) stamps ORIGINAL_DISPLAY_ATTR /
-    // ORIGINAL_DISPLAY_PRIORITY_ATTR before hard-hiding an element that
-    // already had its own inline display. The global sweep must read that
-    // snapshot back instead of blindly clearing `display`, or a picker link
-    // hidden then revealed via this teardown path loses its original layout.
-    document.body.innerHTML = `
-      <a id="ru-link" ${HIDDEN_ATTR}="x" style="display: none !important"
-         ${ORIGINAL_DISPLAY_ATTR}="inline-flex" ${ORIGINAL_DISPLAY_PRIORITY_ATTR}="important">RU</a>`;
-
-    teardownContentModification();
-
-    const link = document.querySelector<HTMLElement>('#ru-link')!;
-    expect(link.style.getPropertyValue('display')).toBe('inline-flex');
-    expect(link.style.getPropertyPriority('display')).toBe('important');
-    expect(link.hasAttribute(ORIGINAL_DISPLAY_ATTR)).toBe(false);
-    expect(link.hasAttribute(ORIGINAL_DISPLAY_PRIORITY_ATTR)).toBe(false);
-  });
-
-  it('still fully clears display when the ORIGINAL_DISPLAY snapshot records an empty value', () => {
-    // The element had NO inline display before hideElement touched it, so the
-    // snapshot attrs are present but empty — teardown must still fall back to
-    // removeProperty (not setProperty('display', '', ...)) and drop the
-    // now-empty snapshot attrs.
-    document.body.innerHTML = `
-      <a id="ru-link" ${HIDDEN_ATTR}="x" style="display: none"
-         ${ORIGINAL_DISPLAY_ATTR}="" ${ORIGINAL_DISPLAY_PRIORITY_ATTR}="">RU</a>`;
-
-    teardownContentModification();
-
-    const link = document.querySelector<HTMLElement>('#ru-link')!;
-    expect(link.style.getPropertyValue('display')).toBe('');
-    expect(link.hasAttribute(ORIGINAL_DISPLAY_ATTR)).toBe(false);
-    expect(link.hasAttribute(ORIGINAL_DISPLAY_PRIORITY_ATTR)).toBe(false);
-  });
-
-  it('restores a separator border zeroed by hideOrphanEdgeBorders', () => {
-    // The survivor-side mutation the HIDDEN_ATTR sweep can never reach: this
-    // element was NOT hidden, only stripped of the `|` border it drew against
-    // a neighbour that went away. Its own inline `2px` must come back.
-    document.body.innerHTML = `
-      <span id="ua" style="border-right-width: 0px !important"
-            data-movar-original-border-right="2px"
-            data-movar-original-border-right-priority="">UA</span>`;
-
-    teardownContentModification();
-
-    const ua = document.querySelector<HTMLElement>('#ua')!;
-    expect(ua.style.getPropertyValue('border-right-width')).toBe('2px');
-    expect(ua.hasAttribute('data-movar-original-border-right')).toBe(false);
-    expect(ua.hasAttribute('data-movar-original-border-right-priority')).toBe(false);
-  });
-
-  it('restores a border whose priority attribute went missing', () => {
-    // Component frameworks re-serialize attributes on re-render and can drop
-    // one half of the snapshot pair. The value attribute alone is enough:
-    // the missing priority falls back to "no priority" rather than throwing.
-    document.body.innerHTML = `
-      <span id="ua" style="border-right-width: 0px !important"
-            data-movar-original-border-right="2px">UA</span>`;
-
-    teardownContentModification();
-
-    const ua = document.querySelector<HTMLElement>('#ua')!;
-    expect(ua.style.getPropertyValue('border-right-width')).toBe('2px');
-    expect(ua.style.getPropertyPriority('border-right-width')).toBe('');
-  });
-
-  it('clears the border property entirely when the survivor had no inline border of its own', () => {
-    // The usual case: the `|` came from the site's stylesheet, so the
-    // snapshot is empty and teardown must removeProperty rather than leave a
-    // zero-width inline override behind.
-    document.body.innerHTML = `
-      <span id="ua" style="border-right-width: 0px !important"
-            data-movar-original-border-right=""
-            data-movar-original-border-right-priority="">UA</span>`;
-
-    teardownContentModification();
-
-    const ua = document.querySelector<HTMLElement>('#ua')!;
-    expect(ua.style.getPropertyValue('border-right-width')).toBe('');
-    expect(ua.hasAttribute('data-movar-original-border-right')).toBe(false);
-  });
-
-  it('restores in-place text mutations from ORIGINAL_TEXT_ATTR verbatim', () => {
-    // trimOrphanSeparators rewrites a shared text node ("UA  |  " → "UA") and
-    // stashes the original; teardown must put the verbatim text back.
-    document.body.innerHTML = `<span id="label" ${ORIGINAL_TEXT_ATTR}="UA  |  ">UA</span>`;
-    teardownContentModification();
-    const label = document.querySelector<HTMLElement>('#label')!;
-    expect(label.textContent).toBe('UA  |  ');
-    expect(label.hasAttribute(ORIGINAL_TEXT_ATTR)).toBe(false);
-  });
-
-  it('replaces a text-divider marker span with the original separator text node', () => {
-    // text-divider wrapper spans are structural — teardown swaps the whole
-    // element back for a plain text node holding the original separator.
-    document.body.innerHTML =
-      `<div id="host"><span id="div" data-movar-kind="${TEXT_DIVIDER_KIND}" ` +
-      `${ORIGINAL_TEXT_ATTR}=" | ">x</span></div>`;
-    teardownContentModification();
-    const host = document.querySelector<HTMLElement>('#host')!;
-    // The span is gone, replaced by a text node carrying the separator.
-    expect(host.querySelector('#div')).toBeNull();
-    expect(host.textContent).toBe(' | ');
-  });
-
-  it('treats an empty stashed ORIGINAL_TEXT value as the original (restores to empty)', () => {
-    // Edge of the restore branch: a present-but-empty marker is a real value
-    // (the original text was ""), so teardown writes the empty string back and
-    // strips the marker — it must not throw or skip the sweep.
-    document.body.innerHTML = `<span id="label" ${ORIGINAL_TEXT_ATTR}="">UA</span>`;
-    expect(() => {
-      teardownContentModification();
-    }).not.toThrow();
-    const label = document.querySelector<HTMLElement>('#label')!;
-    expect(label.textContent).toBe('');
-    expect(label.hasAttribute(ORIGINAL_TEXT_ATTR)).toBe(false);
   });
 
   it('clears per-picker RESTORED_ATTR markers (global sweep outranks per-picker restore)', () => {

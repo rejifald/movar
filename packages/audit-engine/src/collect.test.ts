@@ -69,6 +69,16 @@ describe('collectMatrix', () => {
     );
   });
 
+  it('records the URL it was asked to audit, not where that redirected', async () => {
+    const reply = ok(HTML, {
+      finalUrl: 'https://example.com/uk/',
+      redirectChain: [{ url: BASE.url, status: 302, location: 'https://example.com/uk/' }],
+    });
+    const evidence = await collectMatrix({ ...BASE, probe: always(reply).impl });
+    expect(evidence.pages.map((page) => page.url)).toEqual(['https://example.com/uk/']);
+    expect(evidence.source).toMatchObject({ requestedUrls: [BASE.url] });
+  });
+
   it('links each probe to the page its body produced', async () => {
     const evidence = await collectMatrix({ ...BASE, probe: always(ok(HTML)).impl });
     const probes = evidence.source.kind === 'network' ? evidence.source.probes : [];

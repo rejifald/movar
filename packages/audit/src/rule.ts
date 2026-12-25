@@ -68,7 +68,7 @@ export function notApplicable(reason: string): RuleOutcome {
 }
 
 /** Report one or more findings. */
-export function findings(...drafts: FindingDraft[]): RuleOutcome {
+export function findings(drafts: readonly FindingDraft[]): RuleOutcome {
   return { status: 'findings', findings: drafts };
 }
 

@@ -37,6 +37,7 @@ import type { Classifier, ClassifiedText } from '../classifier';
 import type { HeadTextField, HeadTextSample, PageEvidence, TextNodeSample } from '../evidence';
 import type { ClassifiedFindingDraft, EvidenceRef } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
+import { quoted } from '../quote';
 import type { CoreRule, RuleContext, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import type { ClassifiedHeadText, ClassifiedSample } from '../text-samples';
@@ -160,7 +161,7 @@ const contentLanguageMixed: CoreRule<'page'> = {
           };
         },
       );
-      return findings(...drafts);
+      return findings(drafts);
     });
   },
 };
@@ -184,14 +185,16 @@ const contentContradictsDeclaration: CoreRule<'page'> = {
       if (dominant.members.length / classified.length < DOMINANT_LANGUAGE_SHARE) return pass();
 
       const denominator = textNodeDenominator(ctx.page, dominant.members.length);
-      return findings({
-        grounding: CLASSIFIED,
-        verdict: OBSERVATION,
-        subject: subjectOf(ctx.page, dominant.members[0]?.sample.nodePath),
-        evidence: [pageRef(ctx.page), ...citedNodes(ctx.page, dominant.members)],
-        summary: `${dominant.language} is the largest classified share of this page — ${denominator.matched} of ${denominator.examined} text nodes, and ${dominant.members.length} of the ${classified.length} that classified at all — where the page declares ${declared}; core/lang-contradicts-url and core/lang-contradicts-picker own the declaration-grounded verdict.`,
-        denominator,
-      });
+      return findings([
+        {
+          grounding: CLASSIFIED,
+          verdict: OBSERVATION,
+          subject: subjectOf(ctx.page, dominant.members[0]?.sample.nodePath),
+          evidence: [pageRef(ctx.page), ...citedNodes(ctx.page, dominant.members)],
+          summary: `${dominant.language} is the largest classified share of this page — ${denominator.matched} of ${denominator.examined} text nodes, and ${dominant.members.length} of the ${classified.length} that classified at all — where the page declares ${declared}; core/lang-contradicts-url and core/lang-contradicts-picker own the declaration-grounded verdict.`,
+          denominator,
+        },
+      ]);
     });
   },
 };
@@ -242,17 +245,21 @@ const contentChromeUntranslated: CoreRule<'page'> = {
     if (chromeVerdict.language === bodyVerdict.language) return pass();
 
     const denominator = textNodeDenominator(ctx.page, chrome.length);
-    return findings({
-      grounding: CLASSIFIED,
-      verdict: OBSERVATION,
-      subject: subjectOf(ctx.page, chrome[0]?.nodePath),
-      evidence: [
-        pageRef(ctx.page),
-        ...chrome.slice(0, MAX_CITED_PASSAGES).map((sample) => nodeRef(ctx.page, sample.nodePath)),
-      ],
-      summary: `The navigation and footer text of this page — ${denominator.matched} of ${denominator.examined} text nodes, classified as one sample per region — classified ${chromeVerdict.language} where the main region classified ${bodyVerdict.language} — ${MEASUREMENT_CAVEAT}.`,
-      denominator,
-    });
+    return findings([
+      {
+        grounding: CLASSIFIED,
+        verdict: OBSERVATION,
+        subject: subjectOf(ctx.page, chrome[0]?.nodePath),
+        evidence: [
+          pageRef(ctx.page),
+          ...chrome
+            .slice(0, MAX_CITED_PASSAGES)
+            .map((sample) => nodeRef(ctx.page, sample.nodePath)),
+        ],
+        summary: `The navigation and footer text of this page — ${denominator.matched} of ${denominator.examined} text nodes, classified as one sample per region — classified ${chromeVerdict.language} where the main region classified ${bodyVerdict.language} — ${MEASUREMENT_CAVEAT}.`,
+        denominator,
+      },
+    ]);
   },
 };
 
@@ -343,7 +350,10 @@ function headDraft(
     grounding: CLASSIFIED,
     verdict: OBSERVATION,
     subject: subjectOf(page, members[0]?.sample.nodePath),
-    evidence: [pageRef(page), ...members.map((entry) => nodeRef(page, entry.sample.nodePath))],
+    evidence: [
+      pageRef(page),
+      ...members.slice(0, MAX_CITED_PASSAGES).map((entry) => nodeRef(page, entry.sample.nodePath)),
+    ],
     summary,
     denominator: { examined, matched: members.length },
   };
@@ -362,7 +372,7 @@ const titleContradictsDeclaration: CoreRule<'page'> = {
       'the page has no <title>, or it is empty',
       (declared, texts, foreign) =>
         findings(
-          ...foreign.map((entry) =>
+          foreign.map((entry) =>
             headDraft(
               ctx.page,
               [entry],
@@ -388,7 +398,7 @@ const headMetadataContradictsDeclaration: CoreRule<'page'> = {
       'the page declares no description, og: or twitter: preview text',
       (declared, texts, foreign) =>
         findings(
-          ...groupHeadByLanguage(foreign).map(([language, members]) =>
+          groupHeadByLanguage(foreign).map(([language, members]) =>
             headDraft(
               ctx.page,
               members,
@@ -423,7 +433,7 @@ function describeFields(entries: readonly ClassifiedHeadText[]): string {
 /** Why a page's own declaration cannot anchor a classified comparison. */
 function declarationReason(htmlLang: string | null): string {
   if (htmlLang === null || htmlLang.trim() === '') return NO_DECLARED_LANGUAGE;
-  return `Movar ships no detection profile for the declared language "${htmlLang.trim()}", so its text cannot be classified against it`;
+  return `Movar ships no detection profile for the declared language "${quoted(htmlLang.trim())}", so its text cannot be classified against it`;
 }
 
 /**

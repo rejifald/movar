@@ -78,8 +78,10 @@
  * claim about shape that does not depend on which collector wrote it, whereas a
  * report has exactly one producer and its fields are already their own
  * provenance. See that constant for the full argument.
+ * - **v8** added {@link DocumentEvidence.listSampling}. Optional: absent reads as
+ *   "every list was kept whole".
  */
-export const EVIDENCE_SCHEMA_VERSION = 7;
+export const EVIDENCE_SCHEMA_VERSION = 8;
 
 /**
  * A stable pointer to one place inside a collected page (a CSS-ish path).
@@ -482,6 +484,15 @@ export interface TextSampling {
   readonly cappedAt?: number;
 }
 
+/** The lists of a {@link DocumentEvidence} a collector caps. */
+export type CappedList =
+  | 'links'
+  | 'langAttributes'
+  | 'alternates'
+  | 'pickerOptions'
+  | 'headDeclarations'
+  | 'headTexts';
+
 /** The structural digest of one document. Never the document. */
 export interface DocumentEvidence {
   /**
@@ -505,6 +516,13 @@ export interface DocumentEvidence {
    * 1 and 2 bundles. See {@link TextSampling}.
    */
   readonly textSampling?: TextSampling;
+  /**
+   * The lists a collector kept only in part, with the counts as
+   * {@link TextSampling} states them for text; a list kept whole has no entry.
+   * Optional: absent when nothing was cut, and on bundles older than
+   * `schemaVersion` 8.
+   */
+  readonly listSampling?: Readonly<Partial<Record<CappedList, TextSampling>>>;
   /** Optional: absent on `schemaVersion` 1 bundles. See {@link HeadEvidence}. */
   readonly head?: HeadEvidence;
 }

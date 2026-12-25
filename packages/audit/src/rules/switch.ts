@@ -62,6 +62,7 @@ import {
 } from '../response-reading';
 import type { CoreRule, RuleContext, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
+import { quoted, quotedList } from '../quote';
 import { urlLanguageMarker } from '../url-language';
 import { normalizeLanguageCode } from '@movar/lang-detect';
 
@@ -224,9 +225,9 @@ function noEffectSummary(
 ): string {
   if (determination.via === CLASSIFIED) {
     const { examined, matched } = determination.denominator;
-    return `The ${source} page declares a ${target.language} version at ${target.href}, but that page declares no language of its own and ${matched} of ${examined} text nodes classify as ${determination.language} — following the switch does not change the language.`;
+    return `The ${quoted(source)} page declares a ${quoted(target.language)} version at ${quoted(target.href)}, but that page declares no language of its own and ${matched} of ${examined} text nodes classify as ${quoted(determination.language)} — following the switch does not change the language.`;
   }
-  return `The ${source} page declares a ${target.language} version at ${target.href}, but following that ${target.source} serves ${determination.language} again — the switch does not change the language.`;
+  return `The ${quoted(source)} page declares a ${quoted(target.language)} version at ${quoted(target.href)}, but following that ${target.source} serves ${quoted(determination.language)} again — the switch does not change the language.`;
 }
 
 /**
@@ -286,7 +287,7 @@ function targetsResolution(
     if (outcome.draft !== null) drafts.push(outcome.draft);
   }
   if (resolved === 0) return notApplicable(NO_RESOLVED_TARGET);
-  return drafts.length === 0 ? pass() : findings(...drafts);
+  return drafts.length === 0 ? pass() : findings(drafts);
 }
 
 const switchNoEffect: CoreRule<'page'> = {
@@ -390,7 +391,7 @@ function unfinishedChainFinding(
     verdict: WARN,
     subject: subjectOf(page, target.nodePath),
     evidence: chainEvidence(page, target, probe),
-    summary: `The ${target.language} version declared at ${target.href} answers ${chainSummary(chain)} — ${chain.length} redirects without serving a page, and the collector stopped there rather than follow the chain further. Whether the declared ${target.language} version is reachable was not determined.`,
+    summary: `The ${quoted(target.language)} version declared at ${quoted(target.href)} answers ${chainSummary(chain)} — ${chain.length} redirects without serving a page, and the collector stopped there rather than follow the chain further. Whether the declared ${quoted(target.language)} version is reachable was not determined.`,
   };
 }
 
@@ -406,7 +407,7 @@ function bounceFinding(
     verdict: FAIL,
     subject: subjectOf(page, target.nodePath),
     evidence: chainEvidence(page, target, probe),
-    summary: `The ${target.language} version declared at ${target.href} answers ${chainSummary(probe.redirectChain)} and lands on ${destination.href}, the ${sourceLanguage} page the switch was meant to leave — the declared ${target.language} version cannot be reached.`,
+    summary: `The ${quoted(target.language)} version declared at ${quoted(target.href)} answers ${chainSummary(probe.redirectChain)} and lands on ${quoted(destination.href)}, the ${quoted(sourceLanguage)} page the switch was meant to leave — the declared ${quoted(target.language)} version cannot be reached.`,
   };
 }
 
@@ -493,7 +494,7 @@ const switchBounces: CoreRule<'page'> = {
     if (followed === 0) {
       return notApplicable('no probe followed a target this page declares');
     }
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -515,7 +516,7 @@ function losesPathFinding(
       pageRef(page),
       ...(target.nodePath === null ? [] : [nodeRef(page, target.nodePath)]),
     ],
-    summary: `Switching to ${target.language} from ${source.path} lands on ${landing.path}, the site root, instead of the ${target.language} version of ${pathRemainder(source.path)}.`,
+    summary: `Switching to ${quoted(target.language)} from ${quoted(source.path)} lands on ${quoted(landing.path)}, the site root, instead of the ${quoted(target.language)} version of ${quoted(pathRemainder(source.path))}.`,
   };
 }
 
@@ -586,14 +587,16 @@ const switchRequiresScript: CoreRule<'page'> = {
       return notApplicable('every picker entry exposes a URL, so no script is needed to follow it');
     }
 
-    const labels = scriptOnly.map((option) => option.label).join(', ');
-    return findings({
-      grounding: DECLARED,
-      verdict: INFO,
-      subject: subjectOf(ctx.page, picker.nodePath),
-      evidence: [pageRef(ctx.page), nodeRef(ctx.page, picker.nodePath)],
-      summary: `A rendered browser resolved ${scriptOnly.length} of ${picker.options.length} entries in this ${picker.kind} switcher (${labels}) that expose no URL: the switcher works for a person running JavaScript, and remains unreachable to search engines and assistive technology — see core/picker-no-navigable-target.`,
-    });
+    const labels = quotedList(scriptOnly.map((option) => option.label));
+    return findings([
+      {
+        grounding: DECLARED,
+        verdict: INFO,
+        subject: subjectOf(ctx.page, picker.nodePath),
+        evidence: [pageRef(ctx.page), nodeRef(ctx.page, picker.nodePath)],
+        summary: `A rendered browser resolved ${scriptOnly.length} of ${picker.options.length} entries in this ${picker.kind} switcher (${labels}) that expose no URL: the switcher works for a person running JavaScript, and remains unreachable to search engines and assistive technology — see core/picker-no-navigable-target.`,
+      },
+    ]);
   },
 };
 

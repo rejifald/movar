@@ -214,7 +214,9 @@ function formatWhy(result: RuleResult): string | undefined {
 function formatResult(result: RuleResult): string {
   const why = formatWhy(result);
   const reason = why === undefined ? '' : ` — ${why}`;
-  return `   ${result.rule}${reason}\n${result.findings.map(formatFinding).join('')}`;
+  const total = result.findingsTotal;
+  const more = total === undefined ? '' : `     … ${total} findings in all\n`;
+  return `   ${result.rule}${reason}\n${result.findings.map(formatFinding).join('')}${more}`;
 }
 
 function formatHeader(report: Report): string {

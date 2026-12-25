@@ -161,6 +161,8 @@ struct RuleResult: Decodable, Hashable {
     let grounding: Grounding
     let verdict: RuleVerdict
     let findings: [Finding]
+    /// Present only when `findings` lists fewer than the rule reached.
+    let findingsTotal: Int?
     /// Present iff `verdict` is `not-applicable`.
     let notApplicableReason: String?
     /// Present iff `verdict` is `not-collected`: what the collector lacked.

@@ -82,6 +82,42 @@ function worstVerdict(graded: readonly Finding[]): Verdict {
   return 'pass';
 }
 
+/** How many findings one rule lists about one page. */
+export const MAX_LISTED_FINDINGS_PER_PAGE = 100;
+
+/** What is listed first when not everything can be. */
+const LISTING_ORDER: readonly Finding['verdict'][] = ['fail', 'warn', 'observation', 'info'];
+
+/**
+ * The findings a result lists: up to {@link MAX_LISTED_FINDINGS_PER_PAGE} about
+ * each page, the most serious first to be kept, all in their original order.
+ *
+ * Counted by the page a finding names rather than by the outcome it came from,
+ * so a site rule never drops every finding about one page in favour of another
+ * — a suppression names a page, and must still meet what stands against it.
+ */
+function listedFindings(graded: readonly Finding[]): readonly Finding[] {
+  const counts = new Map<string, number>();
+  const listed = new Set<Finding>();
+  const bySeverity = graded.toSorted(
+    (a, b) => LISTING_ORDER.indexOf(a.verdict) - LISTING_ORDER.indexOf(b.verdict),
+  );
+  for (const finding of bySeverity) {
+    const key = `${finding.subject.url ?? ''} ${finding.subject.path ?? ''}`;
+    const count = counts.get(key) ?? 0;
+    if (count >= MAX_LISTED_FINDINGS_PER_PAGE) continue;
+    counts.set(key, count + 1);
+    listed.add(finding);
+  }
+  return graded.filter((finding) => listed.has(finding));
+}
+
+/** A rule's result, and the `fail` count over every finding it reached. */
+interface RuleRun {
+  readonly result: RuleResult;
+  readonly broken: number;
+}
+
 interface MergedOutcomes {
   readonly graded: readonly Finding[];
   /** Pages the rule reached a judgement on — passed, or emitted findings about. */
@@ -133,16 +169,15 @@ function pageCounts(
   return { pagesAdjudicated: adjudicated, pagesNotApplicable: outcomes.length - adjudicated };
 }
 
-function runRule(
-  rule: Rule,
-  shared: SharedContext,
-  available: ReadonlySet<Capability>,
-): RuleResult {
+function runRule(rule: Rule, shared: SharedContext, available: ReadonlySet<Capability>): RuleRun {
   const required = requiredCapabilities(rule);
   const missing = missingCapabilities(required, available);
   const base = partialResult(rule, required);
   if (missing.length > 0) {
-    return { ...base, verdict: 'not-collected', findings: [], missingCapabilities: missing };
+    return {
+      result: { ...base, verdict: 'not-collected', findings: [], missingCapabilities: missing },
+      broken: 0,
+    };
   }
 
   const outcomes =
@@ -153,17 +188,32 @@ function runRule(
   const pages = pageCounts(rule, outcomes, adjudicated);
 
   if (graded.length > 0) {
-    return { ...base, ...pages, verdict: worstVerdict(graded), findings: graded };
+    const listed = listedFindings(graded);
+    return {
+      result: {
+        ...base,
+        ...pages,
+        verdict: worstVerdict(graded),
+        findings: listed,
+        ...(listed.length < graded.length ? { findingsTotal: graded.length } : {}),
+      },
+      broken: graded.filter((finding) => finding.verdict === 'fail').length,
+    };
   }
-  if (adjudicated > 0) return { ...base, ...pages, verdict: 'pass', findings: [] };
+  if (adjudicated > 0) {
+    return { result: { ...base, ...pages, verdict: 'pass', findings: [] }, broken: 0 };
+  }
   const [first = 'the rule found nothing to adjudicate', ...rest] = reasons;
   return {
-    ...base,
-    ...pages,
-    verdict: 'not-applicable',
-    findings: [],
-    notApplicableReason: first,
-    notApplicableReasons: [first, ...rest],
+    result: {
+      ...base,
+      ...pages,
+      verdict: 'not-applicable',
+      findings: [],
+      notApplicableReason: first,
+      notApplicableReasons: [first, ...rest],
+    },
+    broken: 0,
   };
 }
 
@@ -236,7 +286,8 @@ export function evaluate(evidence: Evidence, ruleset: Ruleset, engine?: EngineSt
     probes: adjudicableProbes(evidence),
     classify: ruleset.classifier,
   };
-  const results = ruleset.rules.map((rule) => runRule(rule, shared, capabilities));
+  const runs = ruleset.rules.map((rule) => runRule(rule, shared, capabilities));
+  const results = runs.map((run) => run.result);
   const allFindings = results.flatMap((result) => [...result.findings]);
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -246,6 +297,6 @@ export function evaluate(evidence: Evidence, ruleset: Ruleset, engine?: EngineSt
     results,
     findings: allFindings,
     coverage: summarize(results),
-    brokenPromises: allFindings.filter((finding) => finding.verdict === 'fail').length,
+    brokenPromises: runs.reduce((sum, run) => sum + run.broken, 0),
   };
 }

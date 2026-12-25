@@ -58,6 +58,11 @@ export interface RuleResult {
   readonly verdict: Verdict;
   readonly findings: readonly Finding[];
   /**
+   * How many findings the rule reached, present only when {@link findings}
+   * lists fewer. The verdict and `brokenPromises` are read from all of them.
+   */
+  readonly findingsTotal?: number;
+  /**
    * The first of {@link notApplicableReasons}, for a one-line render. Present
    * iff `verdict` is `not-applicable`. Read the list, not this, to learn what
    * the *rest* of the pages said.
@@ -187,7 +192,7 @@ export interface Report {
    */
   readonly engine?: EngineStamp;
   readonly results: readonly RuleResult[];
-  /** Every graded finding, flattened in rule order. */
+  /** Every listed finding, flattened in rule order. */
   readonly findings: readonly Finding[];
   readonly coverage: CoverageSummary;
   /** The headline: how many `fail` findings. Observations are not scored. */

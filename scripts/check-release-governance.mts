@@ -34,11 +34,17 @@
  *      merely allowed: lose the `needs:` or the `uploaded` condition and this
  *      fails.
  *
+ *   4. NO JOB BOTH INSTALLS DEPENDENCIES AND HOLDS A KEY, in any workflow. An
+ *      install runs, and a build executes, every npm dependency; such a job may
+ *      not read a secret or write to the repository. Build there, hand the result
+ *      over as an artifact. A tool the other job needs has a lockfile of its own
+ *      (`.github/tools/README.md`), and `npx <tool>` is refused everywhere.
+ *
  * String/JSON-based on purpose: the repo has no YAML parser dependency, and the
  * existing repo guards (check-readme-parity, check-suppressions) are the same
  * shape — read the file, scan it, fail with a clear message.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,6 +60,8 @@ const STORE_JOBS = ['release-firefox', 'release-chrome', 'release-edge', 'releas
 const UNGATED_JOB = 'prepare';
 /** Build/validate jobs that legitimately carry no environment — neither reaches a store. */
 const BUILD_JOBS = [UNGATED_JOB, 'e2e'] as const;
+/** Writes to the GitHub Release, which is already public by then; reaches no store. */
+const ASSETS_JOB = 'release-assets';
 /** Reads the store jobs' outcomes for the run summary; reaches no store. */
 const REPORT_JOB = 'release-summary';
 /**
@@ -158,7 +166,13 @@ function jobNames(source: string): string[] {
   return names;
 }
 
-const classified = new Set<string>([...STORE_JOBS, ...BUILD_JOBS, REPORT_JOB, DOWNSTREAM_JOB.name]);
+const classified = new Set<string>([
+  ...STORE_JOBS,
+  ...BUILD_JOBS,
+  ASSETS_JOB,
+  REPORT_JOB,
+  DOWNSTREAM_JOB.name,
+]);
 for (const job of jobNames(workflow)) {
   if (classified.has(job)) continue;
   failures.push(
@@ -203,6 +217,34 @@ if (downstreamBody === null) {
   }
 }
 
+// --- 4. no job both installs dependencies and holds a key --------------------
+const workflowsDir = nodePath.resolve(repoRoot, '.github/workflows');
+/** Source without comment lines, so prose about a command is not the command. */
+const code = (source: string): string => source.replaceAll(/^\s*#.*$/gm, '');
+
+for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(name))) {
+  const source = code(readFileSync(nodePath.resolve(workflowsDir, file), 'utf8'));
+  // Everything above `jobs:`: the permissions a job inherits.
+  const inherited = source.slice(0, source.indexOf('\njobs:'));
+  for (const job of jobNames(source)) {
+    const body = jobBody(source, job) ?? '';
+    if (/\bnpx\s/.test(body)) {
+      failures.push(
+        `${file}: job "${job}" runs \`npx\`, which resolves outside every lockfile. Give the ` +
+          `tool a folder under .github/tools.`,
+      );
+    }
+    if (!/\bpnpm install\b/.test(body)) continue;
+    const permissions = /^ {4}permissions:/m.test(body) ? body : inherited;
+    if (/\$\{\{[^}]*\bsecrets\./.test(body) || /^\s+[a-z-]+:\s*write\s*$/m.test(permissions)) {
+      failures.push(
+        `${file}: job "${job}" installs the npm dependencies and also holds a secret or a write ` +
+          `token. Install and build in a job without either, and pass the result as an artifact.`,
+      );
+    }
+  }
+}
+
 const prepareBody = jobBody(workflow, UNGATED_JOB);
 if (prepareBody !== null && declaresEnvironment(prepareBody)) {
   failures.push(
@@ -218,6 +260,6 @@ if (failures.length > 0) {
 }
 console.log(
   '✓ release governance: metrics-gate bypass is empty (JSON + doc agree); all store jobs gate on ' +
-    `an environment; every release.yml job is classified; "${DOWNSTREAM_JOB.name}" stays chained ` +
+    `an environment; no job installs dependencies and holds a key; every release.yml job is classified; "${DOWNSTREAM_JOB.name}" stays chained ` +
     `to the approved "${DOWNSTREAM_JOB.needs}" upload.`,
 );

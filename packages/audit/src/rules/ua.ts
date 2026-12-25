@@ -97,6 +97,7 @@ import {
   findingForEvery,
   isDefaultRequest,
   pagesBehindLink,
+  pagesReachedBehindLink,
   readResponses,
   servedLanguage,
   servingConditions,
@@ -509,7 +510,8 @@ const stateLanguageAbsent: PackRule<'page'> = {
     const declarations = ukrainianDeclarations(ctx.page.document);
     if (declarations.length > 0) {
       const collected = declarations.some(
-        ({ href }) => href !== null && resolveTargetPage(ctx.pages, ctx.page, href) !== null,
+        ({ href }) =>
+          href !== null && pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, href).length > 0,
       );
       return collected ? pass() : findings(uncheckedDeclarationInfo(ctx.page, declarations));
     }
@@ -727,11 +729,16 @@ function mergeKeys(parents: Map<string, string>, one: string, other: string): vo
 function mergeDeclaredCluster(
   parents: Map<string, string>,
   pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
   page: PageEvidence,
 ): void {
   for (const alternate of page.document.alternates) {
-    if (alternateLanguage(alternate) === null) continue;
-    const target = resolveTargetPage(pages, page, alternate.href);
+    const language = alternateLanguage(alternate);
+    if (language === null) continue;
+    const target =
+      language === UK
+        ? ukrainianTarget(pages, probes, page, alternate.href)
+        : resolveTargetPage(pages, page, alternate.href);
     if (target !== null) mergeKeys(parents, locationKey(page), locationKey(target));
   }
 }
@@ -742,10 +749,13 @@ function mergeDeclaredCluster(
  * of the comparison only — see the note at the top of this section for why
  * merging the Ukrainian side manufactures deficits instead of preventing them.
  */
-function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvidence[])[] {
+function versionsOf(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): readonly (readonly PageEvidence[])[] {
   const parents = new Map<string, string>();
   for (const page of pages) parents.set(locationKey(page), locationKey(page));
-  for (const page of pages) mergeDeclaredCluster(parents, pages, page);
+  for (const page of pages) mergeDeclaredCluster(parents, pages, probes, page);
   const versions = new Map<string, PageEvidence[]>();
   for (const page of pages) {
     const root = rootKey(parents, locationKey(page));
@@ -754,6 +764,24 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
     versions.set(root, members);
   }
   return [...versions.values()];
+}
+
+/**
+ * The collected page a declared Ukrainian alternate names, or `null`. A redirect
+ * counts only when it ends on Ukrainian: anywhere else, the run still did not
+ * collect the Ukrainian version.
+ */
+function ukrainianTarget(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  page: PageEvidence,
+  href: string,
+): PageEvidence | null {
+  return (
+    resolveTargetPage(pages, page, href) ??
+    pagesReachedBehindLink(pages, probes, page, href).find((target) => servesUkrainian(target)) ??
+    null
+  );
 }
 
 /**
@@ -805,13 +833,14 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
 function uncollectedUkrainianHrefs(
   page: PageEvidence,
   pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
 ): readonly string[] {
   return page.document.alternates
     .filter(
       (alternate) =>
         alternateLanguage(alternate) === UK &&
         declaredLocator(page, alternate.href) !== null &&
-        resolveTargetPage(pages, page, alternate.href) === null,
+        ukrainianTarget(pages, probes, page, alternate.href) === null,
     )
     .map((alternate) => alternate.href);
 }
@@ -862,11 +891,14 @@ interface UkrainianCoverage {
   readonly creditedHrefs: readonly string[];
 }
 
-function ukrainianCoverage(pages: readonly PageEvidence[]): UkrainianCoverage {
+function ukrainianCoverage(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): UkrainianCoverage {
   const served = pages.filter((page) => servesUkrainian(page)).length;
   const claims = pages
     .filter((page) => !servesUkrainian(page))
-    .map((page) => ({ page, hrefs: uncollectedUkrainianHrefs(page, pages) }))
+    .map((page) => ({ page, hrefs: uncollectedUkrainianHrefs(page, pages, probes) }))
     .filter((claim) => claim.hrefs.length > 0);
   const credited = claims.length;
   return {
@@ -907,10 +939,13 @@ function creditedCoverageInfo(
 }
 
 /** Sitewide: does the state-language version cover fewer of the collected versions than some other language? */
-function versionCountFindings(pages: readonly PageEvidence[]): readonly FindingDraft[] {
-  const versions = versionsOf(pages);
+function versionCountFindings(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): readonly FindingDraft[] {
+  const versions = versionsOf(pages, probes);
   const counts = countOtherLanguageVersions(versions);
-  const coverage = ukrainianCoverage(pages);
+  const coverage = ukrainianCoverage(pages, probes);
   const drafts: FindingDraft[] = [];
   const passedOnCredit: string[] = [];
   for (const [language, count] of counts) {
@@ -1083,7 +1118,7 @@ const stateLanguageVersionLesser: PackRule<'site'> = {
   run(ctx) {
     if (!marketAppliesSitewide(ctx.pages)) return notApplicable(MARKET_NOT_DETERMINED);
     const drafts = [
-      ...versionCountFindings(ctx.pages),
+      ...versionCountFindings(ctx.pages, ctx.probes),
       ...volumePairFindings(ctx.pages, ctx.probes),
     ];
     return drafts.length > 0 ? findings(...drafts) : pass();

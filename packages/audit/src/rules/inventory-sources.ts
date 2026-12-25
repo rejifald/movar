@@ -17,7 +17,7 @@ import type { FindingDraft } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import type { InventorySource, LanguageInventory } from '../inventory';
 import { alternateLanguage, pageInventory, pickerOptionLanguage } from '../inventory';
-import { resolvesToCollectedPage } from '../locator';
+import { pagesReachedBehindLink } from '../response-reading';
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 
@@ -337,7 +337,7 @@ const pickerTargetUnresolvable: CoreRule<'page'> = {
     for (const option of picker.options) {
       if (option.href === null) continue;
       checked += 1;
-      if (resolvesToCollectedPage(ctx.pages, ctx.page, option.href)) continue;
+      if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, option.href).length > 0) continue;
       drafts.push(
         pickerOptionDraft(
           FAIL,

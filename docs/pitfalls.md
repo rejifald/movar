@@ -1201,3 +1201,59 @@ were never told apart. Before reading a Safari report as a Movar bug, list the c
   causes does it assume?
 - Has this tab's page been heard from before? Is that used?
 - Is there a test where the page answers once and then stops?
+
+---
+
+## 16. A toolbar icon with no colour in it is repainted by the browser ("blue bird")
+
+> _Tags: toolbar-icon, safari, icons, brand_
+
+**Signature.** In Safari the toolbar button shows in the system accent colour (blue by
+default) in a state where the packaged PNG is grey. It was seen on pages the extension can
+read. Chrome and Firefox show the file as drawn. A screenshot of a Safari window that is
+not in front shows the icon grey, so it proves nothing.
+
+**Blast radius.** Every PNG handed to `browser.action.setIcon` or named by the manifest's
+`action.default_icon`: `apps/extension/src/public/icon/default-*.png` and
+`apps/extension/src/public/icon/state/*.png`, cut by `apps/extension/scripts/generate-icons.mts`
+from the pictures of `packages/ui/src/action-icon-svg.ts`. The private diagnostics build
+(`apps/diagnostics/src/public/icon/`) wears a grey head on purpose and is never published.
+
+**Root cause.** Safari treats a toolbar icon whose pixels carry no colour as a template: a
+shape to fill, not a picture. It fills it with the accent colour where the extension has
+access to the page. A grey head has the same red, green and blue in every pixel, so it
+qualifies, and "grey means Movar is not working here" turns into a blue bird that reads as
+"on". Apple documents no threshold. What was measured on macOS 27.2 on 2026-12-25, as the
+median gap between a pixel's strongest and weakest channel over the solid pixels of the
+32 px file: 0 was repainted; 20 was shown as drawn.
+
+Swapping files by light or dark appearance is no way out: variants for the action icon are
+an open WebKit request, and one report says Safari always draws the light group of the
+manifest's `icon_variants`.
+
+**Guard.**
+
+1. Give every toolbar picture colour. Movar shows the one colour head in every state and
+   marks `paused` with a sign drawn on it, so no state depends on grey.
+2. Measure the packaged files, not the source art:
+   `apps/extension/src/lib/toolbar-icon-pictures.test.ts` decodes each PNG and fails one
+   whose median channel gap is under 20.
+3. A new state gets its look from shape (a sign, the browser's badge), never from draining
+   the colour. If a grey picture is ever wanted again, it needs its own check in a real
+   Safari build with Safari in front, by a person.
+
+**Instances.**
+
+- **The grey idle head (2026-12-25).** `paused`, `off`, `exempt` and `attention` wore
+  `head-free-idle.svg`, pure grey, and the owner's Safari showed them as a blue bird. A
+  first fix shipped a Safari-only cut with 40% of the colour head mixed in; it was no
+  longer blue, and too close to the working head to tell apart. The grey head was then
+  dropped in every browser for one colour head and a pause sign
+  (`docs/design/kestrel-brand/anatomy.md`, decision 29).
+
+**Review checklist.**
+
+- Does this change add or recolour a toolbar picture? Does the picture test cover the new
+  file?
+- Is a state being told apart by colour alone? What will Safari do to it?
+- Was the result looked at in Safari with its window in front?

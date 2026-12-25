@@ -4,7 +4,7 @@
 
 Drafts for the Chrome Web Store, Edge Add-ons, and Firefox AMO submission forms. Strings are written to fit Chrome's tighter short-description limit (132 chars); they also fit Edge (~140) and AMO summary (250).
 
-"Movar" is the brand name and is not translated.
+"Movar" is the brand name: Latin in English, «Мовар» in Ukrainian.
 
 ---
 

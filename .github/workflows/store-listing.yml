@@ -5,8 +5,13 @@ name: Store listing
 # sites (src/mock, served by a local MITM proxy), and gates the result; the
 # `frame` job turns the raw captures into framed store images + a contact sheet.
 #
-# macOS minutes are ~10x Linux, so this runs on demand and when the pipeline's own
-# files change — not on every PR. The raw capture needs a Mac; framing does not.
+# Runs when a GitHub Release is published, and by hand. Never on a PR: the iOS
+# capture takes about 70 minutes of a Mac, and a PR waited for it. To try a change
+# to the pipeline before it merges, run the workflow by hand on that branch.
+#
+# A release's own run is too late for that release's App Store listing, which takes
+# the screenshots committed at its tag. To refresh them first, run this by hand on
+# the release branch and merge the PR it links before publishing.
 #
 # CI-ONLY NETWORK STEP: capture/run.ts points the runner's HTTP/HTTPS system proxy
 # at the mock proxy, and ONLY when CI=true (this runner is ephemeral). It restores
@@ -15,11 +20,8 @@ name: Store listing
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      # Covers src/capture/desktop/** (the desktop/Mac capture) too.
-      - 'tooling/store-listing/**'
-      - '.github/workflows/store-listing.yml'
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -251,7 +253,6 @@ jobs:
   # Builds the Safari web resources for the signing job below. Building runs every
   # npm dependency, so it happens on a runner that never holds an Apple key.
   safari-resources:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       digest: ${{ steps.digest.outputs.digest }}
@@ -278,11 +279,10 @@ jobs:
           if-no-files-found: error
 
   # Movar.app from THIS commit, signed. Its own job because it holds the Apple keys:
-  # it installs no npm dependency and no capture tool. Manual runs only, behind the
-  # same approval as a release; PR runs capture the latest release's app.
+  # it installs no npm dependency and no capture tool. Behind the same approval as
+  # a release.
   build-mac:
     needs: safari-resources
-    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 45
     environment: production
@@ -402,7 +402,7 @@ jobs:
   # under CI=true, and restores each in a `finally`.
   capture-mac:
     needs: build-mac
-    # Also when `build-mac` was skipped (a PR run), refused or failed: the capture
+    # Also when `build-mac` was refused or failed: the capture
     # then shows the latest release's app, with a warning.
     if: ${{ !cancelled() }}
     runs-on: macos-15
@@ -544,7 +544,7 @@ jobs:
   # `propose` because it runs every npm dependency, and that job can push.
   place:
     needs: [frame, frame-desktop]
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -573,7 +573,7 @@ jobs:
             apps/marketing/public/listing
           if-no-files-found: error
 
-  # Manual runs only: pushes the placed store folders as a branch, and puts a link in the run
+  # Pushes the placed store folders as a branch, and puts a link in the run
   # summary that opens a pre-filled PR. A person opens the PR because this
   # repository does not let Actions create one, and a PR opened by a person
   # starts CI at once. The contact sheets are in the run's artifacts.
@@ -585,6 +585,7 @@ jobs:
       contents: write
     env:
       BRANCH: listing/refresh-${{ github.run_id }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -620,8 +621,11 @@ jobs:
             echo 'Review the contact sheets in the run artifacts (`store-listing-framed`, `store-listing-framed-desktop`) before merging.'
             echo 'If the drum WebPs changed, regenerate the marketing visual baselines (`pnpm e2e:baselines:marketing`).'
           } > "$RUNNER_TEMP/body.md"
+          # A release runs on its tag, and a PR needs a branch as its base.
+          base_ref="$GITHUB_REF_NAME"
+          [ "$GITHUB_REF_TYPE" = branch ] || base_ref="$DEFAULT_BRANCH"
           # The values go into a URL, so encode them; a branch name keeps its slashes.
-          base="$(jq -rn --arg v "$GITHUB_REF_NAME" '$v | @uri | gsub("%2F"; "/")')"
+          base="$(jq -rn --arg v "$base_ref" '$v | @uri | gsub("%2F"; "/")')"
           title="$(jq -rn --arg v 'chore(listing): refresh store screenshots' '$v | @uri')"
           body="$(jq -Rrs '@uri' "$RUNNER_TEMP/body.md")"
           {

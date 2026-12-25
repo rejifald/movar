@@ -71,6 +71,28 @@ describe('a declared target that redirects to a page the run collected', () => {
     expect(ruleResult(report, HREFLANG_RULE).findings).toEqual([]);
   });
 
+  it.each([
+    ['an hreflang alternate', alternate(DECLARED_UK), ''],
+    [
+      'a picker entry',
+      '',
+      '<ul class="lang-switcher"><li><a href="/">Русский</a></li>' +
+        '<li><a href="/uk/">Українська</a></li></ul>',
+    ],
+  ])('stays credited, not collected, when %s ends on another language', async (_, head, body) => {
+    const report = await audit({
+      [SHOP]: russian(head, body),
+      [DECLARED_UK]: movedTo(`${SHOP}en/`),
+      [`${SHOP}en/`]: html('<html lang="en"><body><p>English text</p></body></html>'),
+    });
+    expect(ruleResult(report, ABSENT_RULE).findings).toEqual([
+      expect.objectContaining({
+        verdict: 'info',
+        summary: expect.stringMatching(/did not collect/),
+      }),
+    ]);
+  });
+
   it('is not reached when the redirect comes back to the declaring page', async () => {
     const report = await audit({
       [SHOP]: russian(alternate(DECLARED_UK)),

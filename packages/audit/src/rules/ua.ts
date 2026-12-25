@@ -511,7 +511,7 @@ const stateLanguageAbsent: PackRule<'page'> = {
     if (declarations.length > 0) {
       const collected = declarations.some(
         ({ href }) =>
-          href !== null && pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, href).length > 0,
+          href !== null && ukrainianTarget(ctx.pages, ctx.probes, ctx.page, href) !== null,
       );
       return collected ? pass() : findings(uncheckedDeclarationInfo(ctx.page, declarations));
     }
@@ -767,7 +767,7 @@ function versionsOf(
 }
 
 /**
- * The collected page a declared Ukrainian alternate names, or `null`. A redirect
+ * The collected page a declared Ukrainian target names, or `null`. A redirect
  * counts only when it ends on Ukrainian: anywhere else, the run still did not
  * collect the Ukrainian version.
  */

@@ -4,7 +4,8 @@
  * `pnpm --filter @movar/extension icons`.
  *
  *   - Manifest and toolbar icons under `src/public/icon/`: the free head at
- *     16/32, the round head at 48/128, the default and per-state toolbar icons.
+ *     16/32, the round head at 48/128, the default and per-state toolbar icons
+ *     (the head, with the pause sign of `@movar/ui/action-icon-svg` when paused).
  *   - `src/public/icon.svg`: a byte copy of the free head.
  *   - Store pictograms under `store-assets/{chrome,firefox}/`.
  *   - Safari: the app icon (iOS light, dark and tinted; macOS squircle), the
@@ -12,7 +13,9 @@
  *   - The private diagnostics extension's icons (the idle head).
  *
  * The script reads the logo files through the package and never edits, recolours
- * or redraws one. Sharp (libvips + librsvg) rasterises at density 384, which is
+ * or redraws one. The one PNG that is not a logo file as drawn is the paused
+ * toolbar icon, which carries the pause sign over the head (owner decision,
+ * 2026-12-25). Sharp (libvips + librsvg) rasterises at density 384, which is
  * markedly higher quality than browser rasterisation at small sizes.
  */
 
@@ -80,7 +83,6 @@ async function write(dir: string, filename: string, buffer: Buffer): Promise<voi
 }
 
 const headFree = await logoText('head-free');
-const headFreeIdle = await logoText('head-free-idle');
 const headRoundLinen = await logoText('head-round-linen');
 const headTileLinen = await logoText('head-tile-linen');
 const headTileUmber = await logoText('head-tile-umber');
@@ -129,7 +131,7 @@ await Promise.all([
 
 // Toolbar icons: the manifest `default_icon` fallback and one set per state, which
 // `background.ts` swaps in per tab through `browser.action.setIcon`.
-const art = { head: headFree, headIdle: headFreeIdle };
+const art = { head: headFree };
 await Promise.all([
   ...TOOLBAR_SIZES.map(async (size) =>
     write(iconDir, `default-${size}.png`, await rasterise(defaultActionIconSvg(art), size)),

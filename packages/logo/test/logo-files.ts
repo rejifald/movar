@@ -1,7 +1,6 @@
 /** The logo files the package promises, by name. One list, so a rename is one edit. */
 export const LOGO_FILES = [
   'head-free.svg',
-  'head-free-idle.svg',
   'head-round-linen.svg',
   'head-tile-linen.svg',
   'head-tile-umber.svg',

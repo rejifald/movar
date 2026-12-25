@@ -193,7 +193,10 @@ export interface NetworkSource {
 /** A built `dist/` read off disk. A filesystem has no network location. */
 export interface FilesystemSource {
   readonly kind: 'filesystem';
-  /** The build root every `path` is relative to. */
+  /**
+   * The build root every `path` is relative to, itself relative to the collector's
+   * working directory, or only its name when it lies outside that directory.
+   */
   readonly root: string;
 }
 

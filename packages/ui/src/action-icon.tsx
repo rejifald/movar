@@ -2,7 +2,6 @@
 // `@movar/ui` alias load no bundler client types, so the `*.svg?raw` declaration has to ride along.
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- see above
 /// <reference path="./asset-modules.d.ts" />
-import headIdleSvg from '@movar/logo/svg/head-free-idle.svg?raw';
 import headSvg from '@movar/logo/svg/head-free.svg?raw';
 import type { JSX } from 'react';
 
@@ -13,7 +12,7 @@ import type { ActionIconState } from './action-icon-svg';
 // are re-exported from the package barrel (`index.ts`); no need to re-export them
 // here too. This wrapper's own surface is just <ActionIcon> + its props.
 
-const ART = { head: headSvg, headIdle: headIdleSvg };
+const ART = { head: headSvg };
 
 export interface ActionIconProps {
   /** Which toolbar posture to render; `default` is the picture before any state is resolved. */

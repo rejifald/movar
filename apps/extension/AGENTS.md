@@ -153,6 +153,7 @@ src/
     settings-bootstrap.ts — background queue: first-run init, App Group sync + page changes (`movar:updateSettings`), one task at a time
     stand-down.ts         — why Movar does nothing on a host (paused, off, until-update, exempt, snoozed), for every context: one read, one verdict, the hosts DNR excludes, one change notice, "turn this site back on"
     pause.ts              — storage, expiry and alarms behind it: pause/resume + RESUME_ALARM; per-site snooze, stored by the worker (`movar:setSnooze`); the crash screen's until-update list. Read it through stand-down.ts
+    heard-summary.ts      — what each tab's page last reported (`storage.session`); read when a pull to that page gets no answer
     language-gate.ts      — trySatisfyLanguageGate: clear a blocking language interstitial
     gate-latch.ts         — per-host once-per-session gate latch (sessionStorage)
     session-map.ts        — shared sessionStorage host-map read/write plumbing
@@ -175,6 +176,7 @@ src/
       display-names.ts    — Language display-name helpers
   components/
     LanguageSelector.tsx  — shared React language-selector primitive
+  public-safari/          — files that replace their `public/` namesakes in the Safari build only (the idle toolbar icons)
   test/
     browser-mock.ts       — WebExtension API mock (shared by Storybook + preview shim)
   styles/

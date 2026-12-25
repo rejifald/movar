@@ -21,7 +21,10 @@ summary: >-
   carries the actual risk. Individuals may be listed, but only with recorded
   consent. Entries are grouped by the reader's sphere — games, education,
   writing, books, media, typography, technology — and nothing is graded,
-  ranked or tiered, in the interface or in the data.
+  ranked or tiered, in the interface or in the data. A thing that adds no
+  Ukrainian content of its own — a typeface, a dictionary, a catalogue of
+  channels — is in as an enabler or an amplifier, guarded by the swap test
+  and evidenced by the artefact rather than by the maker's stated motive.
   A Movar Audit adopters list is planned but stays out of
   scope here — `@movar/audit` shipped mid-plan, so it is unblocked rather than
   waiting, and shipping it alongside would make the unconditional listing read
@@ -66,6 +69,11 @@ decision below resolves in favour of that goal when it conflicts with reach.
   the Ukrainian language.
 - **Content-supply projects are in** — those whose subject is not the language
   itself but which exist because that subject had no Ukrainian publication.
+- **Three ways in — producer, enabler, amplifier** (2026-08-20). A thing that
+  adds no Ukrainian content of its own is in when it makes Ukrainian easier to
+  write or easier to find. The guard is the swap test, and the standard of
+  evidence splits by class: the project's own account for producers, the
+  artefact itself for the other two.
 - **Named «Для української» / `/for-ukrainian`** (2026-08-14). It names the
   _relationship_ — these work for the language — which is the only framing
   that fits a typeface, a dictionary, a course, a game translation and a
@@ -183,7 +191,9 @@ content and capability. Digital and offline both.
 Research surfaced a class the exclusions above did not cleanly resolve:
 
 - **The language itself.** Teaching it, localising into it, building its
-  dictionaries and corpora, drawing typefaces for it. Unambiguously in.
+  dictionaries and corpora, drawing typefaces for it. Unambiguously in — though
+  what counts as evidence for these differs from the content-supply case below;
+  see "Three ways in".
 - **Content supply.** Projects whose subject is something else entirely —
   science, history, children's books — but which exist _because_ that subject
   had no Ukrainian-language publication and defaulted to Russian. Куншт was
@@ -206,6 +216,47 @@ are not in a position to grade the people we are trying to promote, and a
 grade kept in metadata is a grade that eventually surfaces. The cost is
 accepted knowingly: narrowing the scope later means re-reading the entries
 rather than filtering a column.
+
+### Three ways in, and the swap test (decided 2026-08-20)
+
+Prompted by a question the rules above could not answer: how does Fixel promote
+the language? It is a typeface. Its own account of itself says MacPaw built it
+"in part to empower the Ukrainian design community" — designers, not the
+language — and a typeface adds no Ukrainian text to the world. Under the
+content-supply guard as written, Fixel fails: nothing in the project's own words
+names a Ukrainian-language gap.
+
+The guard was the wrong instrument for it. Applied consistently, it also removes
+`dict_uk`, lang-uk, awesome-ukrainian-nlp, r2u, Горох, Словотвір and
+OnlineCorrector — not one of which publishes a sentence of Ukrainian. It would
+remove Movar. It would remove this directory. The rule was written for one kind
+of entry and then applied to all three.
+
+**Three ways in:**
+
+1. **Producer** — adds Ukrainian content. Куншт, Читомо, Diasporiana.
+2. **Enabler** — adds none, but makes producing it easier or possible. A
+   dictionary, a corrector, a typeface with a full Ukrainian layout.
+3. **Amplifier** — adds none, but makes what already exists findable.
+   Маніфест's catalogue of Ukrainian-language channels.
+
+**The guard is the swap test: the language must be the axis, not the setting.**
+Substitute any other language for Ukrainian and ask whether the thing survives
+as the same thing. Маніфест loses its entire selection criterion. `dict_uk` is
+nothing at all. A shop that sells in Ukrainian is unchanged — out, which is the
+"merely publishing in Ukrainian" exclusion restated so it can be applied rather
+than felt.
+
+**The standard of evidence splits by class, and that is the actual change.** A
+producer's claim is about why it was founded — unverifiable from outside, so it
+must be evidenced in the project's own account of itself. The Куншт guard stands
+unchanged. An enabler's or an amplifier's claim is about what the thing does,
+which is inspectable, so the artefact is the evidence and motive is never asked
+about. Fixel's complete Ukrainian layout and its 18 Ukrainian glyphs are the
+evidence; MacPaw's reasons are neither needed nor inferred.
+
+This is what keeps typography in without a carve-out for typography, which was
+the alternative and is worse: a special case invites a second one.
 
 ### Individuals (decided 2026-08-14: in, with consent)
 
@@ -758,10 +809,11 @@ list the majors and point at the index.
 
 ### Медіа
 
-| Project          | Note                                                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Куншт            | Ukrainian popular-science media, free, article dated 12.08.2026. Founded because Ukrainian-language science publishing did not exist |
-| Локальна історія | History platform and magazine, Lviv; issue #5/2026. Mixed free/paid                                                                  |
+| Project          | Note                                                                                                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Куншт            | Ukrainian popular-science media, free, article dated 12.08.2026. Founded because Ukrainian-language science publishing did not exist                                                                 |
+| Локальна історія | History platform and magazine, Lviv; issue #5/2026. Mixed free/paid                                                                                                                                  |
+| Маніфест         | Community and catalogue of ~12,200 Ukrainian-language YouTube channels; own stated goal «поширювати україномовний контент і спонукати до його створення»; donations and Patreon. Verified 2026-08-20 |
 
 ### Типографіка
 
@@ -793,7 +845,12 @@ list the majors and point at the index.
 - **Відео / YouTube** — a real sphere with nothing verified to put in it.
   Ukrainian-language video is overwhelmingly made by individuals, so filling it
   runs through the consent track rather than through research. Not shipped as a
-  category; probably the largest single gap in the directory.
+  category; probably the largest single gap in the directory. **Partly answered
+  on 2026-08-20** by Маніфест, which is a catalogue _of_ channels rather than a
+  channel, and therefore sits in «Медіа» — the discovery layer is covered
+  without reviving a category that would ship with one card in it, and without
+  a consent track, because Маніфест is a collective. The individual creators
+  behind the channels remain out of reach for the same reason as before.
 - **Dubbing and subtitling** — the professional studios are commercial vendors
   rather than promotion initiatives, and the volunteer studios
   (MelodicVoiceStudio, Робота Голосом and similar) mostly work from unlicensed

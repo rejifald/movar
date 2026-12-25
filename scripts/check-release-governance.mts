@@ -34,11 +34,17 @@
  *      merely allowed: lose the `needs:` or the `uploaded` condition and this
  *      fails.
  *
+ *   4. NO JOB BOTH INSTALLS DEPENDENCIES AND HOLDS A KEY, in any workflow. An
+ *      install runs, and a build executes, every npm dependency; such a job may
+ *      not read a secret or write to the repository. Build there, hand the result
+ *      over as an artifact. A tool the other job needs has a lockfile of its own
+ *      (`.github/tools/README.md`), and `npx <tool>` is refused everywhere.
+ *
  * String/JSON-based on purpose: the repo has no YAML parser dependency, and the
  * existing repo guards (check-readme-parity, check-suppressions) are the same
  * shape — read the file, scan it, fail with a clear message.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,6 +60,8 @@ const STORE_JOBS = ['release-firefox', 'release-chrome', 'release-edge', 'releas
 const UNGATED_JOB = 'prepare';
 /** Build/validate jobs that legitimately carry no environment — neither reaches a store. */
 const BUILD_JOBS = [UNGATED_JOB, 'e2e'] as const;
+/** Writes to the GitHub Release, which is already public by then; reaches no store. */
+const ASSETS_JOB = 'release-assets';
 /** Reads the store jobs' outcomes for the run summary; reaches no store. */
 const REPORT_JOB = 'release-summary';
 /**
@@ -105,12 +113,17 @@ if (jsonSaysEmpty && !docSaysEmpty) {
 // --- 2. store jobs declare an environment ------------------------------------
 const workflow = readFileSync(releaseWorkflowPath, 'utf8');
 
+/** The job a line is the header of: `  build:`, a trailing comment allowed. */
+function jobHeader(line: string): string | undefined {
+  return /^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line)?.[1];
+}
+
 /** Extract the YAML block (job body) for `jobName` from the `jobs:` map: every
  *  line after `  <jobName>:` up to (but not including) the next two-space-indented
  *  `  <key>:` sibling. */
 function jobBody(source: string, jobName: string): string | null {
   const lines = source.split('\n');
-  const headerIndex = lines.indexOf(`  ${jobName}:`);
+  const headerIndex = lines.findIndex((line) => jobHeader(line) === jobName);
   if (headerIndex === -1) return null;
   const body: string[] = [];
   for (let i = headerIndex + 1; i < lines.length; i += 1) {
@@ -152,13 +165,19 @@ function jobNames(source: string): string[] {
   if (start === -1) return [];
   const names: string[] = [];
   for (const line of lines.slice(start + 1)) {
-    const name = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line)?.[1];
+    const name = jobHeader(line);
     if (name) names.push(name);
   }
   return names;
 }
 
-const classified = new Set<string>([...STORE_JOBS, ...BUILD_JOBS, REPORT_JOB, DOWNSTREAM_JOB.name]);
+const classified = new Set<string>([
+  ...STORE_JOBS,
+  ...BUILD_JOBS,
+  ASSETS_JOB,
+  REPORT_JOB,
+  DOWNSTREAM_JOB.name,
+]);
 for (const job of jobNames(workflow)) {
   if (classified.has(job)) continue;
   failures.push(
@@ -203,6 +222,55 @@ if (downstreamBody === null) {
   }
 }
 
+// --- 4. no job both installs dependencies and holds a key --------------------
+const workflowsDir = nodePath.resolve(repoRoot, '.github/workflows');
+/** Source without comments, so prose about a command is not the command. */
+const code = (source: string): string => source.replaceAll(/(?:^|\s)#.*$/gm, '');
+
+/** Every `permissions:` value directly under `indent`, inline or as a block. */
+function permissionsAt(source: string, indent: string): string[] {
+  const block = new RegExp(String.raw`^${indent}permissions:.*(?:\n${indent} +.*)*`, 'gm');
+  return source.match(block) ?? [];
+}
+
+/** Runs npm dependencies: any pnpm use (it installs on its own when it has to), an
+ *  npm or yarn install, or a local action, whose steps this guard does not read.
+ *  A locked tool from `.github/tools` is the exception. */
+function runsDependencies(body: string): boolean {
+  const steps = body.replaceAll(/npm ci --ignore-scripts --prefix \.github\/tools\/\S+/g, '');
+  return (
+    /(?:^|\s)pnpm(?:\/action-setup@|\s)/m.test(steps) ||
+    /(?:^|\s)(?:npm|yarn|bun)\s(?:.*\s)?(?:install|i|ci|add)(?:\s|$)/m.test(steps) ||
+    /uses:\s+\.\/(?!\.github\/workflows\/)/.test(steps)
+  );
+}
+
+for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(name))) {
+  const source = code(readFileSync(nodePath.resolve(workflowsDir, file), 'utf8'));
+  // Everything above `jobs:`: the permissions and the environment a job inherits.
+  const header = source.slice(0, source.indexOf('\njobs:') + 1);
+  for (const job of jobNames(source)) {
+    const body = jobBody(source, job) ?? '';
+    if (/\bnpx\s/.test(body)) {
+      failures.push(
+        `${file}: job "${job}" runs \`npx\`, which resolves outside every lockfile. Give the ` +
+          `tool a folder under .github/tools.`,
+      );
+    }
+    if (!runsDependencies(body)) continue;
+    const own = permissionsAt(body, ' '.repeat(4));
+    const permissions = own.length > 0 ? own : permissionsAt(header, '');
+    // None declared means the repository default, `read` (.github/settings).
+    const canWrite = /\bwrite(?:-all)?\b/.test(permissions.join('\n'));
+    if (canWrite || /\$\{\{[^}]*\bsecrets\b/.test(header + body)) {
+      failures.push(
+        `${file}: job "${job}" installs the npm dependencies and also holds a secret or a write ` +
+          `token. Install and build in a job without either, and pass the result as an artifact.`,
+      );
+    }
+  }
+}
+
 const prepareBody = jobBody(workflow, UNGATED_JOB);
 if (prepareBody !== null && declaresEnvironment(prepareBody)) {
   failures.push(
@@ -218,6 +286,6 @@ if (failures.length > 0) {
 }
 console.log(
   '✓ release governance: metrics-gate bypass is empty (JSON + doc agree); all store jobs gate on ' +
-    `an environment; every release.yml job is classified; "${DOWNSTREAM_JOB.name}" stays chained ` +
+    `an environment; no job installs dependencies and holds a key; every release.yml job is classified; "${DOWNSTREAM_JOB.name}" stays chained ` +
     `to the approved "${DOWNSTREAM_JOB.needs}" upload.`,
 );

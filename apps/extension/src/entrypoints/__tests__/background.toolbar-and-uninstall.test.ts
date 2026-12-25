@@ -243,6 +243,29 @@ describe('tabs.onUpdated toolbar-icon repaint', () => {
   });
 });
 
+describe('tabs.onRemoved', () => {
+  it('drops what the closed tab’s page reported, so a new tab with its id starts clean', async () => {
+    await fakeBrowser.storage.sync.set({ [SETTINGS_KEY]: defaultSettings });
+    await loadBackground();
+    const onMessage = fakeBrowser.runtime.onMessage as unknown as MessageTriggerEvent;
+    await onMessage.trigger(
+      { type: 'movar:hiddenChanged', summary: makeHidden() },
+      { tab: { id: TAB, url: 'https://example.com/', status: 'complete' } },
+      () => {},
+    );
+    const key = `movar:heard:${TAB}`;
+    await vi.waitFor(async () => {
+      expect((await fakeBrowser.storage.session.get(key))[key]).toBeDefined();
+    });
+
+    await fakeBrowser.tabs.onRemoved.trigger(TAB, { windowId: 1, isWindowClosing: false });
+
+    await vi.waitFor(async () => {
+      expect((await fakeBrowser.storage.session.get(key))[key]).toBeUndefined();
+    });
+  });
+});
+
 describe('uninstall hook', () => {
   afterEach(() => {
     // Both were assigned onto the shared `browser`, which `fakeBrowser.reset()`

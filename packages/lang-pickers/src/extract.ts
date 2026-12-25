@@ -4,10 +4,11 @@ import { classifyLanguageElement } from './classify';
 
 /** Keep only outer elements when a classified element is nested inside another. */
 export function dedupNested(items: ClassifiedLink[]): ClassifiedLink[] {
+  const elements = new Set(items.map((item) => item.el));
   return items.filter((item) => {
     let p: HTMLElement | null = item.el.parentElement;
     while (p) {
-      if (items.some((other) => other.el === p)) return false;
+      if (elements.has(p)) return false;
       p = p.parentElement;
     }
     return true;
@@ -31,12 +32,44 @@ export function classifyContainerChildren(
   container: HTMLElement,
   preClassified: ClassifiedLink[],
 ): ClassifiedLink[] {
-  const inside: ClassifiedLink[] = preClassified.filter((c) => container.contains(c.el));
+  return classifyChildren(
+    container,
+    preClassified.filter((c) => container.contains(c.el)),
+  );
+}
+
+/** Every ancestor of each link → the links under it, in `links` order. Built
+ *  once per page so a container's links are a lookup, not a scan of the page. */
+function indexByAncestor(links: ClassifiedLink[]): Map<HTMLElement, ClassifiedLink[]> {
+  const index = new Map<HTMLElement, ClassifiedLink[]>();
+  for (const link of links) {
+    for (let p = link.el.parentElement; p !== null; p = p.parentElement) {
+      const under = index.get(p);
+      if (under) under.push(link);
+      else index.set(p, [link]);
+    }
+  }
+  return index;
+}
+
+/** Body of {@link classifyContainerChildren}, given the links already known to be
+ *  inside `container`. */
+function classifyChildren(container: HTMLElement, known: ClassifiedLink[]): ClassifiedLink[] {
+  const inside = [...known];
   const seen = new Set<HTMLElement>(inside.map((c) => c.el));
+  // Elements between a known link and the container: each wraps that link.
+  const wrappers = new Set<HTMLElement>();
+  for (const { el } of known) {
+    let p = el.parentElement;
+    while (p !== null && p !== container && !wrappers.has(p)) {
+      wrappers.add(p);
+      p = p.parentElement;
+    }
+  }
 
   for (const child of [...container.children] as HTMLElement[]) {
     if (seen.has(child)) continue;
-    if (inside.some((c) => child.contains(c.el))) continue; // child wraps a pre-classified item
+    if (wrappers.has(child)) continue; // child wraps a pre-classified item
     // Skip Movar-added marker elements (e.g., text-divider spans from
     // trimContainerTextSeparators). They're structural wrappers around
     // separator-bearing text nodes, not language entries — classifying
@@ -104,14 +137,16 @@ function classifyAll(elements: HTMLElement[]): ClassifiedLink[] {
 }
 
 /** Walk ancestors of `link` until one is a multi-language container, or we
- *  exhaust MAX_PICKER_DEPTH. Returns the container + its classified children. */
+ *  exhaust MAX_PICKER_DEPTH. Returns the container + its classified children.
+ *  `linksIn` is memoised by the caller: neighbouring links share ancestors, and
+ *  re-reading one for each link made the cost grow with the cube of their number. */
 function findPickerContainer(
   link: ClassifiedLink,
-  pool: ClassifiedLink[],
+  linksIn: (container: HTMLElement) => ClassifiedLink[],
 ): { container: HTMLElement; links: ClassifiedLink[] } | null {
   let parent: HTMLElement | null = link.el.parentElement;
   for (let depth = 0; parent !== null && depth < MAX_PICKER_DEPTH; depth++) {
-    const insideLinks = classifyContainerChildren(parent, pool);
+    const insideLinks = linksIn(parent);
     // A picker offers a CHOICE between languages — a cluster of links that
     // all classify as the same language (e.g., Google SERPs propagate
     // ?hl=uk into every internal link, marking them all as "uk") is not a
@@ -131,7 +166,15 @@ function findPickerContainer(
  *  distinct languages to look like a picker — but the real picker is the
  *  inner one. Keep only leaf-most containers. */
 export function pruneOuterContainers(containers: HTMLElement[]): HTMLElement[] {
-  return containers.filter((c) => !containers.some((other) => other !== c && c.contains(other)));
+  const outer = new Set<HTMLElement>();
+  for (const container of containers) {
+    let p = container.parentElement;
+    while (p !== null && !outer.has(p)) {
+      outer.add(p);
+      p = p.parentElement;
+    }
+  }
+  return containers.filter((c) => !outer.has(c));
 }
 
 /**
@@ -203,9 +246,19 @@ export function findLanguagePickers(root: ParentNode = document): Picker[] {
   const deduped = dedupNested(classified);
   if (deduped.length === 0) return [];
 
+  const underAncestor = indexByAncestor(deduped);
+  const cache = new Map<HTMLElement, ClassifiedLink[]>();
+  const linksIn = (container: HTMLElement): ClassifiedLink[] => {
+    const cached = cache.get(container);
+    if (cached) return cached;
+    const links = classifyChildren(container, underAncestor.get(container) ?? []);
+    cache.set(container, links);
+    return links;
+  };
+
   const byContainer = new Map<HTMLElement, ClassifiedLink[]>();
   for (const link of deduped) {
-    const found = findPickerContainer(link, deduped);
+    const found = findPickerContainer(link, linksIn);
     if (found && !byContainer.has(found.container)) {
       byContainer.set(found.container, found.links);
     }

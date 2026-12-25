@@ -181,3 +181,51 @@ describe('pickRedirectTarget', () => {
     expect(pickRedirectTarget(findLanguagePickers(), ['uk', 'en'])).toBeNull();
   });
 });
+
+const page = 'https://forum.example/topic/1';
+
+/** The pick from a two-entry switcher whose Ukrainian anchor has these attributes. */
+function pickUkrainian(attributes: string): ReturnType<typeof pickRedirectTarget> {
+  setBody(`
+    <nav>
+      <a data-lang="ru" href="https://forum.example/ru">RU</a>
+      <a data-lang="uk" ${attributes}>UA</a>
+    </nav>
+  `);
+  return pickRedirectTarget(findLanguagePickers(), ['uk'], page);
+}
+
+describe('pickRedirectTarget — stays on the site', () => {
+  it('ignores entries that lead to another site', () => {
+    setBody(`
+      <p>
+        <a href="https://other.example/?lang=ru">one</a>
+        <a href="https://other.example/?lang=uk">two</a>
+      </p>
+    `);
+    const pickers = findLanguagePickers();
+    expect(pickers).toHaveLength(1);
+    expect(pickRedirectTarget(pickers, ['uk', 'en'], page)).toBeNull();
+  });
+
+  it('falls through to a same-site entry instead of stopping at a foreign one', () => {
+    setBody(`
+      <p>
+        <a href="https://other.example/?lang=ru">one</a>
+        <a href="https://other.example/?lang=uk">two</a>
+      </p>
+      <nav>
+        <a hreflang="ru" href="https://ru.forum.example/">RU</a>
+        <a id="real" hreflang="uk" href="https://ua.forum.example/">UA</a>
+      </nav>
+    `);
+    expect(pickRedirectTarget(findLanguagePickers(), ['uk'], page)?.target.id).toBe('real');
+  });
+
+  it('keeps button-like anchors, drops anchors to a non-page scheme', () => {
+    expect(pickUkrainian('href="javascript:void(0)"')).not.toBeNull();
+    expect(pickUkrainian('')).not.toBeNull();
+    expect(pickUkrainian('href="tel:123"')).toBeNull();
+    expect(pickUkrainian('href="someapp://open"')).toBeNull();
+  });
+});

@@ -77,12 +77,20 @@ export async function appendCorrectionEventsSerialized(
   await run;
 }
 
+/** True in a content script that runs in a private (incognito) window. Optional
+ *  reads: an invalidated extension context loses `browser.extension`. */
+function isPrivateContext(): boolean {
+  const extension = browser.extension as { inIncognitoContext?: boolean } | undefined;
+  return extension?.inIncognitoContext === true;
+}
+
 /**
  * Append correction events to the on-device insights log. Runs in the per-tab
  * content script, so it does NOT read-modify-write storage locally (that races
  * across tabs, #310); it hands the batch to the background's single serialized
  * writer ({@link appendCorrectionEventsSerialized}) via `movar:logCorrections`.
- * Empty batches are a no-op.
+ * Empty batches are a no-op, and so is any batch from a private window: an event
+ * carries the site's hostname, and the log outlives the window.
  *
  * Fire-and-forget, for real: the message is POSTED before this resolves (so a
  * caller about to `location.replace` still gets its sample out), but the
@@ -95,7 +103,7 @@ export async function appendCorrectionEventsSerialized(
  */
 // eslint-disable-next-line @typescript-eslint/require-await -- async is the contract every caller awaits ("the sample is posted"); the background's reply is deliberately not awaited, see above
 export async function logCorrections(events: readonly CorrectionEvent[]): Promise<void> {
-  if (events.length === 0) return;
+  if (events.length === 0 || isPrivateContext()) return;
   // An async wrapper turns a synchronous throw (an invalidated extension
   // context) into a rejection, so the one `.catch` covers both. It still runs
   // synchronously up to the send, so the message is posted before we return.

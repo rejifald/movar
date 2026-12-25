@@ -60,6 +60,7 @@ export { buildPickerModel } from './build-model';
 export { detectPickerActiveLanguage } from './detect-page-language';
 
 // ── redirect ──────────────────────────────────────────────────────────────────
+export { isSameSiteUrl } from './same-site';
 export { pickRedirectTarget } from './redirect';
 
 // ── gate ──────────────────────────────────────────────────────────────────────

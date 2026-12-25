@@ -86,9 +86,13 @@ export interface UpdatedTriggerEvent {
   ): Promise<unknown>;
 }
 
-export async function triggerMessage(sendResponse: () => void, msg?: unknown): Promise<unknown> {
+export async function triggerMessage(
+  sendResponse: () => void,
+  msg?: unknown,
+  sender: unknown = {},
+): Promise<unknown> {
   const onMessage = fakeBrowser.runtime.onMessage as unknown as MessageTriggerEvent;
-  const results = await onMessage.trigger(msg, {}, sendResponse);
+  const results = await onMessage.trigger(msg, sender, sendResponse);
   return results[0];
 }
 

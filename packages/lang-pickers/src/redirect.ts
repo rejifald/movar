@@ -1,4 +1,5 @@
 import type { LanguageCode } from '@movar/lang-detect';
+import { isSameSiteUrl } from './same-site';
 import type { Picker, PickedRedirect, RedirectTarget } from './types';
 
 /**
@@ -41,22 +42,38 @@ function activatableTarget(el: HTMLElement): RedirectTarget | null {
   return isDisclosureControl(clickable) ? null : clickable;
 }
 
+/** False for an anchor that leads to another site, or to a scheme that is not a
+ *  page at all. A switcher entry selects a language of the site it is on.
+ *
+ *  An anchor without a usable `href`, and a `javascript:` one, stay: those are
+ *  button-like entries whose click handler does the switching. Whether an `href`
+ *  may be NAVIGATED to is the caller's own, stricter check. */
+function staysOnSite(target: RedirectTarget, currentUrl: string): boolean {
+  if (!(target instanceof HTMLAnchorElement)) return true;
+  if (['http:', 'https:'].includes(target.protocol)) return isSameSiteUrl(target.href, currentUrl);
+  return target.protocol === 'javascript:' || target.protocol === ':' || target.protocol === '';
+}
+
 /** Returns the clickable element for the highest-priority language the picker
  *  actually has a *usable* entry for, paired with that matched language — `lang`
  *  here, NOT `priority[0]`, since an earlier priority language may have no link
  *  at all. Callers must record the returned `language`, not the priority list's
- *  head (issue #299). */
+ *  head (issue #299). Entries that lead to another site are ignored, as if the
+ *  picker did not have them. */
 export function pickRedirectTarget(
   pickers: Picker[],
   priority: LanguageCode[],
+  currentUrl: string = location.href,
 ): PickedRedirect | null {
-  const all = pickers.flatMap((p) => p.links);
+  const all = pickers
+    .flatMap((p) => p.links)
+    .map((link) => ({ language: link.language, target: activatableTarget(link.el) }))
+    .filter(({ target }) => target === null || staysOnSite(target, currentUrl));
   for (const lang of priority) {
     const matches = all.filter((l) => l.language === lang);
     // Language absent from every picker — try the next preference down.
     if (matches.length === 0) continue;
-    for (const match of matches) {
-      const target = activatableTarget(match.el);
+    for (const { target } of matches) {
       if (target) return { target, language: lang };
     }
     // The page OFFERS this language but nothing here switches INTO it: every

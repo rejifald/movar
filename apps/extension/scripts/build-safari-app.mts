@@ -111,6 +111,11 @@ run('xcodebuild', [
   'generic/platform=macOS',
   `MARKETING_VERSION=${version}`,
   `CURRENT_PROJECT_VERSION=${buildNumber}`,
+  // Xcode 27 refuses the project's macOS 11.0 deployment target ("supported range
+  // is 12.0 to 27.x"). This build only ever runs on the Mac that made it, so
+  // raising it HERE drops nobody; the shipped app keeps the project's own target
+  // (scripts/capture-macos-screenshots.mts does the same for the same reason).
+  'MACOSX_DEPLOYMENT_TARGET=12.0',
   // No signing overrides: the project already declares automatic signing and
   // the team, and overriding either is what broke this build (see the header).
   // `-allowProvisioningUpdates` lets Xcode create or refresh the App Group
@@ -131,5 +136,9 @@ process.stdout.write(
     `  2. Safari ▸ Settings ▸ Extensions — enable “Movar”.\n` +
     `  3. First run only: Safari ▸ Settings ▸ Advanced ▸ “Show features for web developers”,\n` +
     `     then Develop ▸ “Allow Unsigned Extensions” (this build is development-signed,\n` +
-    `     not distribution-signed; the toggle resets on each Safari launch).\n`,
+    `     not distribution-signed; the toggle resets on each Safari launch).\n\n` +
+    `Safari runs this copy NEXT TO every other registered Movar (the App Store one,\n` +
+    `another checkout's build); it replaces none of them. List them, and take one out:\n` +
+    `  pluginkit -mAvvv -p com.apple.Safari.web-extension | grep -i -A2 movar\n` +
+    `  pluginkit -r "<path to the other Movar Extension.appex>"   (-a puts it back)\n`,
 );

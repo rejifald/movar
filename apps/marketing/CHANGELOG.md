@@ -5,11 +5,13 @@
 ### Minor Changes
 
 - 6cb9fcc: The install button reads "Install" with a download icon on every browser, and the browser's name stays in its accessible name. A browser that can't run Movar (every Android browser except Firefox, in-app browsers, other mobile systems) or that can't be recognised now goes to /install. Before, Android Chrome and the Threads in-app browser saw only "Add to Firefox for Android", and unrecognised browsers went to GitHub releases. /install drops the eyebrow, intro and browser tabs. It shows the steps for the browser it is open in, then «Де ще працює Мовар» with every supported browser linked to its store. On an unsupported browser it says so and lists where Movar works instead. The header and footer install links route the same way.
-- d26c8eb: Movar has a new logo: a kestrel. The name beside it follows your language: «Мовар» in Ukrainian, "Movar" in English. The toolbar button shows a colour head while Movar is on and a grey head when it is paused, switched off, told to leave a site alone, or waiting for you. Its badge no longer counts hidden items: it shows only a `!`, when a tab needs a click. The popup still says what is hidden.
+- d26c8eb: Movar has a new logo: a kestrel. The name beside it follows your language: «Мовар» in Ukrainian, "Movar" in English. The toolbar button shows the bird's head. Its badge no longer counts hidden items: it shows only a `!`, when a tab needs a click. The popup still says what is hidden.
 
 ### Patch Changes
 
 - 23eec7b: The green on light screens is a little deeper, from buttons and switches to charts. Dark screens keep the green they had.
+- 05b99a3: The Discord link works again: it now uses an invite that never expires.
+- 81854fd: In Ukrainian the extension is now named «Мовар», in the browser's extension list and in the stores.
 
 ## 0.1.1
 

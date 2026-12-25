@@ -4,7 +4,8 @@
 
 ### Minor Changes
 
-- d26c8eb: Movar has a new logo: a kestrel. The name beside it follows your language: «Мовар» in Ukrainian, "Movar" in English. The toolbar button shows a colour head while Movar is on and a grey head when it is paused, switched off, told to leave a site alone, or waiting for you. Its badge no longer counts hidden items: it shows only a `!`, when a tab needs a click. The popup still says what is hidden.
+- d26c8eb: Movar has a new logo: a kestrel. The name beside it follows your language: «Мовар» in Ukrainian, "Movar" in English. The toolbar button shows the bird's head. Its badge no longer counts hidden items: it shows only a `!`, when a tab needs a click. The popup still says what is hidden.
+- f89e72a: The toolbar button shows the same kestrel head on every tab, whether Movar is working there or standing down as you asked, and adds a pause sign while Movar is paused or snoozed for the site. The grey head is gone: Safari painted it blue.
 
 ### Patch Changes
 
@@ -21,12 +22,13 @@
 - be19140: You can now bring back a hidden language from the keyboard. When Movar hides an entry in a site's language picker, a note on the remaining languages offers to show it again, but its button could only be reached at the very end of the page, where it was invisible. Now Tab goes from the last language to the button, the note stays open while you are on it, and the next Tab carries on through the page. Movar no longer adds invisible stops at the end of the page.
 - f22f1b5: A word on a page that only looks like a language marker, such as a class named `constructor`, is no longer read as a language, so the popup opens normally and Movar Audit completes on such pages.
 - 3e93fa4: When the browser hasn't given Movar access to the page, the popup now says so and offers "Allow access" (Chrome, Firefox) or the Safari setting to change, instead of asking you to reload a page that a reload won't fix. The toolbar icon shows the same "needs a click" badge.
+- 7db30f3: The Safari app's audit now limits how much of a response it reads and how long it waits, keeps a public site's redirects off local addresses, and shortens very long site text in the report.
 - c659077: Safari: Movar no longer crashes on page load when the page has no body yet (the error
   "MutationObserver.observe must be an instance of Node"); it now watches the whole page
   instead. The Accept-Language rule also stops failing with "Rule 1 does not have a unique
   ID": rule updates run one at a time, and if Safari still refuses a one-step update, the
   rule is removed and re-added in two steps.
-- f832435: The toolbar button no longer shows its "needs a click" sign on a tab whose page has already answered Movar and then goes quiet, and the popup no longer asks for a reload there. It was seen in Safari on GitHub. Safari also painted the grey idle head blue: its build now ships a muted head with a little of the bird's own colour.
+- f832435: The toolbar button no longer shows its "needs a click" sign on a tab whose page has already answered Movar and then goes quiet, and the popup no longer asks for a reload there. It was seen in Safari on GitHub.
 - 0d2fbb1: A setting changed just before you open a page now takes effect on that page. Movar read its settings when a page opened and started listening for changes a moment later, so a change that landed in between was missed until the page was reloaded. In Safari this could happen on the first page opened after turning on content hiding in the Movar app.
 - 4a699e7: Changing one setting no longer undoes another. The popup and the options page used to save every setting at once, as they stood when the page opened, so a change made meanwhile on another device, in a second tab or in the Movar app on Safari was lost at the next click. Now each click saves only the setting you changed, and an open popup or options page shows changes made elsewhere right away. A site you snooze also stays snoozed if Movar happens to be clearing out an expired snooze at that moment.
 - 58888ba: You can now add `localhost` to the sites Movar skips. One entry covers every port and every `*.localhost` address.
@@ -36,6 +38,7 @@
   remember the last locale in a cookie). Movar now keeps track of where it already tried, so
   the second attempt takes the site's language menu instead, and a slow background worker
   can no longer hold up a language switch.
+- 81854fd: In Ukrainian the extension is now named «Мовар», in the browser's extension list and in the stores.
 
 ## 1.10.0
 

@@ -10,7 +10,7 @@
  *
  * Run: tsx scripts/check-action-pins.test.mts   (also `pnpm test:action-pins`)
  */
-import { extractUsesPins } from './check-action-pins.mts';
+import { extractImagePins, extractUsesPins } from './check-action-pins.mts';
 
 const SHA = 'df4cb1c069e1874edd31b4311f1884172cec0e10';
 
@@ -83,6 +83,25 @@ if (extractUsesPins('      - run: pnpm install').length > 0) {
   failed += 1;
 } else {
   console.log('  ✓ non-uses lines are ignored');
+}
+
+// Container images: pinned means a digest, whichever way the image is written.
+const DIGEST = `sha256:${'a'.repeat(64)}`;
+const images: [label: string, yaml: string, expected: boolean[]][] = [
+  ['image: with a digest', `      image: example.test/browser:v1@${DIGEST}`, [true]],
+  ['quoted image: with a digest', `      image: "example.test/browser@${DIGEST}" # v1`, [true]],
+  ['image: with only a tag', '      image: example.test/browser:v1', [false]],
+  ['container: shorthand with only a tag', '    container: example.test/browser:v1', [false]],
+  ['container: as a mapping has no image itself', '    container:', []],
+];
+for (const [label, yaml, expected] of images) {
+  const got = extractImagePins(yaml).map((pin) => pin.pinned);
+  if (got.join(',') === expected.join(',')) {
+    console.log(`  ✓ ${label}`);
+  } else {
+    console.error(`  ✗ ${label} — expected [${expected.join(',')}], got [${got.join(',')}]`);
+    failed += 1;
+  }
 }
 
 if (failed > 0) {

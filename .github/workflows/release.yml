@@ -88,6 +88,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      # What the jobs that ship these builds check their download against.
+      extension_digest: ${{ steps.extension-digest.outputs.digest }}
+      safari_digest: ${{ steps.safari-digest.outputs.digest }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
@@ -158,6 +161,9 @@ jobs:
       # which rides along in the artifact upload below.
       - run: pnpm pack:amo-source
 
+      - id: extension-digest
+        run: echo "digest=$(scripts/build-digest.sh print apps/extension/.output)" >> "$GITHUB_OUTPUT"
+
       # Upload the entire .output/ tree (unpacked dirs + all five zips: chrome,
       # firefox, safari, the WXT sources side-effect, and the AMO source
       # bundle) so each store job can pick what it needs without rebuilding.
@@ -182,6 +188,8 @@ jobs:
       - run: pnpm --filter @movar/safari-host-app build
       - run: pnpm --filter @movar/audit-engine build
       - run: scripts/safari-resources.sh pack "$RUNNER_TEMP/safari-resources.tar"
+      - id: safari-digest
+        run: echo "digest=$(scripts/build-digest.sh print "$RUNNER_TEMP/safari-resources.tar")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: safari-resources
@@ -207,6 +215,10 @@ jobs:
         with:
           name: extension-output
           path: apps/extension/.output/
+      - name: Check the build is the one prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.extension_digest }}
+        run: scripts/build-digest.sh check apps/extension/.output "$DIGEST"
 
       # Attach the chrome / firefox / safari / sources zips to the GitHub
       # Release itself so they live alongside the release notes and stay
@@ -280,6 +292,10 @@ jobs:
         with:
           name: extension-output
           path: .output/
+      - name: Check the build is the one prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.extension_digest }}
+        run: scripts/build-digest.sh check .output "$DIGEST"
 
       - id: check
         name: Check AMO credentials
@@ -392,6 +408,10 @@ jobs:
         with:
           name: extension-output
           path: .output/
+      - name: Check the build is the one prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.extension_digest }}
+        run: scripts/build-digest.sh check .output "$DIGEST"
 
       - id: check
         name: Check Chrome Web Store credentials
@@ -457,6 +477,10 @@ jobs:
         with:
           name: extension-output
           path: .output/
+      - name: Check the build is the one prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.extension_digest }}
+        run: scripts/build-digest.sh check .output "$DIGEST"
 
       - id: check
         name: Check Edge Add-ons credentials
@@ -624,6 +648,11 @@ jobs:
         with:
           name: safari-resources
           path: ${{ runner.temp }}
+      - if: steps.check.outputs.skip != 'true'
+        name: Check the resources are the ones prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.safari_digest }}
+        run: scripts/build-digest.sh check "$RUNNER_TEMP/safari-resources.tar" "$DIGEST"
       - if: steps.check.outputs.skip != 'true'
         run: scripts/safari-resources.sh unpack "$RUNNER_TEMP/safari-resources.tar"
 

@@ -470,7 +470,7 @@ function neverServedLanguages(
   inventory: ReadonlySet<string>,
 ): readonly string[] {
   // An unread response may have been in the language, so "never" cannot be said.
-  if (readings.some((r) => r.probe.bodyTruncated === true)) return [];
+  if (readings.some((r) => leftUnread(r.probe) !== null)) return [];
   const served = new Set(readings.flatMap((r) => (r.served === null ? [] : [r.served.language])));
   const asked = new Set(readings.flatMap((r) => (r.requested === null ? [] : [r.requested])));
   return [...asked].filter((language) => inventory.has(language) && !served.has(language));

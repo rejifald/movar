@@ -318,7 +318,9 @@ Wording it as an absolute today would mean retracting it later in front of
 
 **Provenance is always captured**, from day 1, because retrofitting it is impossible:
 
-- full response headers, including the server's own `Date`
+- every response header's name, with the values of those that describe the resource,
+  including the server's own `Date`; cookie values and anything else that could describe
+  the visitor are withheld
 - the TLS certificate chain presented at fetch time
 - a hash of the whole bundle, optionally **RFC 3161 timestamped** by a public TSA — a third
   party attesting the content existed at that moment, with no infrastructure of Movar's
@@ -339,8 +341,8 @@ legal proof; admissibility turns on jurisdiction, chain of custody, and usually 
 affidavit from whoever ran it. Detection is not 100% accurate and a human must judge.
 Claiming more would be the one overreach that discredits everything else.
 
-**The tool holds no operator identity.** No names, no accounts, no signatures, nothing
-personal in the evidence. It emits a measurement record; whoever needs to attest wraps it
+**The tool holds no operator identity.** No names, no accounts, no signatures, and no
+cookie values in the evidence. It emits a measurement record; whoever needs to attest wraps it
 in their own document. Movar Audit is an instrument, in the way Lighthouse is an
 instrument — not an audit firm's workflow product.
 

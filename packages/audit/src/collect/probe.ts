@@ -39,6 +39,7 @@
  * a later revision can add them additively.
  */
 
+import { publishableHeaders } from './headers';
 import { createHash } from 'node:crypto';
 import packageJson from '../../package.json';
 import { decodeDocument, decodeHeaderValue } from './charset';
@@ -196,10 +197,14 @@ function headerRecord(headers: FetchLikeResponse['headers']): Record<string, str
     .forEach;
   if (typeof each === 'function') {
     each.call(headers, (value, key) => {
-      record[key.toLowerCase()] = decodeHeaderValue(value);
+      const name = key.toLowerCase();
+      const earlier = name === 'set-cookie' ? record[name] : undefined;
+      const decoded = decodeHeaderValue(value);
+      // `Headers` hands each `Set-Cookie` over on its own: keep every name.
+      record[name] = earlier === undefined ? decoded : `${earlier}, ${decoded}`;
     });
   }
-  return record;
+  return publishableHeaders(record);
 }
 
 /** A response's `Location` as the server meant it, or `null` when it sent none. */

@@ -4,6 +4,7 @@ import { isStorableDomain, normaliseDomain } from '@movar/settings';
 import type { ConcealMode, MovarSettings } from '@movar/settings';
 import type { HiddenSummary, SettingsChange } from '../../lib/messaging';
 import { activeTabId, activeTabUrl, reloadActiveTab } from '../../lib/active-tab';
+import { recallHeard } from '../../lib/heard-summary';
 import {
   enableHostNow,
   getPauseState,
@@ -48,6 +49,13 @@ async function sendToActiveTab<T>(message: unknown): Promise<T | null> {
     // reload, or no host access — `siteAccess` tells that last one apart).
     return null;
   }
+}
+
+/** What the active tab's page last reported (see lib/heard-summary.ts), for a
+ *  tab that didn't answer just now. */
+async function heardFromActiveTab(url: string | null): Promise<HiddenSummary | null> {
+  const id = await activeTabId();
+  return id === undefined ? null : recallHeard(id, url);
 }
 
 // "Try switching again": clear the active tab's session guards (loop-guard
@@ -114,14 +122,18 @@ function usePopupSnapshot(): PopupSnapshot {
 
   const refresh = useCallback(async () => {
     setPause(await getPauseState());
-    const summary = await sendToActiveTab<HiddenSummary>({ type: 'movar:getHidden' });
-    setHidden(summary);
+    const answer = await sendToActiveTab<HiddenSummary>({ type: 'movar:getHidden' });
     const url = await activeTabUrl();
     setReportUrl(url);
     // Read even when the content script answered: Chromium runs it without the
     // optional grant, and the site-access prompt offers that grant on a page
     // Movar already works on (docs/site-access-without-grant.md).
-    setSiteAccess(summary == null || url != null ? await readSiteAccess(url) : 'unknown');
+    const access = answer == null || url != null ? await readSiteAccess(url) : 'unknown';
+    setSiteAccess(access);
+    // A page that has reported before and is silent now is read from its last
+    // report, by the rule the toolbar follows (toolbar-icon.ts `resolveState`),
+    // so the popup never asks for a reload under a button that doesn't.
+    setHidden(answer ?? (access === 'missing' ? null : await heardFromActiveTab(url)));
     const host = hostOf(url);
     setAccessPromptDeclined(host == null ? false : await isAccessPromptDeclined(host));
     setSnoozedUntil(host == null ? null : await isHostSnoozed(host));

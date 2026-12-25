@@ -145,6 +145,7 @@ src/
     native-settings.ts    — Safari App Group bridge: reconcile (adopt by rev) / push
     settings-bootstrap.ts — background queue: first-run init, App Group sync + page changes (`movar:updateSettings`), one task at a time
     pause.ts              — getPauseState/pause/resume + RESUME_ALARM; per-site snooze, stored by the worker (`movar:setSnooze`)
+    heard-summary.ts      — what each tab's page last reported (`storage.session`); read when a pull to that page gets no answer
     language-gate.ts      — trySatisfyLanguageGate: clear a blocking language interstitial
     gate-latch.ts         — per-host once-per-session gate latch (sessionStorage)
     session-map.ts        — shared sessionStorage host-map read/write plumbing
@@ -167,6 +168,7 @@ src/
       display-names.ts    — Language display-name helpers
   components/
     LanguageSelector.tsx  — shared React language-selector primitive
+  public-safari/          — files that replace their `public/` namesakes in the Safari build only (the idle toolbar icons)
   test/
     browser-mock.ts       — WebExtension API mock (shared by Storybook + preview shim)
   styles/

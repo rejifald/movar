@@ -46,8 +46,15 @@ describe('ActionIcon', () => {
     expect(pictureOf('default')).toBe(pictureOf('active'));
   });
 
-  it('shows a different head when paused than when active', () => {
-    expect(pictureOf('paused')).toContain('<svg');
-    expect(pictureOf('paused')).not.toBe(pictureOf('active'));
+  it('shows the same head when off as when active', () => {
+    expect(pictureOf('off')).toBe(pictureOf('active'));
+  });
+
+  it('adds the pause sign to the head when paused', () => {
+    const active = pictureOf('active');
+    const paused = pictureOf('paused');
+
+    expect(paused).not.toBe(active);
+    expect(paused.startsWith(active.slice(0, active.lastIndexOf('</svg>')))).toBe(true);
   });
 });

@@ -37,11 +37,12 @@
 set -euo pipefail
 
 # Keep in lockstep with `@playwright/test` in pnpm-lock.yaml AND the
-# `container:` image in .github/workflows/ci.yml — all three must name the
-# same Playwright release or local baselines drift from what CI compares
-# against. (Hardening TODO: pin by @sha256 digest to match the repo's
-# SHA-pinned `uses:` policy; a floating tag can be re-published.)
-readonly PW_IMAGE="mcr.microsoft.com/playwright:v1.60.0-noble"
+# `container:` images in .github/workflows/e2e.yml and
+# .github/workflows/deploy-marketing.yml — all must name the same Playwright
+# release or local baselines drift from what CI compares against. The digest is
+# the multi-arch index; `pnpm check:action-pins` checks that this line and both
+# workflows name the same image.
+readonly PW_IMAGE="mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948"
 
 # CI's `e2e-offline` job runs on `ubuntu-latest` — linux/amd64. Chromium's
 # text anti-aliasing differs by CPU architecture, so baselines MUST be

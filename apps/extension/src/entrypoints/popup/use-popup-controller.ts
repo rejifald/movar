@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { isStorableDomain, normaliseDomain } from '@movar/settings';
 import type { ConcealMode } from '@movar/settings';
+import { checkedHiddenSummary } from '../../lib/messaging';
 import type { HiddenSummary, SettingsChange } from '../../lib/messaging';
 import { activeTabId, activeTabUrl, reloadActiveTab } from '../../lib/active-tab';
 import { pauseFor, resume, snoozeHost, unsnoozeHost } from '../../lib/pause';
@@ -106,7 +107,9 @@ function usePopupSnapshot(): PopupSnapshot {
 
   const refresh = useCallback(async () => {
     await refreshState();
-    const summary = await sendToActiveTab<HiddenSummary>({ type: 'movar:getHidden' });
+    const summary = checkedHiddenSummary(
+      await sendToActiveTab<HiddenSummary>({ type: 'movar:getHidden' }),
+    );
     setHidden(summary);
     const url = await activeTabUrl();
     setReportUrl(url);
@@ -222,7 +225,7 @@ export function usePopupController(): PopupController {
 
   const handleRestore = async () => {
     const next = await sendToActiveTab<HiddenSummary>({ type: 'movar:restoreHidden' });
-    setHidden(next);
+    setHidden(checkedHiddenSummary(next));
   };
 
   // "Turn on for this site": clear whatever keeps Movar off this host, then

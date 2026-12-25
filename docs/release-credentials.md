@@ -252,7 +252,11 @@ the active publish checkpoint: when a Release is published (or a dispatch runs
 with `dry_run=false`), every store job parks as **Waiting** until a maintainer
 approves the deployment. The `prepare` job is deliberately **not** in the
 environment, so the build + validate + audit suite (and every dry-run) still
-runs unattended — only the four submitting jobs pause.
+runs unattended — only the four submitting jobs pause. `release-assets`, which writes
+the zips and the notes to the GitHub Release, does not pause either.
+
+The manual **Safari signing rehearsal** and **Store listing** workflows load the same
+Apple keys, so their signing jobs wait for the same approval.
 
 The protection only takes effect while the Environment has reviewers on GitHub. They
 are recorded in

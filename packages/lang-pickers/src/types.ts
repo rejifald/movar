@@ -62,12 +62,11 @@ export const RESTORED_ATTR = 'data-movar-restored';
  *  entry, so it shouldn't be picked up as a switchable link. */
 export const TEXT_DIVIDER_KIND = 'text-divider';
 
-/** Leading/trailing run of whitespace + separator characters. Same set as
- *  LABEL_SEPARATORS plus whitespace (`\s` matches U+00A0 nbsp, which is
- *  what real sites use for `UA&nbsp;|&nbsp;` spacing). */
-export const LEADING_SEPARATOR_RUN = /^[\s|/·•›→,;–—]+/;
-// eslint-disable-next-line sonarjs/slow-regex -- linear, not ReDoS: a single character class with one `+` quantifier has no overlapping/nested ambiguity to backtrack on, and it only runs on bounded, trusted picker-leaf label text (≤ MAX_LANG_TEXT)
-export const TRAILING_SEPARATOR_RUN = /[\s|/·•›→,;–—]+$/;
+/** One character of a separator run: whitespace or a separator. Same set as
+ *  LABEL_SEPARATORS plus whitespace (`\s` matches U+00A0 nbsp, which is what
+ *  real sites use for `UA&nbsp;|&nbsp;` spacing). Matched one character at a
+ *  time, because the text being trimmed is the page's and can be any length. */
+export const SEPARATOR_CHARACTER = /[\s|/·•›→,;–—]/;
 
 /** ISO 3166-1 alpha-2 country → primary language we ship a rule for. */
 export const COUNTRY_TO_LANG: Record<string, LanguageCode> = {

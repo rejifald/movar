@@ -390,3 +390,16 @@ describe('filterPickers — an edge-border snapshot survives a later pass', () =
     expect(ua.style.getPropertyPriority('border-right-width')).toBe('');
   });
 });
+
+describe('filterPickers — separator trimming in long container text', () => {
+  // Far more separators than a real switcher holds, followed by a letter: the
+  // timeout is generous, and only a pass that rereads the run would miss it.
+  const run = '|'.repeat(400_000);
+
+  it('trims the edge facing the hidden entry and keeps the rest of the text', () => {
+    setBody(`<div id="picker"><a hreflang="uk">UA</a>${run}x | <a hreflang="ru">RU</a></div>`);
+    filterPickers(findLanguagePickers(), ['ru']);
+    const divider = document.querySelector('[data-movar-kind="text-divider"]');
+    expect(divider?.textContent).toBe(`${run}x`);
+  }, 30_000);
+});

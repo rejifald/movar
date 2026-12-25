@@ -39,8 +39,7 @@ also works directly, e.g. `@movar/lang-pickers/extract`):
 - **Types** — `Picker`, `PickerLayout`, `ClassifiedLink`,
   `RedirectTarget`, `PickedRedirect`, `PickerModel`; DOM-attribute constants `HIDDEN_ATTR`,
   `ORIGINAL_DISPLAY_ATTR`, `ORIGINAL_DISPLAY_PRIORITY_ATTR`, `ORIGINAL_TEXT_ATTR`,
-  `ORIGINAL_OPTION_STATE_ATTR`, `RESTORED_ATTR`, `TEXT_DIVIDER_KIND`, `LEADING_SEPARATOR_RUN`,
-  `TRAILING_SEPARATOR_RUN`; heuristic constants `MAX_LANG_TEXT`, `MAX_PICKER_DEPTH`,
+  `ORIGINAL_OPTION_STATE_ATTR`, `RESTORED_ATTR`, `TEXT_DIVIDER_KIND`, `SEPARATOR_CHARACTER`; heuristic constants `MAX_LANG_TEXT`, `MAX_PICKER_DEPTH`,
   `QUERY_LANG_PARAMS`, `LABEL_SEPARATORS`, `COUNTRY_TO_LANG`, `CLASS_NOISE`,
   `SEED_SELECTORS`, `VALUE_CARRIER_TAGS`, `HREF_CARRIER_TAGS`.
 - **classify** — `classifyToken(text)`, `classifyLanguageElement(el)`.

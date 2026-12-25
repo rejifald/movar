@@ -3,10 +3,9 @@ import { testContentPresenter } from './dom.test-utils';
 
 export function filterWithTestPresenter(
   pickers: Parameters<typeof filterPickersWithPresenter>[0],
-  keep: Parameters<typeof filterPickersWithPresenter>[1],
-  options?: Parameters<typeof filterPickersWithPresenter>[2],
+  blocked: Parameters<typeof filterPickersWithPresenter>[1],
 ): ReturnType<typeof filterPickersWithPresenter> {
-  return filterPickersWithPresenter(pickers, keep, options, testContentPresenter);
+  return filterPickersWithPresenter(pickers, blocked, testContentPresenter);
 }
 
 export function describeNodes(container: HTMLElement): string[] {

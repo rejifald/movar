@@ -13,6 +13,7 @@ beforeEach(() => {
 afterEach(() => {
   teardownLiveRegion();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('live-region announce', () => {
@@ -34,6 +35,13 @@ describe('live-region announce', () => {
     // Clipped, not display:none — AT must still read it.
     expect(region.style.position).toBe('absolute');
     expect(region.style.width).toBe('1px');
+  });
+
+  it('appends to the root element when the document has no body', () => {
+    vi.spyOn(document, 'body', 'get').mockReturnValue(null as unknown as HTMLElement);
+    announce('hidden');
+    vi.advanceTimersByTime(ANNOUNCE_DEBOUNCE_MS);
+    expect(getRegion()?.parentElement).toBe(document.documentElement);
   });
 
   it('coalesces a burst into a single write with the latest message (no per-card spam)', () => {

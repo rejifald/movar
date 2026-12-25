@@ -136,11 +136,9 @@ async function rulesAlreadySynced(
 export async function syncAcceptLanguageRule(
   settings: MovarSettings,
   active: boolean,
-  /** Hosts temporarily excluded beyond the permanent `settings.allowlist`: a
-   *  timed per-site snooze, or a site turned off from the popup's crash
-   *  screen (cleared on the next Movar update, not a timer). The caller
-   *  merges both sources — this function doesn't care which. */
-  temporarilyExcludedHosts: readonly string[] = [],
+  /** Every host Movar stands down on, whatever the reason (`excludedHosts` in
+   *  stand-down.ts). `settings.allowlist` is not read here. */
+  excludedHosts: readonly string[],
 ): Promise<void> {
   const removeRuleIds = [ACCEPT_LANGUAGE_RULE_ID];
 
@@ -150,10 +148,6 @@ export async function syncAcceptLanguageRule(
     await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
     return;
   }
-
-  // Allowlist (permanent) + temporarily excluded hosts both exempt a domain;
-  // dedupe so a host on both isn't listed twice.
-  const excluded = [...new Set([...settings.allowlist, ...temporarilyExcludedHosts])];
 
   const rule: DnrRule = {
     id: ACCEPT_LANGUAGE_RULE_ID,
@@ -170,12 +164,23 @@ export async function syncAcceptLanguageRule(
     },
     condition: {
       resourceTypes: ['main_frame', 'sub_frame'],
-      ...(excluded.length > 0 ? { excludedRequestDomains: excluded } : {}),
+      ...(excludedHosts.length > 0 ? { excludedRequestDomains: [...excludedHosts] } : {}),
     },
   };
 
   if (await ruleAlreadySynced(ACCEPT_LANGUAGE_RULE_ID, rule)) return;
-  await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: [rule] });
+  try {
+    await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: [rule] });
+  } catch {
+    // The API removes `removeRuleIds` before adding `addRules`, so reusing the
+    // id in one call is the documented way to replace a rule. Safari has
+    // rejected exactly that with "Rule 1 does not have a unique ID", which
+    // left the stale rule in place. Replace it in two steps instead: a brief
+    // window with no rule beats keeping an outdated Accept-Language header.
+    // An add that is genuinely invalid still throws from the second call.
+    await browser.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+    await browser.declarativeNetRequest.updateDynamicRules({ addRules: [rule] });
+  }
 }
 
 /** Escape a literal for embedding in an RE2-compatible `regexFilter`. RE2's
@@ -360,10 +365,10 @@ export async function clearGoogleRedirectSuspension(): Promise<void> {
 /**
  * Install (or remove) the Google /search pre-request redirect rule. Gated and
  * regenerated exactly like {@link syncAcceptLanguageRule} — same settings,
- * pause, allowlist, and temporarily-excluded-host inputs — so both dynamic
- * rules always tell the same story about whether Movar is active for a host.
- * Also like it, idempotent-cheap: a write whose outcome is already installed
- * is skipped ({@link ruleAlreadySynced}).
+ * active flag and excluded hosts — so both dynamic rules always tell the same
+ * story about whether Movar is active for a host. Also like it,
+ * idempotent-cheap: a write whose outcome is already installed is skipped
+ * ({@link ruleAlreadySynced}).
  *
  * The content-script `searchParams` rewrite stays installed regardless: it is
  * the functional fallback wherever this rule can't act — platforms whose DNR
@@ -374,11 +379,9 @@ export async function clearGoogleRedirectSuspension(): Promise<void> {
 export async function syncGoogleSearchRedirectRule(
   settings: MovarSettings,
   active: boolean,
-  /** Hosts temporarily excluded beyond the permanent `settings.allowlist`: a
-   *  timed per-site snooze, or a site turned off from the popup's crash
-   *  screen (cleared on the next Movar update, not a timer). The caller
-   *  merges both sources — this function doesn't care which. */
-  temporarilyExcludedHosts: readonly string[] = [],
+  /** Every host Movar stands down on, whatever the reason (`excludedHosts` in
+   *  stand-down.ts). `settings.allowlist` is not read here. */
+  excludedHosts: readonly string[],
 ): Promise<void> {
   // Rule 3 (the defer `allow`) only ever exists alongside rule 2, so both
   // are written — and removed — together.
@@ -415,8 +418,7 @@ export async function syncGoogleSearchRedirectRule(
     return;
   }
 
-  const excluded = [...new Set([...settings.allowlist, ...temporarilyExcludedHosts])];
-  const rule = buildGoogleSearchRedirectRule([top, ...restPriority], excluded);
+  const rule = buildGoogleSearchRedirectRule([top, ...restPriority], excludedHosts);
   const deferRule = buildGoogleSearchDeferRule();
 
   if (

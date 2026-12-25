@@ -71,7 +71,7 @@ describe('findLanguagePickers', () => {
 
   it('strips the Russian entry from the stls.store picker', () => {
     setupStlsStorePicker();
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#ru')!.style.display).toBe('none');
   });
 
@@ -210,9 +210,9 @@ describe('findLanguagePickers — native <select>', () => {
     expect(pickers[0]!.links.map((l) => l.language).toSorted()).toEqual(['en', 'ru', 'uk']);
   });
 
-  it('hides <option> entries not in keep', () => {
+  it('hides a blocked <option> entry', () => {
     setupSelectPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en']);
+    filterPickers(findLanguagePickers(), ['ru']);
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(ru.hidden).toBe(true);
   });

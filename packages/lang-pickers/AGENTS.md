@@ -36,10 +36,10 @@ package only reads.
 All exported from `src/index.ts` (wildcard subpath `@movar/lang-pickers/*`
 also works directly, e.g. `@movar/lang-pickers/extract`):
 
-- **Types** — `Picker`, `PickerLayout`, `ClassifiedLink`, `FilterResult`, `FilterOptions`,
+- **Types** — `Picker`, `PickerLayout`, `ClassifiedLink`,
   `RedirectTarget`, `PickedRedirect`, `PickerModel`; DOM-attribute constants `HIDDEN_ATTR`,
   `ORIGINAL_DISPLAY_ATTR`, `ORIGINAL_DISPLAY_PRIORITY_ATTR`, `ORIGINAL_TEXT_ATTR`,
-  `RESTORED_ATTR`, `TEXT_DIVIDER_KIND`, `LEADING_SEPARATOR_RUN`,
+  `ORIGINAL_OPTION_STATE_ATTR`, `RESTORED_ATTR`, `TEXT_DIVIDER_KIND`, `LEADING_SEPARATOR_RUN`,
   `TRAILING_SEPARATOR_RUN`; heuristic constants `MAX_LANG_TEXT`, `MAX_PICKER_DEPTH`,
   `QUERY_LANG_PARAMS`, `LABEL_SEPARATORS`, `COUNTRY_TO_LANG`, `CLASS_NOISE`,
   `SEED_SELECTORS`, `VALUE_CARRIER_TAGS`, `HREF_CARRIER_TAGS`.
@@ -65,7 +65,7 @@ also works directly, e.g. `@movar/lang-pickers/extract`):
 - `@movar/lang-pickers/picker.test-utils` — shared test helpers (`setBody`,
   `elFromHtml`, `expectSinglePickerWithLangs`, `setup001ComUaPicker`,
   `setupTwoLanguagePicker`, `setupFlagPickerUA_RU`, `setupDeeplyNestedPicker`,
-  `setupSelectPicker`, `setupListboxPicker`, `expectContainerCurtained`,
+  `setupSelectPicker`, `setupListboxPicker`,
   `expectEntryCurtained`, `getTooltipHosts`, `getEntryCurtainHosts`,
   `getControlBadges`). Imported
   by `apps/extension/src/lib/picker-filter.*.test.ts` and `picker.find.test.ts`.

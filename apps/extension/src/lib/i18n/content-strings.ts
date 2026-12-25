@@ -19,13 +19,6 @@ import type { LanguageCode } from '@movar/lang-detect';
 
 /** Serializable curtain strings for one locale — sent worker → content. */
 export interface ContentStrings {
-  pickerHidden: {
-    /** `{endonym}` → the surviving language's name (localised by the caller). */
-    chipLabel: string;
-    /** Shown when no language survived — the sigil-only chip. */
-    chipLabelNoLang: string;
-    show: string;
-  };
   pickerEntry: {
     /** The chip's VISIBLE text, standing in a row among language names. It has
      *  to read as Movar's mark rather than as one more option to pick — so it
@@ -33,9 +26,9 @@ export interface ContentStrings {
      *  {@link ContentStrings.pickerEntry.chipLabel} instead, which the row
      *  surfaces on hover and to screen readers. */
     label: string;
-    /** `{endonym}` → the HIDDEN language's own name — the opposite of
-     *  {@link ContentStrings.pickerHidden}'s surviving one. This chip sits in
-     *  the row that language used to occupy, so the sentence names what went. */
+    /** `{endonym}` → the HIDDEN language's own name (localised by the caller).
+     *  This chip sits in the row that language used to occupy, so the sentence
+     *  names what went. */
     chipLabel: string;
     show: string;
   };
@@ -72,15 +65,6 @@ export interface ContentStrings {
  *  functions over an already-resolved endonym / language list. Built from a
  *  {@link ContentStrings} by {@link adaptContentStrings}. */
 export interface ContentMessages {
-  pickerHidden: {
-    /**
-     * Hover/screen-reader sentence for the picker-hidden chip. Takes the
-     * surviving language's endonym (already localised by the caller via
-     * `Intl.DisplayNames`) or `null` when no language survived.
-     */
-    chipLabel: (endonym: string | null) => string;
-    show: string;
-  };
   pickerEntry: {
     /** The chip's visible row text — see {@link ContentStrings.pickerEntry.label}. */
     label: string;
@@ -116,13 +100,6 @@ export interface ContentMessages {
  *  suffices. */
 export function adaptContentStrings(s: ContentStrings): ContentMessages {
   return {
-    pickerHidden: {
-      chipLabel: (endonym) =>
-        endonym === null
-          ? s.pickerHidden.chipLabelNoLang
-          : s.pickerHidden.chipLabel.replace('{endonym}', endonym),
-      show: s.pickerHidden.show,
-    },
     pickerEntry: {
       label: s.pickerEntry.label,
       chipLabel: (endonym) => s.pickerEntry.chipLabel.replace('{endonym}', endonym),

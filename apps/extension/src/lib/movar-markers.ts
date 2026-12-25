@@ -1,27 +1,39 @@
 /**
- * Single source of truth for the `data-movar-*` attribute names Movar stamps on
- * the DOM it owns — curtain hosts, survivor-tooltip hosts, and the per-node
- * conceal markers. These are a STABLE CONTRACT: the string values must not
- * change. The popup's hidden-summary, the "Show everything" reveal sweeps, and
- * the cross-module selectors all key on them.
+ * Single source of truth for the `data-movar-*` attribute names Movar puts on
+ * the page. These are a STABLE CONTRACT: the string values must not change. The
+ * popup's hidden-summary, the "Show everything" reveal sweeps, and the
+ * cross-module selectors all key on them.
  *
- * Why colocate them here: the content-script MutationObserver's
- * `isMovarOwnedMutation` predicate (see `installMutationObserver` in
- * content-runtime) has to recognise Movar's *own* insertions so a conceal batch
- * doesn't re-arm the apply loop. The modules that stamp the markers
- * (`curtain.ts`, `tooltip.ts`, `content-conceal.ts`, `content-modification.ts`,
- * `hidden-summary.ts`) and that predicate must agree on the exact attribute
- * names — when they each kept a private copy, the "ignore our own DOM" rule
- * could silently drift from the attributes it was meant to match. One module,
- * no drift.
+ * Two kinds, and the difference matters:
+ *
+ *   - INSERTED — nodes Movar added: curtain and tooltip hosts, the live region,
+ *     the span standing in for a trimmed separator.
+ *   - STAMPED — nodes the SITE owns that Movar marked: hidden, blurred,
+ *     revealed or checked. A stamp says nothing about who adds what inside the
+ *     element, or who adds the element again.
+ *
+ * Only the first kind answers {@link isMovarOwnedMutation}. (The picker filter's
+ * restore records are stamps too; they live in `@movar/lang-pickers/types`.)
  */
+
+import { TEXT_DIVIDER_KIND } from '@movar/lang-pickers/types';
+
+// ─── Inserted by Movar ────────────────────────────────────────────────────
 
 /** Curtain host (blur / cover overlay), appended to the concealed target. */
 export const CURTAIN_HOST_ATTR = 'data-movar-curtain';
 /** Survivor-tooltip host, appended to `document.body`. */
 export const TOOLTIP_HOST_ATTR = 'data-movar-tooltip';
-/** Hard-hide marker (`display:none`); its value is the reason
- *  (`not-in-priority` for picker items, `content-filter:…` for cards). */
+/** The polite live region, appended to `document.body`. */
+export const LIVE_REGION_ATTR = 'data-movar-live';
+/** The span standing in for a separator text node Movar trimmed. */
+export const TEXT_DIVIDER_SELECTOR = `[data-movar-kind="${TEXT_DIVIDER_KIND}"]`;
+
+// ─── Stamped on the site's own elements ───────────────────────────────────
+
+/** Hard-hide marker; its value is the reason (`not-in-priority` for picker
+ *  items, `content-filter:…` for cards). Set and cleared only by
+ *  `concealment.ts`. */
 export const HIDDEN_ATTR = 'data-movar-hidden';
 /** Marks a content card concealed by a blur curtain. */
 export const CONTENT_BLURRED_ATTR = 'data-movar-content-blurred';
@@ -42,33 +54,25 @@ export const CONTENT_CHECKED_ATTR = 'data-movar-content-checked';
  *  extension with logging. This sentinel is the difference, readable straight
  *  off the page. Nothing branches on it — it is evidence, not control flow.
  *
- *  Deliberately NOT in {@link MOVAR_OWNED_SELECTOR}: that selector is consulted
- *  via `closest()` to decide whether a mutation is Movar's own, and an attribute
- *  on `<html>` is an ancestor of EVERY node — including it would make every page
- *  mutation read as Movar-owned and silence the apply loop entirely. */
+ *  A stamp, so NOT in {@link MOVAR_OWNED_SELECTOR}. Here that would be fatal
+ *  rather than merely wrong: the selector is consulted via `closest()`, and
+ *  `<html>` is an ancestor of every node, so every page mutation would read as
+ *  Movar's and the apply loop would fall silent. */
 export const CAPABILITY_GAP_ATTR = 'data-movar-capability-gap';
 
-/** Selector matching every element Movar inserts or stamps. The MutationObserver
- *  predicate uses it to recognise (and skip) its own concealment DOM.
- *  {@link CAPABILITY_GAP_ATTR} is excluded on purpose — see there. */
+/** Selector matching every element Movar INSERTS, and none it merely stamps. */
 export const MOVAR_OWNED_SELECTOR = [
-  CURTAIN_HOST_ATTR,
-  TOOLTIP_HOST_ATTR,
-  HIDDEN_ATTR,
-  CONTENT_BLURRED_ATTR,
-  REVEALED_ATTR,
-  CONTENT_CHECKED_ATTR,
-]
-  .map((attr) => `[${attr}]`)
-  .join(',');
+  `[${CURTAIN_HOST_ATTR}]`,
+  `[${TOOLTIP_HOST_ATTR}]`,
+  `[${LIVE_REGION_ATTR}]`,
+  TEXT_DIVIDER_SELECTOR,
+].join(',');
 
-/** True when `node` is — or is contained by — an element Movar owns or stamped.
- *  Non-element nodes (text/comment) are never Movar-owned: Movar only inserts
- *  marked *elements* (curtain/tooltip hosts) into the light DOM, so a bare text
- *  node added to the page is a genuine page change. */
+/** True when `node` is, or sits inside, something Movar inserted. Text counts by
+ *  the element holding it: the live region speaks by replacing its own. */
 export function isMovarOwnedNode(node: Node): boolean {
-  if (!(node instanceof Element)) return false;
-  return node.closest(MOVAR_OWNED_SELECTOR) !== null;
+  const el = node instanceof Element ? node : node.parentElement;
+  return el !== null && el.closest(MOVAR_OWNED_SELECTOR) !== null;
 }
 
 /**
@@ -80,11 +84,16 @@ export function isMovarOwnedNode(node: Node): boolean {
  * observer would otherwise read as "the page changed" and schedule yet another
  * full re-walk — a self-perpetuating cadence on busy pages.
  *
- * Keyed on ADDED nodes only. The in-place hides Movar performs (setting
- * `display:none` + `data-movar-hidden` on a site card) are attribute mutations,
- * which the observer is not configured to watch, so they never reach this
- * predicate. A record with no added nodes (a pure removal) likewise doesn't
- * count as a page addition, so it doesn't re-arm the loop either.
+ * What the site adds inside a card Movar has stamped is NOT ours: an answer
+ * streaming into a block Movar already looked at is exactly what the next pass
+ * is for. A pass over an unchanged card is cheap (see `judgmentKey` in
+ * content-conceal).
+ *
+ * Keyed on ADDED nodes only. Hiding an element in place is an attribute
+ * mutation, which the observer is not configured to watch, and a record with no
+ * added nodes (a pure removal) adds nothing to filter. Rewriting the text of a
+ * site element (a trimmed label, a marked `<option>`) does add a text node to
+ * it and costs one more pass, which finds nothing left to do.
  */
 export function isMovarOwnedMutation(records: readonly MutationRecord[]): boolean {
   return records.every((record) => [...record.addedNodes].every(isMovarOwnedNode));

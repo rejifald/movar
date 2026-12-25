@@ -13,7 +13,7 @@
  * sentence (see `ContentStrings.liveRegion`), not a per-card running total.
  */
 
-const LIVE_ATTR = 'data-movar-live';
+import { LIVE_REGION_ATTR } from './movar-markers';
 
 /** Quiet window before the latest pending message is spoken. Long enough to
  *  coalesce a scroll burst's worth of conceal passes into one announcement. */
@@ -28,13 +28,15 @@ let pending: string | null = null;
 function ensureRegion(): HTMLElement {
   if (region?.isConnected === true) return region;
   const el = document.createElement('div');
-  el.setAttribute(LIVE_ATTR, '');
+  el.setAttribute(LIVE_REGION_ATTR, '');
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
   el.setAttribute('aria-atomic', 'true');
   el.style.cssText =
     'position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;';
-  document.body.append(el);
+  // `document.body` is typed non-null but can be null at runtime (a body-less
+  // document; Safari has run the content script with none) — append to the root.
+  ((document.body as HTMLElement | null) ?? document.documentElement).append(el);
   region = el;
   return el;
 }

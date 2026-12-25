@@ -20,10 +20,11 @@ import { browser } from 'wxt/browser';
 import type { ActionIconState } from '@movar/ui/action-icon-svg';
 
 import { webPageUrl } from './active-tab';
+import { forgetHeard, recallHeard, rememberHeard } from './heard-summary';
 import type { HiddenSummary, MovarMessage } from './messaging';
-import { getPauseState, isHostDisabledUntilUpdate, isHostSnoozed } from './pause';
-import { getSettings } from './settings';
 import { readSiteAccess } from './site-access';
+import type { SiteAccess } from './site-access';
+import { readStandDown } from './stand-down';
 import { resolveActionIconState } from './status-resolver';
 
 /** Fill of the `!` badge. Copies the theme's `danger`; a literal because one badge has to
@@ -119,7 +120,10 @@ function scheduleRecheck(tabId: number): void {
  * isn't worth surfacing.
  *
  * `attention` ("this tab needs a click") is only ever the verdict of an unanswered
- * pull, and an unanswered pull is not proof: the content script may simply not have
+ * pull, and an unanswered pull is not proof. Two things can stand behind it besides
+ * a tab that needs a reload. The page has reported before and this one question
+ * went unanswered (seen in Safari, heard-summary.ts): then the tab is read from
+ * its last report and never reaches `attention`. Or the content script has not
  * started yet (it answered within ~0.2 s of `complete` when measured). So that
  * verdict is not painted at once. The button keeps what it shows, a `!` already
  * painted included, and one re-check of the tab runs after a grace period; a tab that
@@ -142,6 +146,32 @@ export async function refreshTabIcon(
   await resolveAndPaint(tabId, url, hidden, loading, null);
 }
 
+/**
+ * What a tab's page says about itself, and whether Movar can reach the page.
+ *
+ * An answer is taken as it is, and remembered. Host access matters only when
+ * nothing answered: it splits "reload" from "Movar can't see this page" (both
+ * `attention`), and makes an unreadable tab Movar has no access to read as
+ * `attention` rather than a plain non-web tab. Silence from a page that has already
+ * reported is not a reason to ask for a reload (heard-summary.ts): the tab is read
+ * from its last report. Missing access outranks that, because a page Movar can no
+ * longer see is not running.
+ */
+async function summaryAndAccess(
+  tabId: number,
+  url: string | undefined,
+  target: string | null,
+  answer: HiddenSummary | null,
+): Promise<{ summary: HiddenSummary | null; siteAccess: SiteAccess }> {
+  if (answer != null) {
+    await rememberHeard(tabId, answer, url);
+    return { summary: answer, siteAccess: 'unknown' };
+  }
+  const siteAccess = await readSiteAccess(target);
+  const summary = siteAccess === 'missing' ? null : await recallHeard(tabId, url);
+  return { summary, siteAccess };
+}
+
 /** The state a tab resolves to, from the same inputs the popup composes. */
 async function resolveState(
   tabId: number,
@@ -153,30 +183,14 @@ async function resolveState(
   // lacks the optional host grant for, yet still injects the content script
   // there. A non-web tab just fails the message and reads as null.
   const isPull = hidden === undefined;
-  const summary = isPull ? await queryHidden(tabId) : hidden;
+  const answer = isPull ? await queryHidden(tabId) : hidden;
   // A readable tab URL is authoritative; an unreadable one (that same
   // Chromium case) falls back to the address the content script reports, so
   // a snoozed or exempt site still reads as such on the toolbar.
-  const target = url == null ? webPageUrl(summary?.url) : webPageUrl(url);
-  const [settings, pause] = await Promise.all([getSettings(), getPauseState()]);
-  const host = target == null ? null : new URL(target).hostname;
-  const [snoozedUntil, disabledUntilUpdate] = await Promise.all([
-    host == null ? null : isHostSnoozed(host),
-    host == null ? false : isHostDisabledUntilUpdate(host),
-  ]);
-  // Host access matters only when nothing answered — it splits "reload" from
-  // "Movar can't see this page" (both `attention`), and makes an unreadable tab
-  // Movar has no access to read as `attention` rather than a plain non-web tab.
-  const siteAccess = summary == null ? await readSiteAccess(target) : 'unknown';
-  const state = resolveActionIconState(
-    settings,
-    pause.paused,
-    summary,
-    target,
-    snoozedUntil,
-    disabledUntilUpdate,
-    siteAccess,
-  );
+  const target = url == null ? webPageUrl(answer?.url) : webPageUrl(url);
+  const standDown = await readStandDown();
+  const { summary, siteAccess } = await summaryAndAccess(tabId, url, target, answer);
+  const state = resolveActionIconState(standDown, summary, target, siteAccess);
   return { state, summary, isPull };
 }
 
@@ -221,6 +235,12 @@ async function resolveAndPaint(
   await paintState(tabId, state);
 }
 
+/** A tab closed: drop its pending re-check and what its page last reported. */
+export async function forgetTab(tabId: number): Promise<void> {
+  cancelRecheck(tabId);
+  await forgetHeard(tabId);
+}
+
 /** Refresh one tab by id (looks up its URL) — for `tabs.onActivated`, which
  *  hands over only the id. */
 export async function refreshTabById(tabId: number): Promise<void> {
@@ -232,8 +252,8 @@ export async function refreshTabById(tabId: number): Promise<void> {
   }
 }
 
-/** Refresh the active tab in every window — a global change (settings, pause,
- *  snooze) moved, so the currently-visible icons must catch up. Background tabs
+/** Refresh the active tab in every window — a reason to stand down may have come
+ *  or gone, so the currently-visible icons must catch up. Background tabs
  *  refresh lazily when next activated. */
 export async function refreshActiveTabs(): Promise<void> {
   const tabs = await browser.tabs.query({ active: true });

@@ -30,9 +30,8 @@ The extension runs a **two-layer pipeline** on every page:
      (`hideUselessDividers`), a CSS BORDER on the survivor's edge
      (`hideOrphanEdgeBorders`), separator characters inside a label
      (`trimOrphanSeparators`), and a separator TEXT NODE
-     (`trimContainerTextSeparators`). In blocked-only mode — the production
-     path — the container is never curtained; what Movar adds instead is one
-     surface, picked by the picker's `layout`:
+     (`trimContainerTextSeparators`). The container itself always stays; what
+     Movar adds is one surface, picked by the picker's `layout`:
      - `'list'` (an ARIA listbox/menu — a dropdown of `role="option"` rows):
        a chip curtain standing in the hidden row's own slot, sized to it
        (`markHiddenEntries`). A hover tooltip is wrong here — the rows are
@@ -43,21 +42,13 @@ The extension runs a **two-layer pipeline** on every page:
        Its action is never in the page's own tab order: Tab goes to it from the
        last of neighbouring survivors, and on into the page from there
        (`routeTab` in `tooltip.ts`).
-     - `'native'` (a native `<select>`): a **badge beside the control**
-       (`markNativeControl` → `attachCurtain` mode `'badge'`). The browser
-       draws the popup outside the document — an `<option>` may not contain an
-       element and reports a 0x0 box, so it can take neither a chip nor a
-       hover. The badge is built to be **incapable of getting in the way**: its
-       host is appended to `document.body` (the site's tree gains no sibling,
-       so `select + X`, `:last-child`, `nth-child` and flex gap counts keep
-       working, and nothing shifts), it is `pointer-events: none` (it cannot
-       take a click even where it overlaps — which is also what makes position
-       tracking safe: drift is cosmetic, never functional), and it is
-       `aria-hidden` with no `tabindex`, so it adds no tab stop and no second
-       announcement. Everything interactive hangs off the CONTROL instead,
-       which the visitor is already aiming at and which is already in the tab
-       order: hover or focus it and the tooltip opens (detail + restore) and
-       the badge expands to its label via `data-expanded`.
+     - `'native'` (a native `<select>`): the option itself, disabled and
+       relabelled in place (`concealOption`). The browser draws the popup
+       outside the document — an `<option>` may not contain an element and
+       reports a 0x0 box, so it can take neither a chip nor a hover, but it
+       does hold text. Nothing is drawn on the page, and the option stays in
+       the list so the site's own indexes into it still hold. The way back is
+       the popup's "Show everything on this page".
 
    Re-annotation on every one of these paths is **idempotent** — a
    MutationObserver re-fire that would rebuild an identical surface is skipped.
@@ -75,8 +66,21 @@ shared `src/lib/status-resolver.ts`). It never runs page-side logic.
 
 - All `@movar/*` **model packages** stay pure (no DOM writes, no overlays, no
   i18n). Everything that touches the DOM or injects UI lives in this package:
-  `curtain.ts`, `tooltip.ts`, `content-conceal.ts`, `picker-filter.ts`, and
-  the `i18n/` catalogue.
+  `curtain.ts`, `tooltip.ts`, `concealment.ts`, `content-conceal.ts`,
+  `picker-filter.ts`, and the `i18n/` catalogue.
+- **A change to an element the site owns goes through `src/lib/concealment.ts`**
+  — an inline `display` or border width, an `<option>`'s state and label, a
+  trimmed separator. Each call records what it replaced, and undo
+  (`restoreElement` / `restorePicker` / `restorePage`) reads that record, so a
+  caller never writes the inverse. Nothing else sets or clears
+  `data-movar-hidden`. A new way to conceal needs a row in the table in
+  `concealment.test.ts`: hide, undo, and the DOM serialises as before. Curtains
+  and tooltips undo their own side effects and must be down first.
+- **Movar's own mutations are told from the site's by what Movar INSERTED, not
+  by what it stamped** (`MOVAR_OWNED_SELECTOR` in `src/lib/movar-markers.ts`). A
+  new kind of node Movar adds to the page belongs in that selector, or every
+  pass schedules the next; a new mark on a site element never does, or what the
+  site streams into that element goes unread.
 - **Zero network egress in the shipped artifact.** `assertNoNetworkEgress`
   (`wxt.config.ts`, `build:done`) scans every emitted `.js`/`.html` for
   `fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon` / `EventSource` and
@@ -109,12 +113,12 @@ shared `src/lib/status-resolver.ts`). It never runs page-side logic.
 
 All entry points live under `src/entrypoints/`:
 
-| Entry           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content.ts`    | Thin WXT content-script entrypoint. Delegates the runtime pipeline to `src/lib/content-runtime.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `background.ts` | MV3 service worker. Manages the single DNR `Accept-Language` rule (`src/lib/dnr.ts`), timed-pause alarms (`src/lib/pause.ts`), the per-tab toolbar icon + `!` badge (`src/lib/toolbar-icon.ts`, resolved via `src/lib/status-resolver.ts`; reacts to `tabs.on*`, settings/pause/snooze, and the content-script `movar:hiddenChanged` push), and runs first-run settings init plus the Safari App Group bridge through one queue (`src/lib/settings-bootstrap.ts`) so they never interleave. Must use `type: 'module'` (Chrome ≥ late 2025 rejects SW without it). |
-| `popup/`        | React 19 popup panel (`App.tsx`, `StatusHeader.tsx`, `PauseControls.tsx`, `ContentToggle.tsx`, `HiddenPanel.tsx`). Mounted via `src/lib/mount-app.tsx`. Reports the page's hidden-content summary and exposes pause/resume controls.                                                                                                                                                                                                                                                                                                                              |
-| `options/`      | React 19 options page (`App.tsx`, `AllowlistSection.tsx`, `PageContentSection.tsx`, `PrioritySection.tsx`). Mounted via `src/lib/mount-app.tsx`. Exposes full settings editing including per-host allowlist and content-modification toggle. Also contains `report-mailto.ts` — the "report an issue" mailto builder (page URL + version; no backend).                                                                                                                                                                                                            |
+| Entry           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content.ts`    | Thin WXT content-script entrypoint. Delegates the runtime pipeline to `src/lib/content-runtime.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `background.ts` | MV3 service worker. Manages the single DNR `Accept-Language` rule (`src/lib/dnr.ts`) and which hosts it leaves out (`src/lib/stand-down.ts`), timed-pause alarms (`src/lib/pause.ts`), the per-tab toolbar icon + `!` badge (`src/lib/toolbar-icon.ts`, resolved via `src/lib/status-resolver.ts`; reacts to `tabs.on*`, `onStandDownChange`, and the content-script `movar:hiddenChanged` push), and runs first-run settings init plus the Safari App Group bridge through one queue (`src/lib/settings-bootstrap.ts`) so they never interleave. Must use `type: 'module'` (Chrome ≥ late 2025 rejects SW without it). |
+| `popup/`        | React 19 popup panel (`App.tsx`, `StatusHeader.tsx`, `PauseControls.tsx`, `ContentToggle.tsx`, `HiddenPanel.tsx`). Mounted via `src/lib/mount-app.tsx`. Reports the page's hidden-content summary and exposes pause/resume controls.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `options/`      | React 19 options page (`App.tsx`, `AllowlistSection.tsx`, `PageContentSection.tsx`, `PrioritySection.tsx`). Mounted via `src/lib/mount-app.tsx`. Exposes full settings editing including per-host allowlist and content-modification toggle. Also contains `report-mailto.ts` — the "report an issue" mailto builder (page URL + version; no backend).                                                                                                                                                                                                                                                                  |
 
 ## Layout
 
@@ -130,8 +134,11 @@ src/
     content-modification.ts — settings-free facade for the hiding feature; imported by the features/conceal dynamic capability chunk
     capabilities.ts         — resolveNeeds(host, settings): which dynamic chunks this page needs
     capability-loader.ts    — provisionCapabilities(needs): loads the chunks via runtime.getURL
+    concealment.ts        — takes site elements out of sight and puts them back; owns the record undo reads
     content-conceal.ts    — applyContentFilter: card concealment
     picker-filter.ts      — filterPickers: picker-entry concealment
+    inline-style.ts       — reads and puts back one inline property exactly; shared by concealment + curtain
+    movar-markers.ts      — `data-movar-*` names, split into inserted nodes and stamps
     curtain.ts            — DOM overlay primitive (cover/replace, pill/chip skins)
     tooltip.ts            — inline tooltip overlay for hidden picker entries
     is-touch.ts           — touch-device detection for curtain behaviour
@@ -144,7 +151,9 @@ src/
     serial-queue.ts       — createSerialQueue: one read-then-write at a time within a context
     native-settings.ts    — Safari App Group bridge: reconcile (adopt by rev) / push
     settings-bootstrap.ts — background queue: first-run init, App Group sync + page changes (`movar:updateSettings`), one task at a time
-    pause.ts              — getPauseState/pause/resume + RESUME_ALARM; per-site snooze, stored by the worker (`movar:setSnooze`)
+    stand-down.ts         — why Movar does nothing on a host (paused, off, until-update, exempt, snoozed), for every context: one read, one verdict, the hosts DNR excludes, one change notice, "turn this site back on"
+    pause.ts              — storage, expiry and alarms behind it: pause/resume + RESUME_ALARM; per-site snooze, stored by the worker (`movar:setSnooze`); the crash screen's until-update list. Read it through stand-down.ts
+    heard-summary.ts      — what each tab's page last reported (`storage.session`); read when a pull to that page gets no answer
     language-gate.ts      — trySatisfyLanguageGate: clear a blocking language interstitial
     gate-latch.ts         — per-host once-per-session gate latch (sessionStorage)
     session-map.ts        — shared sessionStorage host-map read/write plumbing
@@ -152,7 +161,7 @@ src/
     loop-guard.ts         — URL-scoped redirect loop prevention (sessionStorage)
     accept-language.ts    — Accept-Language header string builder
     events.ts             — logCorrection: structured correction-event emitter
-    host-match.ts         — hostMatchesAllowlist
+    host-match.ts         — hostMatchesDomain/hostMatchesAllowlist: a stored host covers itself and its subdomains
     page-text.ts          — sampleVisibleText
     version-link.tsx      — the popup/options footer version stamp, linked to the changelog (URL from @movar/brand's changelogUrl)
     mount-app.tsx         — shared React root mount helper
@@ -167,6 +176,7 @@ src/
       display-names.ts    — Language display-name helpers
   components/
     LanguageSelector.tsx  — shared React language-selector primitive
+  public-safari/          — files that replace their `public/` namesakes in the Safari build only (the idle toolbar icons)
   test/
     browser-mock.ts       — WebExtension API mock (shared by Storybook + preview shim)
   styles/

@@ -62,6 +62,11 @@ describe('main() inert-tab guards', () => {
       { settings: filtering },
       { 'movar:disabledUntilUpdateHosts': ['shop.example'] },
     ],
+    [
+      'a parent of the host was turned off until the next update',
+      { settings: filtering },
+      { 'movar:disabledUntilUpdateHosts': ['example'] },
+    ],
   ])('leaves the page untouched when %s', async (_why, sync, local) => {
     stubLocation('https://shop.example/catalog');
     await fakeBrowser.storage.sync.set(sync);
@@ -90,6 +95,20 @@ describe('main() on an active tab', () => {
     expect(background.types).toContain('movar:warmFranc');
     expect(conceal.applyContentModification).toHaveBeenCalledOnce();
     expect(observer.targets).toEqual([document.body]);
+  });
+
+  it('watches the root element instead of crashing when the document has no body', async () => {
+    // Safari has reported "Argument 1 ('target') to MutationObserver.observe
+    // must be an instance of Node" from startup: past the DOM-ready wait,
+    // `document.body` was still null.
+    await storeSettings(filtering);
+    const observer = stubMutationObserver();
+    installConceal();
+    vi.spyOn(document, 'body', 'get').mockReturnValue(null as unknown as HTMLElement);
+
+    await expect(h.runtime.main()).resolves.toBeUndefined();
+
+    expect(observer.targets).toEqual([document.documentElement]);
   });
 
   it('re-applies once per burst of page mutations, after the debounce', async () => {
@@ -194,6 +213,40 @@ describe('main() when storage changes while it is still reading it', () => {
     await h.runtime.main();
 
     expect(conceal.applyContentModification).not.toHaveBeenCalled();
+  });
+});
+
+describe('main() on a subdomain of a snoozed site', () => {
+  it('stays inert, as the network rules do there, and re-arms when the snooze ends', async () => {
+    stubLocation('https://news.example.com/');
+    await storeSettings(filtering);
+    await fakeBrowser.storage.local.set({
+      'movar:snoozedHosts': { 'example.com': Date.now() + 3_600_000 },
+    });
+    stubMutationObserver();
+    const conceal = installConceal();
+
+    await h.runtime.main();
+    expect(conceal.applyContentModification).not.toHaveBeenCalled();
+
+    await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': {} });
+    await vi.waitFor(() => {
+      expect(conceal.applyContentModification).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('keeps working on the parent of a snoozed subdomain', async () => {
+    stubLocation('https://example.com/');
+    await storeSettings(filtering);
+    await fakeBrowser.storage.local.set({
+      'movar:snoozedHosts': { 'news.example.com': Date.now() + 3_600_000 },
+    });
+    stubMutationObserver();
+    const conceal = installConceal();
+
+    await h.runtime.main();
+
+    expect(conceal.applyContentModification).toHaveBeenCalledOnce();
   });
 });
 

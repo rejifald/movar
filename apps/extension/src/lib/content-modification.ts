@@ -13,22 +13,19 @@
  * State note: this module is intentionally stateless. The orchestrator owns
  * per-tick state (settings snapshot, detected pageLang, picker model, content
  * model) and the `record` correction-logger; both are passed in via
- * {@link ContentModificationContext}. Teardown/reveal helpers operate on Movar's
- * marker attributes plus the injected presenter's detach methods, so they are
- * safe no-ops when nothing has been concealed.
+ * {@link ContentModificationContext}. Teardown/reveal helpers work from the marks
+ * on the page plus the injected presenter's detach methods, so they are safe
+ * no-ops when nothing has been concealed.
  */
 import type { LanguageCode } from '@movar/lang-detect';
 import { hasProfile } from '@movar/lang-detect';
 import type { MovarSettings } from '@movar/settings';
-import {
-  ORIGINAL_BORDER_ATTRS,
-  ORIGINAL_TEXT_ATTR,
-  RESTORED_ATTR,
-} from '@movar/lang-pickers/types';
+import { RESTORED_ATTR } from '@movar/lang-pickers/types';
 import type { Picker } from '@movar/lang-pickers/types';
 import type { PageContentModel } from '@movar/page-content/types';
 import type { ContentPresenter } from './content-presenter';
-import { filterPickers, restoreOriginalBorders, restoreOriginalDisplay } from './picker-filter';
+import { restorePage } from './concealment';
+import { filterPickers } from './picker-filter';
 import {
   applyContentFilter,
   clearAllMarks,
@@ -37,7 +34,6 @@ import {
   revealAllNodes,
 } from './content-conceal';
 import { classifySnippets } from './lang-detect-bridge';
-import { HIDDEN_ATTR } from './movar-markers';
 
 /** One correction the hiding feature wants logged. The orchestrator stamps the
  *  rest (domain, timestamp, detection engine, mechanism) and batches the write,
@@ -90,33 +86,22 @@ function collectPickerCorrections(
 ): ContentCorrection[] {
   if (pickers.length === 0) return [];
 
-  // Blocked-only mode is the default: strip languages the user explicitly
-  // blocked, leave everything else visible — including languages outside
-  // the priority list. This matches the "blocked vs everything-else"
-  // mental model. The one case where this path replaces the whole picker
-  // with a chip overlay is when blocking collapsed it to a single preferred
-  // entry that is also the language already being served — a switcher whose
-  // only destination is the page you're on is dead UI. Pickers that lose
-  // every option to blocking just become empty (children display:none); the
-  // consent wall handles the active-switch consent flow separately.
+  // Strip the languages the user blocked and leave everything else visible,
+  // including languages outside the priority list. Pickers that lose every
+  // option to blocking just become empty; the consent wall handles the
+  // active-switch consent flow separately.
   //
   // The survivor tooltip's "Show hidden options" button does an in-place
-  // per-picker restore (lang-pickers/filter owns the implementation) and marks the
+  // per-picker restore (picker-filter owns the implementation) and marks the
   // container with `data-movar-restored` so filterPickers skips it on
   // future MutationObserver re-runs. The popup's "Show everything on
   // this page" stays available as the page-wide global sweep.
-  const result = filterPickers(
-    pickers,
-    settings.priority,
-    { blocked: settings.blocked },
-    presenter,
-  );
-  if (result.hiddenLinks.length === 0) return [];
+  const hiddenLinks = filterPickers(pickers, settings.blocked, presenter);
 
   const preferred = target ?? pageLang ?? '';
   const corrections: ContentCorrection[] = [];
   const seen = new Set<LanguageCode>();
-  for (const link of result.hiddenLinks) {
+  for (const link of hiddenLinks) {
     if (seen.has(link.language)) continue;
     seen.add(link.language);
     corrections.push({ fromLang: link.language, toLang: preferred });
@@ -148,7 +133,7 @@ async function collectContentCorrections(
   // stragglers remain. New cards below are concealed directly in the selected
   // mode, so these only catch cards left over from before the switch.
   if (settings.concealMode === 'hide') hideAllConcealed(document, cleanupPresenter ?? presenter);
-  else curtainAllHidden(document, presenter);
+  else curtainAllHidden(document, presenter, onHideAll);
   // Candidates = languages the user cares about (enabled ∪ imposed overlay);
   // a card is concealed only when its detected language is confidently not
   // enabled. With priority ∪ blocked as candidates this matches "hide iff the
@@ -240,61 +225,7 @@ export async function applyContentModification(
  * to see this page's content" semantics.
  */
 export function teardownContentModification(presenter?: ContentPresenter): void {
-  // Detach every curtain on the page — reverses the per-curtain side effects
-  // (display:none on picker containers, pointer-events/aria-hidden on blur
-  // cards) in one sweep.
-  presenter?.detachCurtains();
-  // Sweep the remaining hideElement-marked links (no curtain attached to those).
-  document.querySelectorAll(`[${HIDDEN_ATTR}]`).forEach((el) => {
-    el.removeAttribute(HIDDEN_ATTR);
-    if (el instanceof HTMLElement) {
-      restoreOriginalDisplay(el);
-    }
-    // `hidden` for an option concealed in hide mode; `disabled` for one a
-    // native `<select>` picker marked in place (concealOption). Both are
-    // cleared unconditionally — neither is a state Movar leaves set on an
-    // entry it is no longer hiding, and the text swap that goes with the
-    // second is undone by the ORIGINAL_TEXT_ATTR sweep below.
-    if (el instanceof HTMLOptionElement) {
-      el.hidden = false;
-      el.disabled = false;
-    }
-  });
-  // Sweep hideOrphanEdgeBorders. Unlike the hides above, these live on
-  // SURVIVING entries — a separator border zeroed because the neighbour it
-  // was drawn against went away — so they carry no HIDDEN_ATTR and the sweep
-  // above never sees them. Keyed off the left snapshot attribute; the helper
-  // restores whichever sides were actually touched.
-  document
-    .querySelectorAll(
-      `[${ORIGINAL_BORDER_ATTRS.left.value}],[${ORIGINAL_BORDER_ATTRS.right.value}]`,
-    )
-    .forEach((el) => {
-      if (el instanceof HTMLElement) restoreOriginalBorders(el);
-    });
-  // Sweep trimOrphanSeparators text mutations. These leaves had their
-  // textContent rewritten ("UA  |  " → "UA") in-place because the
-  // separator shared a text node with the language label; the original
-  // sits in ORIGINAL_TEXT_ATTR so restore puts the text back verbatim.
-  // text-divider marker spans (from trimContainerTextSeparators) get
-  // replaced with text nodes containing the original separator — the
-  // wrapper is structural, so once we're restoring we put the DOM back
-  // to the verbatim shape the site rendered.
-  document.querySelectorAll(`[${ORIGINAL_TEXT_ATTR}]`).forEach((el) => {
-    if (!(el instanceof HTMLElement)) return;
-    const original = el.getAttribute(ORIGINAL_TEXT_ATTR);
-    el.removeAttribute(ORIGINAL_TEXT_ATTR);
-    if (original === null) return;
-    if (el.dataset['movarKind'] === 'text-divider') {
-      el.replaceWith(document.createTextNode(original));
-    } else {
-      el.textContent = original;
-    }
-  });
-  // Detach every survivor tooltip — the picker links they explained are
-  // about to be restored, so the explanation is stale. detachAllTooltips
-  // sweeps via the host marker attribute (`data-movar-tooltip`).
-  presenter?.detachAllTooltips();
+  restorePage(presenter);
   // Clear per-picker "user restored this container" markers. The global
   // "Show everything" sweep is a stronger statement than any per-picker
   // restore, so we reset the picker-level memory too — otherwise a

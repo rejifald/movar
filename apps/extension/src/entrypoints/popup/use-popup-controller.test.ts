@@ -6,7 +6,11 @@ import { fakeBrowser } from 'wxt/testing';
 import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import type { HiddenSummary } from '../../lib/messaging';
-import { disableHostUntilUpdate, getPauseState, isHostDisabledUntilUpdate } from '../../lib/pause';
+import {
+  disableHostUntilUpdate,
+  getDisabledUntilUpdateHosts,
+  getPauseState,
+} from '../../lib/pause';
 import { usePopupController } from './use-popup-controller';
 
 /** The controller only reads `id` + `url` off the active tab. wxt's
@@ -58,7 +62,7 @@ async function mount(
   querySpy.mockResolvedValue([tab]);
   const view = renderHook(() => usePopupController());
   await waitFor(() => {
-    expect(view.result.current.settings).not.toBe(defaultSettings);
+    expect(view.result.current.state.settings).not.toBe(defaultSettings);
   });
   return view;
 }
@@ -97,13 +101,13 @@ describe('usePopupController bootstrap', () => {
     sendMessageSpy.mockResolvedValue(hiddenSummary);
     const { result } = await mount({ enabled: false, priority: ['en'] }, 'https://news.example/a');
 
-    expect(result.current.settings.enabled).toBe(false);
-    expect(result.current.settings.priority).toEqual(['en']);
+    expect(result.current.state.settings.enabled).toBe(false);
+    expect(result.current.state.settings.priority).toEqual(['en']);
     await waitFor(() => {
       expect(result.current.hidden).toEqual(hiddenSummary);
     });
     expect(result.current.reportUrl).toBe('https://news.example/a');
-    expect(result.current.pause.paused).toBe(false);
+    expect(result.current.state.pause.paused).toBe(false);
     // getHidden was requested from the active tab.
     expect(sendMessageSpy).toHaveBeenCalledWith(expect.any(Number), { type: 'movar:getHidden' });
   });
@@ -113,7 +117,7 @@ describe('usePopupController bootstrap', () => {
     const { result } = await mount({ priority: ['en'] }, 'https://news.example/a');
 
     await waitFor(() => {
-      expect(result.current.disabledUntilUpdate).toBe(true);
+      expect(result.current.state.untilUpdate).toEqual(['news.example']);
     });
   });
 
@@ -123,7 +127,7 @@ describe('usePopupController bootstrap', () => {
     await waitFor(() => {
       expect(result.current.reportUrl).not.toBeNull();
     });
-    expect(result.current.disabledUntilUpdate).toBe(false);
+    expect(result.current.state.untilUpdate).toEqual([]);
   });
 
   it('reports a null report url on a non-web tab', async () => {
@@ -139,7 +143,7 @@ describe('usePopupController bootstrap', () => {
     const { result } = renderHook(() => usePopupController());
 
     await waitFor(() => {
-      expect(result.current.settings.priority).toEqual(['en']);
+      expect(result.current.state.settings.priority).toEqual(['en']);
     });
     expect(result.current.hidden).toBeNull();
     expect(result.current.reportUrl).toBeNull();
@@ -152,6 +156,64 @@ describe('usePopupController bootstrap', () => {
     });
     // No active tab → nothing to reload.
     expect(reloadSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('a tab that goes silent after its page reported', () => {
+  const VERSION = '1.0.0';
+
+  /** What the background stores when the page in the tab reports. */
+  async function seedHeard(origin = 'https://example.com'): Promise<void> {
+    vi.spyOn(browser.runtime, 'getManifest').mockReturnValue({ version: VERSION } as never);
+    await fakeBrowser.storage.session.set({
+      [`movar:heard:${TAB_ID}`]: { summary: hiddenSummary, origin, version: VERSION },
+    });
+  }
+
+  it('shows the page’s last report instead of nothing', async () => {
+    await seedHeard();
+    sendMessageSpy.mockRejectedValue(new Error('no receiver'));
+
+    const { result } = await mount();
+
+    await waitFor(() => {
+      expect(result.current.hidden).toEqual(hiddenSummary);
+    });
+  });
+
+  it('prefers what the page answers now', async () => {
+    await seedHeard();
+    const fresh = { ...hiddenSummary, languages: [], containers: 0 };
+    sendMessageSpy.mockResolvedValue(fresh);
+
+    const { result } = await mount();
+
+    await waitFor(() => {
+      expect(result.current.hidden).toEqual(fresh);
+    });
+  });
+
+  it('shows nothing when the report came from another site', async () => {
+    await seedHeard('https://other.example');
+    sendMessageSpy.mockRejectedValue(new Error('no receiver'));
+
+    const { result } = await mount();
+    await flushEffects();
+
+    expect(result.current.hidden).toBeNull();
+  });
+
+  it('shows nothing when Movar has lost access to the site', async () => {
+    await seedHeard();
+    sendMessageSpy.mockRejectedValue(new Error('no receiver'));
+    vi.spyOn(browser.permissions, 'contains').mockImplementation(vi.fn().mockResolvedValue(false));
+
+    const { result } = await mount();
+    await waitFor(() => {
+      expect(result.current.siteAccess).toBe('missing');
+    });
+
+    expect(result.current.hidden).toBeNull();
   });
 });
 
@@ -180,7 +242,7 @@ describe('onToggleContentModification', () => {
     await waitFor(async () => {
       expect((await storedSettings()).contentModification).toBe(true);
     });
-    expect(result.current.settings.contentModification).toBe(true);
+    expect(result.current.state.settings.contentModification).toBe(true);
     // A pure setting flip must not reload the tab.
     expect(reloadSpy).not.toHaveBeenCalled();
   });
@@ -194,9 +256,9 @@ describe('onPause / onResume', () => {
     await flushEffects();
 
     await waitFor(() => {
-      expect(result.current.pause.paused).toBe(true);
+      expect(result.current.state.pause.paused).toBe(true);
     });
-    expect(result.current.pause.indefinite).toBe(true);
+    expect(result.current.state.pause.indefinite).toBe(true);
     expect((await getPauseState()).paused).toBe(true);
   });
 
@@ -205,16 +267,41 @@ describe('onPause / onResume', () => {
     result.current.onPause('indefinite');
     await flushEffects();
     await waitFor(() => {
-      expect(result.current.pause.paused).toBe(true);
+      expect(result.current.state.pause.paused).toBe(true);
     });
 
     result.current.onResume();
     await flushEffects();
 
     await waitFor(() => {
-      expect(result.current.pause.paused).toBe(false);
+      expect(result.current.state.pause.paused).toBe(false);
     });
     expect((await getPauseState()).paused).toBe(false);
+  });
+});
+
+describe('language codes in a content-script reply', () => {
+  const reply = {
+    ...hiddenSummary,
+    languages: [{}, null, '[object Object]', 'ru'],
+    pageLang: {},
+  } as unknown as HiddenSummary;
+
+  it('keeps only well-formed codes, on load and after a restore', async () => {
+    sendMessageSpy.mockResolvedValue(reply);
+    const { result } = await mount();
+    await waitFor(() => {
+      expect(result.current.hidden).not.toBeNull();
+    });
+    expect(result.current.hidden?.languages).toEqual(['ru']);
+    expect(result.current.hidden?.pageLang).toBeNull();
+
+    act(() => {
+      result.current.onRestore();
+    });
+    await flushEffects();
+    expect(result.current.hidden?.languages).toEqual(['ru']);
+    expect(result.current.hidden?.pageLang).toBeNull();
   });
 });
 
@@ -267,7 +354,7 @@ describe('onEnableForSite', () => {
     await flushEffects();
 
     await waitFor(async () => {
-      expect(await isHostDisabledUntilUpdate('www.example.com')).toBe(false);
+      expect(await getDisabledUntilUpdateHosts()).toEqual([]);
     });
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
@@ -409,6 +496,26 @@ describe('onExemptSite', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a snooze on a parent site running: only this host is skipped', async () => {
+    const until = Date.now() + 3_600_000;
+    await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': { 'example.com': until } });
+    const { result } = await mount(
+      { priority: ['en'], allowlist: [] },
+      'https://news.example.com/page',
+    );
+
+    result.current.onExemptSite();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+    expect((await storedSettings()).allowlist).toEqual(['news.example.com']);
+    expect(
+      (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'],
+    ).toEqual({ 'example.com': until });
+  });
+
   it('clears the snooze before reloading the tab, not just by the time the handler settles (#298)', async () => {
     await fakeBrowser.storage.local.set({
       'movar:snoozedHosts': { 'www.example.com': Date.now() + 3_600_000 },
@@ -523,19 +630,61 @@ describe('onOpenSettings', () => {
       expect(openOptionsSpy).toHaveBeenCalledTimes(1);
     });
     // Hook is still alive and usable.
-    expect(result.current.settings.priority).toEqual(['en']);
+    expect(result.current.state.settings.priority).toEqual(['en']);
+  });
+});
+
+describe('on a subdomain of a site that was snoozed or turned off', () => {
+  const PARENT_AND_OTHER = { 'example.com': Date.now() + 3_600_000, 'other.org': 9e15 };
+
+  it('onResumeSite lifts the parent entry that covers the page', async () => {
+    await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': PARENT_AND_OTHER });
+    const { result } = await mount({ priority: ['en'] }, 'https://news.example.com/a');
+    await waitFor(() => {
+      expect(result.current.reportUrl).not.toBeNull();
+    });
+
+    result.current.onResumeSite();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(result.current.state.snoozed).toEqual([{ host: 'other.org', until: 9e15 }]);
+    });
+  });
+
+  it('onEnableForSite lifts every parent entry, then reloads', async () => {
+    await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': PARENT_AND_OTHER });
+    await disableHostUntilUpdate('example.com');
+    const { result } = await mount(
+      { priority: ['en'], allowlist: ['example.com'] },
+      'https://news.example.com/a',
+    );
+    await waitFor(() => {
+      expect(result.current.reportUrl).not.toBeNull();
+    });
+
+    result.current.onEnableForSite();
+    await flushEffects();
+
+    await waitFor(() => {
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    });
+    expect((await storedSettings()).allowlist).toEqual([]);
+    expect(await getDisabledUntilUpdateHosts()).toEqual([]);
+    const map = (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'];
+    expect(map).toEqual({ 'other.org': 9e15 });
   });
 });
 
 describe('per-site snooze', () => {
   it('onSnoozeSite snoozes the active host and exposes the until', async () => {
     const { result } = await mount({ priority: ['en'] }, 'https://news.example/a');
-    expect(result.current.snoozedUntil).toBeNull();
+    expect(result.current.state.snoozed).toEqual([]);
 
     result.current.onSnoozeSite();
     await flushEffects();
     await waitFor(() => {
-      expect(result.current.snoozedUntil).not.toBeNull();
+      expect(result.current.state.snoozed).toHaveLength(1);
     });
     const map = (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'];
     expect(map).toHaveProperty('news.example');
@@ -553,7 +702,7 @@ describe('per-site snooze', () => {
     result.current.onSnoozeSite();
     await flushEffects();
     await waitFor(() => {
-      expect(result.current.snoozedUntil).not.toBeNull();
+      expect(result.current.state.snoozed).toHaveLength(1);
     });
     const map = (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'];
     expect(map).toHaveProperty('news.example');
@@ -564,7 +713,7 @@ describe('per-site snooze', () => {
       'movar:snoozedHosts': { 'news.example': Date.now() + 3_600_000 },
     });
     const { result } = await mount({ priority: ['en'] }, 'https://news.example/a');
-    expect(result.current.snoozedUntil).not.toBeNull();
+    expect(result.current.state.snoozed).toHaveLength(1);
   });
 
   it('onResumeSite clears the active host snooze', async () => {
@@ -572,12 +721,12 @@ describe('per-site snooze', () => {
       'movar:snoozedHosts': { 'news.example': Date.now() + 3_600_000 },
     });
     const { result } = await mount({ priority: ['en'] }, 'https://news.example/a');
-    expect(result.current.snoozedUntil).not.toBeNull();
+    expect(result.current.state.snoozed).toHaveLength(1);
 
     result.current.onResumeSite();
     await flushEffects();
     await waitFor(() => {
-      expect(result.current.snoozedUntil).toBeNull();
+      expect(result.current.state.snoozed).toEqual([]);
     });
     const map = (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'];
     expect(map).toEqual({});
@@ -587,7 +736,7 @@ describe('per-site snooze', () => {
     const { result } = await mount({ priority: ['en'] }, 'chrome://newtab');
     result.current.onSnoozeSite();
     await flushEffects();
-    expect(result.current.snoozedUntil).toBeNull();
+    expect(result.current.state.snoozed).toEqual([]);
     expect(await fakeBrowser.storage.local.get('movar:snoozedHosts')).toEqual({});
   });
 
@@ -595,7 +744,7 @@ describe('per-site snooze', () => {
     const { result } = await mount({ priority: ['en'] }, 'chrome://newtab');
     result.current.onResumeSite();
     await flushEffects();
-    expect(result.current.snoozedUntil).toBeNull();
+    expect(result.current.state.snoozed).toEqual([]);
     expect(await fakeBrowser.storage.local.get('movar:snoozedHosts')).toEqual({});
   });
 });
@@ -794,7 +943,7 @@ describe('settings changed elsewhere while the popup is open (#629)', () => {
       settings: { ...defaultSettings, priority: ['en'], allowlist: ['example.com'] },
     });
     const { result } = renderHook(() => usePopupController());
-    expect(result.current.settings).toBe(defaultSettings);
+    expect(result.current.state.settings).toBe(defaultSettings);
 
     result.current.onToggleContentModification(true);
     await flushEffects();
@@ -805,9 +954,9 @@ describe('settings changed elsewhere while the popup is open (#629)', () => {
     expect(await storedSettings()).toMatchObject({ priority: ['en'], allowlist: ['example.com'] });
     // The late read must not flip the click back on screen either.
     await waitFor(() => {
-      expect(result.current.settings.allowlist).toEqual(['example.com']);
+      expect(result.current.state.settings.allowlist).toEqual(['example.com']);
     });
-    expect(result.current.settings.contentModification).toBe(true);
+    expect(result.current.state.settings.contentModification).toBe(true);
   });
 
   it('"Always skip this site" keeps an entry added elsewhere at the same moment', async () => {
@@ -870,17 +1019,17 @@ describe('settings changed elsewhere while the popup is open (#629)', () => {
       await Promise.resolve();
     });
 
-    expect(result.current.settings.enabled).toBe(false);
+    expect(result.current.state.settings.enabled).toBe(false);
   });
 
   it('shows a setting changed elsewhere without a reload, and stops listening on unmount', async () => {
     const { result, unmount } = await mount({ priority: ['en'] });
-    expect(result.current.settings.enabled).toBe(true);
+    expect(result.current.state.settings.enabled).toBe(true);
 
     await act(async () => {
       await changeElsewhere({ enabled: false });
     });
-    expect(result.current.settings.enabled).toBe(false);
+    expect(result.current.state.settings.enabled).toBe(false);
 
     unmount();
     expect(fakeBrowser.storage.onChanged.hasListeners()).toBe(false);
@@ -979,11 +1128,46 @@ describe('storing a change through the worker (#629)', () => {
     act(() => {
       result.current.onTurnOn();
     });
-    expect(result.current.settings.enabled).toBe(true);
+    expect(result.current.state.settings.enabled).toBe(true);
 
     await waitFor(() => {
-      expect(result.current.settings.enabled).toBe(false);
+      expect(result.current.state.settings.enabled).toBe(false);
     });
     expect(reloadSpy).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['"Turn on for this site"', 'onEnableForSite', ['example.com']],
+    ['"Always skip this site"', 'onExemptSite', []],
+  ] as const)(
+    '%s does not reload, and clears nothing, when nothing could store it',
+    async (_label, action, allowlist) => {
+      const snoozed = { 'www.example.com': Date.now() + 3_600_000 };
+      await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': snoozed });
+      await disableHostUntilUpdate('www.example.com');
+      const { result } = await mount(
+        { priority: ['en'], allowlist: [...allowlist] },
+        'https://www.example.com/page',
+      );
+      await waitFor(() => {
+        expect(result.current.reportUrl).not.toBeNull();
+      });
+      const set = vi.spyOn(fakeBrowser.storage.sync, 'set').mockRejectedValue(new Error('quota'));
+
+      result.current[action]();
+      await waitFor(() => {
+        expect(set).toHaveBeenCalled();
+      });
+      // Give a handler that ignored the failure time to go on.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+
+      expect(reloadSpy).not.toHaveBeenCalled();
+      expect(await getDisabledUntilUpdateHosts()).toEqual(['www.example.com']);
+      expect(
+        (await fakeBrowser.storage.local.get('movar:snoozedHosts'))['movar:snoozedHosts'],
+      ).toEqual(snoozed);
+    },
+  );
 });

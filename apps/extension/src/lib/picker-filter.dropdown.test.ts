@@ -67,7 +67,7 @@ describe('filterPickers — a dropdown that opens without touching the DOM', () 
     const Fake = installFakeObserver();
     setupListboxPicker();
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(Fake.instances).toHaveLength(1);
     expect(Fake.instances[0]!.observed).toEqual([document.querySelector('#picker')]);
@@ -80,7 +80,7 @@ describe('filterPickers — a dropdown that opens without touching the DOM', () 
     // element it keys — stay reachable for the life of the page.
     const Fake = installFakeObserver();
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const observer = Fake.instances[0]!;
     expect(observer.observed).toHaveLength(1);
 
@@ -101,7 +101,7 @@ describe('filterPickers — a dropdown that opens without touching the DOM', () 
       .querySelector('#picker')!
       .outerHTML.replace('id="picker"', 'id="picker-2"');
     document.body.append(second);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const observer = Fake.instances[0]!;
     expect(observer.observed).toHaveLength(2);
 
@@ -119,7 +119,7 @@ describe('filterPickers — a dropdown that opens without touching the DOM', () 
     // 28px rows, for the life of the page.
     const Fake = installFakeObserver();
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(expectEntryCurtained('#opt-ru').style.minHeight).toBe('');
 
     openDropdown(Fake);
@@ -135,7 +135,7 @@ describe('filterPickers — a dropdown that opens without touching the DOM', () 
     // key is what stops that becoming a loop.
     const Fake = installFakeObserver();
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     openDropdown(Fake);
     const settled = expectEntryCurtained('#opt-ru');
 
@@ -150,7 +150,7 @@ describe('filterPickers — a dropdown that opens without touching the DOM', () 
     // from the chip's own onDetach or it survives the teardown.
     const Fake = installFakeObserver();
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     detachAllCurtains();
 
@@ -162,12 +162,10 @@ describe('filterPickers — a dropdown that opens without touching the DOM', () 
     const Fake = installFakeObserver();
     setupListboxPicker();
 
-    filterPickersWithPresenter(
-      findLanguagePickers(),
-      ['uk', 'en'],
-      { blocked: ['ru'] },
-      { ...testContentPresenter, attachPickerEntryCurtain: () => null },
-    );
+    filterPickersWithPresenter(findLanguagePickers(), ['ru'], {
+      ...testContentPresenter,
+      attachPickerEntryCurtain: () => null,
+    });
 
     expect(Fake.instances).toHaveLength(0);
   });
@@ -179,7 +177,7 @@ describe('filterPickers — a dropdown that opens without touching the DOM', () 
     // is not a smaller chip — it is a throw, inside a ResizeObserver callback.
     const Fake = installFakeObserver();
     setupListboxPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     document.querySelector<HTMLElement>('#opt-ru')!.remove();
 
     openDropdown(Fake);
@@ -196,10 +194,10 @@ describe('filterPickers — a locale change refreshes the copy', () => {
     const enPresenter = { ...testContentPresenter, copyRevision: () => 'en' };
     const ukPresenter = { ...testContentPresenter, copyRevision: () => 'uk' };
 
-    filterPickersWithPresenter(findLanguagePickers(), ['uk'], { blocked: ['ru'] }, enPresenter);
+    filterPickersWithPresenter(findLanguagePickers(), ['ru'], enPresenter);
     const first = getTooltipHosts()[0]!;
 
-    filterPickersWithPresenter(findLanguagePickers(), ['uk'], { blocked: ['ru'] }, ukPresenter);
+    filterPickersWithPresenter(findLanguagePickers(), ['ru'], ukPresenter);
 
     const hosts = getTooltipHosts();
     expect(hosts.length).toBeGreaterThan(0);
@@ -220,14 +218,9 @@ describe('filterPickers — a presenter that declines to mount', () => {
 
   it('still hides, and registers nothing, on a list picker', () => {
     setupListboxPicker();
-    const result = filterPickersWithPresenter(
-      findLanguagePickers(),
-      ['uk', 'en'],
-      { blocked: ['ru'] },
-      decliningPresenter,
-    );
+    const result = filterPickersWithPresenter(findLanguagePickers(), ['ru'], decliningPresenter);
 
-    expect(result.hiddenLinks.map((l) => l.language)).toEqual(['ru']);
+    expect(result.map((l) => l.language)).toEqual(['ru']);
     expect(getEntryCurtainHosts()).toHaveLength(0);
   });
 
@@ -237,12 +230,7 @@ describe('filterPickers — a presenter that declines to mount', () => {
     // not depend on the curtain-UI chunk at all — its mark is a string of copy
     // and two DOM properties — so a declining presenter costs it nothing.
     setupSelectPicker();
-    filterPickersWithPresenter(
-      findLanguagePickers(),
-      ['uk', 'en'],
-      { blocked: ['ru'] },
-      decliningPresenter,
-    );
+    filterPickersWithPresenter(findLanguagePickers(), ['ru'], decliningPresenter);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(ru.disabled).toBe(true);
@@ -252,12 +240,7 @@ describe('filterPickers — a presenter that declines to mount', () => {
 
   it('still hides, and registers nothing, on an inline strip', () => {
     setupTwoLanguagePicker();
-    filterPickersWithPresenter(
-      findLanguagePickers(),
-      ['uk'],
-      { blocked: ['ru'] },
-      decliningPresenter,
-    );
+    filterPickersWithPresenter(findLanguagePickers(), ['ru'], decliningPresenter);
 
     expect(document.querySelector<HTMLElement>('#ru')!.style.display).toBe('none');
     expect(getTooltipHosts()).toHaveLength(0);
@@ -278,7 +261,7 @@ describe('restorePickerInPlace — a text-divider wrapper with no snapshot', () 
         <a id="en" href="/en/x">EN</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     const orphan = document.querySelector<HTMLElement>('[data-movar-kind="text-divider"]')!;
     expect(orphan.hasAttribute('data-movar-original-text')).toBe(false);
 

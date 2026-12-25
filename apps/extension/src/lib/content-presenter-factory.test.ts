@@ -66,18 +66,25 @@ describe('createContentPresenterAdapter', () => {
     expect(hideAll).toHaveBeenCalledOnce();
   });
 
-  it('attaches picker curtains for surviving and fully-hidden containers', () => {
+  it('stands a chip in the hidden row, and restores the picker after the chip is down', () => {
     setContentLocale('en');
-    setBody('<div id="picker"><a>English</a><a>Russian</a></div>');
+    setBody('<ul><li id="row">Русский</li></ul>');
     const presenter = createContentPresenterAdapter({ getColorScheme: () => 'light' });
-    const container = document.querySelector<HTMLElement>('#picker')!;
+    const calls: string[] = [];
 
-    presenter.attachPickerContainerCurtain({ container, survivingLanguage: 'uk' });
-    expect(getShadow(getHost()!).textContent).toContain('українська');
-    presenter.detachCurtains();
+    presenter.attachPickerEntryCurtain({
+      entry: document.querySelector<HTMLElement>('#row')!,
+      language: 'ru',
+      slotHeight: 0,
+      restore: () => calls.push('restore'),
+      onDetach: () => calls.push('detach'),
+    });
 
-    presenter.attachPickerContainerCurtain({ container, survivingLanguage: null });
-    expect(getHost()!.dataset['mode']).toBe('replace');
+    const host = getHost()!;
+    expect(host.dataset['mode']).toBe('replace');
+    expect(host.title).toContain('русский');
+    getShadow(host).querySelector('button')!.click();
+    expect(calls).toEqual(['detach', 'restore']);
   });
 
   it('attaches a survivor tooltip and wires restore', () => {
@@ -110,15 +117,17 @@ describe('createContentPresenterAdapter', () => {
       return { of: () => {} };
     } as unknown as typeof Intl.DisplayNames);
     setContentLocale('en');
-    setBody('<div id="picker"><a>English</a><a>Ukrainian</a></div>');
+    setBody('<a id="anchor" href="#">English</a>');
     const presenter = createContentPresenterAdapter({ getColorScheme: () => 'light' });
 
-    presenter.attachPickerContainerCurtain({
-      container: document.querySelector<HTMLElement>('#picker')!,
-      survivingLanguage: 'uk',
+    presenter.attachPickerSurvivorTooltip({
+      anchor: document.querySelector<HTMLAnchorElement>('#anchor')!,
+      hiddenLanguages: ['ru'],
+      restore: () => {},
     });
 
-    expect(getShadow(getHost()!).textContent).toContain('uk');
+    const host = document.querySelector<HTMLElement>('[data-movar-tooltip]')!;
+    expect(getShadow(host).textContent).toContain('ru');
   });
 
   it('falls back to the language code when Intl.DisplayNames throws', () => {

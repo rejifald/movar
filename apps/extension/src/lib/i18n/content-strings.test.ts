@@ -9,18 +9,6 @@ import { contentStringsUk } from './content-strings-uk';
 describe('adaptContentStrings', () => {
   const en = adaptContentStrings(contentStringsEn);
 
-  it('interpolates the endonym into the picker chip label', () => {
-    expect(en.pickerHidden.chipLabel('Ukrainian')).toBe(
-      'Movar — Ukrainian. Click to show the language switcher.',
-    );
-  });
-
-  it('uses the sigil-only chip label when no language survived', () => {
-    expect(en.pickerHidden.chipLabel(null)).toBe(
-      'Movar hid this language switcher — click to show',
-    );
-  });
-
   it('keeps the in-row chip label free of any language name', () => {
     // It stands in a list OF language names; naming one there reads as an
     // option rather than as Movar's mark.
@@ -28,8 +16,7 @@ describe('adaptContentStrings', () => {
   });
 
   it('names the HIDDEN language in the in-row entry description', () => {
-    // Opposite sense to pickerHidden's label, which names what SURVIVED — this
-    // chip stands in the row the language used to occupy.
+    // This chip stands in the row the language used to occupy.
     expect(en.pickerEntry.chipLabel('Russian')).toBe(
       'Movar hid the Russian option — click to show',
     );
@@ -49,7 +36,7 @@ describe('adaptContentStrings', () => {
   });
 
   it('passes the plain strings through unchanged', () => {
-    expect(en.pickerHidden.show).toBe('Show');
+    expect(en.pickerEntry.show).toBe('Show');
     expect(en.pickerSurvivor.title).toBe('Some options hidden');
     expect(en.pickerSurvivor.show).toBe('Show hidden options');
     expect(en.contentHidden.title).toBe('Content hidden');
@@ -58,9 +45,6 @@ describe('adaptContentStrings', () => {
 
   it('adapts Ukrainian the same way', () => {
     const uk = adaptContentStrings(contentStringsUk);
-    expect(uk.pickerHidden.chipLabel('українська')).toBe(
-      'Мовар — українська. Натисніть, щоб показати перемикач мов.',
-    );
     expect(uk.pickerEntry.label).toBe('Мовар: приховано');
     expect(uk.pickerEntry.chipLabel('русский')).toBe(
       'Мовар приховав варіант русский — натисніть, щоб показати',

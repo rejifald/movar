@@ -38,6 +38,7 @@ import {
 } from '@movar/audit/collect/assemble';
 import type { PageSet } from '@movar/audit/collect/assemble';
 import { digestFromDocument } from '@movar/audit/collect/digest-dom';
+import { publishableHeaders } from '@movar/audit/collect/headers';
 import type { ProbeReply, ProbeTransport } from './protocol';
 
 /**
@@ -123,7 +124,7 @@ function headersOf(reply: ProbeReply): Readonly<Record<string, string>> {
   for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof value === 'string') record[name.toLowerCase()] = value;
   }
-  return record;
+  return publishableHeaders(record);
 }
 
 /**
@@ -179,7 +180,13 @@ export async function collectMatrix(options: CollectOptions): Promise<Evidence> 
 
   return {
     schemaVersion: EVIDENCE_SCHEMA_VERSION,
-    source: { kind: 'network', vantage: LOCAL_VANTAGE, probes, robots: 'not-applicable' },
+    source: {
+      kind: 'network',
+      vantage: LOCAL_VANTAGE,
+      probes,
+      robots: 'not-applicable',
+      requestedUrls: [options.url],
+    },
     collectedAt: options.now ?? new Date().toISOString(),
     collector: { id: options.collectorId, version: COLLECTOR_VERSION },
     pages: pages.pages(),

@@ -10,12 +10,6 @@ import { disableHostUntilUpdate } from '../../lib/pause';
 import { StatusHeader } from './StatusHeader';
 import { SafeCrashCard } from './SafeCrashCard';
 import { POPUP_WIDTH_CLASS } from './popup-shell';
-import type { PauseState } from '../../lib/pause';
-
-/** Ignored in crash mode (StatusHeader short-circuits before reading it), but
- *  the prop is required — a crash may have corrupted the live pause state, so we
- *  pass a known-good default rather than thread anything through. */
-const NOT_PAUSED: PauseState = { paused: false, until: null, indefinite: false };
 
 /** The crash hero shows only a reload button; the other CTAs are never
  *  surfaced, so they're inert. */
@@ -97,11 +91,9 @@ function CrashFallbackBody(): JSX.Element {
       <StatusHeader
         crashed
         settings={defaultSettings}
-        pause={NOT_PAUSED}
+        standDown={null}
         hidden={null}
-        exempt={false}
         hasPage={false}
-        snoozedUntil={null}
         actions={{
           onReloadTab: () => {
             location.reload();

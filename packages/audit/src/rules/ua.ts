@@ -38,6 +38,15 @@
  * the catalogue holds. It never infers a hidden translation and never
  * probes a guessed URL like `/uk/`.
  *
+ * **"By default" is a claim about a request, not about a page.** A run asks one
+ * URL several times and keeps every answer as a page, so both of those rules
+ * and `ua/state-language-not-default-by-ip` judge only responses to a request
+ * that stated no preference and carried no cookies (`../response-reading`), and
+ * only at a URL the run was asked to audit: following a declared link to `/en/`
+ * states no preference and rightly gives English. Accusing a page the site
+ * served because it was asked for English, by header or by link, is the false
+ * statutory accusation this pack exists to refuse.
+ *
  * `ua/state-language-not-default` is the pack's one hybrid rule: it prefers
  * the response's own `<html lang>` and falls back to the classifier only
  * when that is absent, recording `via: 'classified'` with a denominator
@@ -66,7 +75,7 @@
  * @see ../../../../docs/movar-audit.md — §1, why statute lives in packs
  */
 
-import { declaredLanguageOf, presentLang } from '../bcp47';
+import { declaredLanguageOf } from '../bcp47';
 import type { Capability } from '../capability';
 import { STATIC_ONLY, SITE_ONLY } from '../capability';
 import type {
@@ -80,10 +89,22 @@ import type {
 import type { Citation, EvidenceRef, FindingDraft } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import { alternateLanguage } from '../inventory';
-import type { PackRule, RuleFamily } from '../rule';
+import type { DeclaredReading } from '../response-reading';
+import {
+  auditedProbes,
+  declaredByVantage,
+  declaredPageLanguage,
+  findingForEvery,
+  isDefaultRequest,
+  pagesBehindLink,
+  pagesReachedBehindLink,
+  readResponses,
+  servedLanguage,
+  servingConditions,
+} from '../response-reading';
+import type { PackRule, RuleContext, RuleFamily } from '../rule';
 import { declaredLocator, locatorOf, locatorText, resolveTargetPage } from '../locator';
 import { findings, notApplicable, pass } from '../rule';
-import { dominantSampleLanguage } from '../text-samples';
 import { normalizeLanguageCode } from '@movar/lang-detect';
 
 // --- shared literals ---------------------------------------------------------
@@ -92,7 +113,6 @@ const HTTP_ONLY: readonly Capability[] = ['http'];
 const MULTI_VANTAGE_ONLY: readonly Capability[] = ['multi-vantage'];
 
 const DECLARED = 'declared' as const;
-const CLASSIFIED_VIA = 'classified' as const;
 const PAGE_SCOPE = 'page' as const;
 const SITE_SCOPE = 'site' as const;
 const FAIL = 'fail' as const;
@@ -139,10 +159,20 @@ const NO_UK_DECLARED =
   'no Ukrainian version is declared anywhere on this page — ua/state-language-absent owns that case';
 const NO_DEFAULT_LANGUAGE_DETERMINABLE =
   'the page carries no <html lang> and no sampled text could be classified into a default language';
+const NOT_A_DEFAULT_RESPONSE =
+  'every request answered with this page stated a language preference or carried cookies, so it is ' +
+  'not evidence of what loads by default';
+const ONLY_BEHIND_A_LINK =
+  'this run got this page without stating a preference only by following a declared link, so it is ' +
+  'not evidence of what loads by default at the URL under audit';
+const UNKNOWN_CONDITIONS =
+  'no request this run can adjudicate was answered with this page, so whether it loads by default ' +
+  'is not known';
 const PAGE_NOT_UK_SERVING =
   'the page itself does not declare Ukrainian (<html lang> is not uk) — nothing to compare its interface chrome against';
 const NO_CHROME_TEXT_SAMPLED = 'no navigation, header, or footer text was sampled on this page';
-const NO_COMPARABLE_VANTAGE = 'no single URL was observed from more than one vantage';
+const NO_COMPARABLE_VANTAGE =
+  'no URL under audit gave more than one vantage a default response that declares its language';
 
 const MIN_COMPARABLE_VANTAGES = 2;
 const PERCENT_SCALE = 100;
@@ -187,10 +217,19 @@ function marketAppliesSitewide(pages: readonly PageEvidence[]): boolean {
   return pages.some((page) => determineMarket(page).length > 0);
 }
 
-/** What this page's own `<html lang>` declares, normalized — or `null` when absent. */
-function declaredServedLanguage(doc: DocumentEvidence): string | null {
-  const tag = presentLang(doc.htmlLang);
-  return tag === null ? null : declaredLanguageOf(tag);
+/**
+ * Why a page rule about what loads by default does not apply to this page, or
+ * `null` when it does. A run asks one URL several times and may follow its
+ * declared links, so a page may be only what the site answers to a request for
+ * that language — and a statute about the default accuses nobody on that.
+ */
+function defaultLoadingInapplicable(ctx: RuleContext<'page'>): string | null {
+  if (determineMarket(ctx.page).length === 0) return MARKET_NOT_DETERMINED;
+  const conditions = servingConditions(ctx.page, ctx.probes);
+  if (conditions === 'unknown') return UNKNOWN_CONDITIONS;
+  if (conditions === 'conditional') return NOT_A_DEFAULT_RESPONSE;
+  const audited = auditedProbes(ctx.evidence.source, ctx.probes);
+  return servingConditions(ctx.page, audited) === 'default' ? null : ONLY_BEHIND_A_LINK;
 }
 
 /** One place the page's markup declares a Ukrainian version. */
@@ -204,7 +243,7 @@ interface UkrainianDeclaration {
 /**
  * Every place this page declares a Ukrainian version — an hreflang alternate, a
  * link target, or a picker option. Deliberately excludes the page's own
- * `<html lang>`: that is what {@link declaredServedLanguage} answers, and
+ * `<html lang>`: that is what {@link servesUkrainian} answers, and
  * conflating the two would make "declared" trivially true whenever "served"
  * already is.
  */
@@ -465,13 +504,14 @@ const stateLanguageAbsent: PackRule<'page'> = {
   scope: PAGE_SCOPE,
   citation: UA_CITATION,
   run(ctx) {
-    const signals = determineMarket(ctx.page);
-    if (signals.length === 0) return notApplicable(MARKET_NOT_DETERMINED);
+    const inapplicable = defaultLoadingInapplicable(ctx);
+    if (inapplicable !== null) return notApplicable(inapplicable);
     if (servesUkrainian(ctx.page)) return pass();
     const declarations = ukrainianDeclarations(ctx.page.document);
     if (declarations.length > 0) {
       const collected = declarations.some(
-        ({ href }) => href !== null && resolveTargetPage(ctx.pages, ctx.page, href) !== null,
+        ({ href }) =>
+          href !== null && ukrainianTarget(ctx.pages, ctx.probes, ctx.page, href) !== null,
       );
       return collected ? pass() : findings(uncheckedDeclarationInfo(ctx.page, declarations));
     }
@@ -498,82 +538,55 @@ const stateLanguageNotDefault: PackRule<'page'> = {
   scope: PAGE_SCOPE,
   citation: UA_CITATION,
   run(ctx) {
-    const signals = determineMarket(ctx.page);
-    if (signals.length === 0) return notApplicable(MARKET_NOT_DETERMINED);
+    const inapplicable = defaultLoadingInapplicable(ctx);
+    if (inapplicable !== null) return notApplicable(inapplicable);
     if (ukrainianDeclarations(ctx.page.document).length === 0) return notApplicable(NO_UK_DECLARED);
 
-    const tag = presentLang(ctx.page.document.htmlLang);
-    if (tag !== null) {
-      if (declaredLanguageOf(tag) === UK) return pass();
+    const served = servedLanguage(ctx.page, ctx.classify);
+    if (served === null) return notApplicable(NO_DEFAULT_LANGUAGE_DETERMINABLE);
+    if (served.language === UK) return pass();
+    if (served.via === DECLARED) {
       return findings(
         notDefaultUkrainianFail(
           ctx.page,
           ctx.probes,
-          `The page declares a Ukrainian version, but <html lang="${tag}"> is what loads by default. ${UA_DEFAULT_LOADING_CLAUSE}.`,
+          `The page declares a Ukrainian version, but <html lang="${served.tag}"> is what loads by default. ${UA_DEFAULT_LOADING_CLAUSE}.`,
         ),
       );
     }
-
-    /*
-     * The hybrid fallback, for a page carrying no `<html lang>` at all. It goes
-     * through the shared vote rather than a local one so that the passages this
-     * pack stamps Law 2704-VIII on are the passages the catalogue says may be
-     * classified — a statute-citing summary quoting a `<code>` block and two
-     * two-character words is the accusation this pack's whole bias exists to
-     * refuse (#435). The gates narrow only what is *classified*: the
-     * denominator states the population the walker examined.
-     */
-    const classified = dominantSampleLanguage(ctx.classify, ctx.page);
-    if (classified === null) return notApplicable(NO_DEFAULT_LANGUAGE_DETERMINABLE);
-    if (classified.language === UK) return pass();
     return findings({
       grounding: DECLARED,
       verdict: FAIL,
-      via: CLASSIFIED_VIA,
-      denominator: classified.denominator,
+      via: served.via,
+      denominator: served.denominator,
       subject: subjectOf(ctx.page),
       evidence: [pageRef(ctx.page)],
       summary:
-        `The page declares a Ukrainian version, but its default text classifies as ${classified.language} ` +
-        `(${classified.denominator.matched} of ${classified.denominator.examined} text nodes) rather than Ukrainian. ${UA_DEFAULT_LOADING_CLAUSE}.`,
+        `The page declares a Ukrainian version, but its default text classifies as ${served.language} ` +
+        `(${served.denominator.matched} of ${served.denominator.examined} text nodes) rather than Ukrainian. ${UA_DEFAULT_LOADING_CLAUSE}.`,
     });
   },
 };
 
 // --- ua/state-language-not-default-by-ip --------------------------------------
 
-interface VantageObservation {
-  readonly page: PageEvidence;
-  readonly vantage: Vantage;
-  readonly language: string;
-}
-
-function vantageOfPage(probes: readonly ProbeEvidence[], pageId: string): Vantage | null {
-  return probes.find((probe) => probe.pageId === pageId)?.vantage ?? null;
-}
-
-function observeVantageLanguages(
+/**
+ * Each URL's default responses, one reading per vantage. Keyed by the URL that
+ * was **asked for**: a site that redirects each vantage to a different language
+ * gives them different final URLs, and those are still answers to one question.
+ */
+function defaultsByUrl(
   pages: readonly PageEvidence[],
   probes: readonly ProbeEvidence[],
-): readonly VantageObservation[] {
-  const observations: VantageObservation[] = [];
-  for (const page of pages) {
-    const vantage = vantageOfPage(probes, page.id);
-    const language = declaredServedLanguage(page.document);
-    if (vantage !== null && language !== null) observations.push({ page, vantage, language });
-  }
-  return observations;
-}
-
-function groupPagesByUrl(pages: readonly PageEvidence[]): Map<string, PageEvidence[]> {
-  const groups = new Map<string, PageEvidence[]>();
-  for (const page of pages) {
-    if (page.url === undefined) continue;
-    const group = groups.get(page.url) ?? [];
-    group.push(page);
-    groups.set(page.url, group);
-  }
-  return groups;
+): ReadonlyMap<string, readonly DeclaredReading[]> {
+  const defaults = readResponses(pages, probes.filter(isDefaultRequest));
+  const urls = new Set(defaults.map((reading) => reading.probe.url));
+  return new Map(
+    [...urls].map((url) => [
+      url,
+      declaredByVantage(defaults.filter((reading) => reading.probe.url === url)),
+    ]),
+  );
 }
 
 /**
@@ -588,28 +601,31 @@ function vantageLabel(vantage: Vantage): string {
     : `the vantage claiming country ${claimed} ("${vantage.id}")`;
 }
 
-function describeVantageSplit(observations: readonly VantageObservation[]): string {
-  const parts = observations.map(
-    (observation) =>
-      `${vantageLabel(observation.vantage)} received a page declaring ${observation.language} by default`,
+function describeVantageSplit(readings: readonly DeclaredReading[]): string {
+  const parts = readings.map(
+    ({ probe, declared }) =>
+      `${vantageLabel(probe.vantage)} received a page declaring ${declared.language} by default`,
   );
   return `${parts.join('; ')}. ${UA_DEFAULT_LOADING_CLAUSE}.`;
 }
 
 function vantageSplitFinding(
   url: string,
-  observations: readonly VantageObservation[],
+  readings: readonly DeclaredReading[],
 ): FindingDraft | null {
-  if (observations.length < MIN_COMPARABLE_VANTAGES) return null;
-  const sawUk = observations.some((observation) => observation.language === UK);
-  const sawNonUk = observations.some((observation) => observation.language !== UK);
+  const sawUk = readings.some(({ declared }) => declared.language === UK);
+  const sawNonUk = readings.some(({ declared }) => declared.language !== UK);
   if (!sawUk || !sawNonUk) return null;
   return {
     grounding: DECLARED,
     verdict: FAIL,
     subject: { url },
-    evidence: observations.map((observation) => pageRef(observation.page)),
-    summary: describeVantageSplit(observations),
+    // The probe too: two vantages can share one page, and only the probe says which is which.
+    evidence: [
+      ...probeRefs(readings.map(({ probe }) => probe)),
+      ...[...new Set(readings.map(({ page }) => page))].map((page) => pageRef(page)),
+    ],
+    summary: describeVantageSplit(readings),
   };
 }
 
@@ -623,17 +639,17 @@ const stateLanguageNotDefaultByIp: PackRule<'site'> = {
   run(ctx) {
     if (!marketAppliesSitewide(ctx.pages)) return notApplicable(MARKET_NOT_DETERMINED);
 
-    const groups = groupPagesByUrl(ctx.pages);
-    const drafts: FindingDraft[] = [];
-    let comparable = false;
-    for (const [url, pages] of groups) {
-      const observations = observeVantageLanguages(pages, ctx.probes);
-      if (observations.length >= MIN_COMPARABLE_VANTAGES) comparable = true;
-      const draft = vantageSplitFinding(url, observations);
-      if (draft !== null) drafts.push(draft);
-    }
-    if (drafts.length > 0) return findings(...drafts);
-    return comparable ? pass() : notApplicable(NO_COMPARABLE_VANTAGE);
+    // A site may send a Kyiv reader of `/en/` to the Ukrainian page and serve
+    // Berlin the English it asked for: a split behind a link is not one of defaults.
+    const audited = auditedProbes(ctx.evidence.source, ctx.probes);
+    const comparable = [...defaultsByUrl(ctx.pages, audited)].filter(
+      ([, readings]) => readings.length >= MIN_COMPARABLE_VANTAGES,
+    );
+    if (comparable.length === 0) return notApplicable(NO_COMPARABLE_VANTAGE);
+    const drafts = comparable.flatMap(
+      ([url, readings]) => vantageSplitFinding(url, readings) ?? [],
+    );
+    return drafts.length > 0 ? findings(...drafts) : pass();
   },
 };
 
@@ -713,11 +729,16 @@ function mergeKeys(parents: Map<string, string>, one: string, other: string): vo
 function mergeDeclaredCluster(
   parents: Map<string, string>,
   pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
   page: PageEvidence,
 ): void {
   for (const alternate of page.document.alternates) {
-    if (alternateLanguage(alternate) === null) continue;
-    const target = resolveTargetPage(pages, page, alternate.href);
+    const language = alternateLanguage(alternate);
+    if (language === null) continue;
+    const target =
+      language === UK
+        ? ukrainianTarget(pages, probes, page, alternate.href)
+        : resolveTargetPage(pages, page, alternate.href);
     if (target !== null) mergeKeys(parents, locationKey(page), locationKey(target));
   }
 }
@@ -728,10 +749,13 @@ function mergeDeclaredCluster(
  * of the comparison only — see the note at the top of this section for why
  * merging the Ukrainian side manufactures deficits instead of preventing them.
  */
-function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvidence[])[] {
+function versionsOf(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): readonly (readonly PageEvidence[])[] {
   const parents = new Map<string, string>();
   for (const page of pages) parents.set(locationKey(page), locationKey(page));
-  for (const page of pages) mergeDeclaredCluster(parents, pages, page);
+  for (const page of pages) mergeDeclaredCluster(parents, pages, probes, page);
   const versions = new Map<string, PageEvidence[]>();
   for (const page of pages) {
     const root = rootKey(parents, locationKey(page));
@@ -740,6 +764,24 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
     versions.set(root, members);
   }
   return [...versions.values()];
+}
+
+/**
+ * The collected page a declared Ukrainian target names, or `null`. A redirect
+ * counts only when it ends on Ukrainian: anywhere else, the run still did not
+ * collect the Ukrainian version.
+ */
+function ukrainianTarget(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  page: PageEvidence,
+  href: string,
+): PageEvidence | null {
+  return (
+    resolveTargetPage(pages, page, href) ??
+    pagesReachedBehindLink(pages, probes, page, href).find((target) => servesUkrainian(target)) ??
+    null
+  );
 }
 
 /**
@@ -791,19 +833,20 @@ function versionsOf(pages: readonly PageEvidence[]): readonly (readonly PageEvid
 function uncollectedUkrainianHrefs(
   page: PageEvidence,
   pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
 ): readonly string[] {
   return page.document.alternates
     .filter(
       (alternate) =>
         alternateLanguage(alternate) === UK &&
         declaredLocator(page, alternate.href) !== null &&
-        resolveTargetPage(pages, page, alternate.href) === null,
+        ukrainianTarget(pages, probes, page, alternate.href) === null,
     )
     .map((alternate) => alternate.href);
 }
 
 function servesUkrainian(page: PageEvidence): boolean {
-  return declaredServedLanguage(page.document) === UK;
+  return declaredPageLanguage(page)?.language === UK;
 }
 
 /** How many versions this language covers — each version counted once, however many pages it holds. */
@@ -814,8 +857,8 @@ function countOtherLanguageVersions(
   for (const version of versions) {
     const languages = new Set<string>();
     for (const page of version) {
-      const language = declaredServedLanguage(page.document);
-      if (language !== null && language !== UK) languages.add(language);
+      const language = declaredPageLanguage(page)?.language;
+      if (language !== undefined && language !== UK) languages.add(language);
     }
     for (const language of languages) counts.set(language, (counts.get(language) ?? 0) + 1);
   }
@@ -848,11 +891,14 @@ interface UkrainianCoverage {
   readonly creditedHrefs: readonly string[];
 }
 
-function ukrainianCoverage(pages: readonly PageEvidence[]): UkrainianCoverage {
+function ukrainianCoverage(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): UkrainianCoverage {
   const served = pages.filter((page) => servesUkrainian(page)).length;
   const claims = pages
     .filter((page) => !servesUkrainian(page))
-    .map((page) => ({ page, hrefs: uncollectedUkrainianHrefs(page, pages) }))
+    .map((page) => ({ page, hrefs: uncollectedUkrainianHrefs(page, pages, probes) }))
     .filter((claim) => claim.hrefs.length > 0);
   const credited = claims.length;
   return {
@@ -893,10 +939,13 @@ function creditedCoverageInfo(
 }
 
 /** Sitewide: does the state-language version cover fewer of the collected versions than some other language? */
-function versionCountFindings(pages: readonly PageEvidence[]): readonly FindingDraft[] {
-  const versions = versionsOf(pages);
+function versionCountFindings(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): readonly FindingDraft[] {
+  const versions = versionsOf(pages, probes);
   const counts = countOtherLanguageVersions(versions);
-  const coverage = ukrainianCoverage(pages);
+  const coverage = ukrainianCoverage(pages, probes);
   const drafts: FindingDraft[] = [];
   const passedOnCredit: string[] = [];
   for (const [language, count] of counts) {
@@ -910,7 +959,7 @@ function versionCountFindings(pages: readonly PageEvidence[]): readonly FindingD
       subject: {},
       evidence: pages
         .filter((page) => {
-          const declared = declaredServedLanguage(page.document);
+          const declared = declaredPageLanguage(page)?.language;
           return declared === UK || declared === language;
         })
         .map((page) => pageRef(page)),
@@ -960,7 +1009,8 @@ function truncationDetail(page: PageEvidence, locator: string): string | null {
 }
 
 interface Counterpart {
-  readonly page: PageEvidence;
+  /** The pages the alternate may lead to; see `pagesBehindLink`. Never empty. */
+  readonly candidates: readonly PageEvidence[];
   readonly language: string;
 }
 
@@ -978,13 +1028,14 @@ interface Counterpart {
 function counterpartsOf(
   page: PageEvidence,
   pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
 ): readonly Counterpart[] {
   const result: Counterpart[] = [];
   for (const alternate of page.document.alternates) {
     const language = alternateLanguage(alternate);
     if (language === null || language === UK) continue;
-    const counterpart = resolveTargetPage(pages, page, alternate.href);
-    if (counterpart !== null) result.push({ page: counterpart, language });
+    const candidates = pagesBehindLink(pages, probes, page, alternate.href);
+    if (candidates.length > 0) result.push({ candidates, language });
   }
   return result;
 }
@@ -1040,12 +1091,17 @@ function volumeFindingForPair(
 }
 
 /** Per-page content volume compared across each Ukrainian page's declared hreflang pairs. */
-function volumePairFindings(pages: readonly PageEvidence[]): readonly FindingDraft[] {
+function volumePairFindings(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+): readonly FindingDraft[] {
   const drafts: FindingDraft[] = [];
-  const ukPages = pages.filter((page) => declaredServedLanguage(page.document) === UK);
+  const ukPages = pages.filter((page) => servesUkrainian(page));
   for (const ukPage of ukPages) {
-    for (const counterpart of counterpartsOf(ukPage, pages)) {
-      const draft = volumeFindingForPair(ukPage, counterpart.page, counterpart.language);
+    for (const { candidates, language } of counterpartsOf(ukPage, pages, probes)) {
+      const draft = findingForEvery(candidates, (counterpart) =>
+        volumeFindingForPair(ukPage, counterpart, language),
+      );
       if (draft !== null) drafts.push(draft);
     }
   }
@@ -1061,7 +1117,10 @@ const stateLanguageVersionLesser: PackRule<'site'> = {
   citation: UA_CITATION,
   run(ctx) {
     if (!marketAppliesSitewide(ctx.pages)) return notApplicable(MARKET_NOT_DETERMINED);
-    const drafts = [...versionCountFindings(ctx.pages), ...volumePairFindings(ctx.pages)];
+    const drafts = [
+      ...versionCountFindings(ctx.pages, ctx.probes),
+      ...volumePairFindings(ctx.pages, ctx.probes),
+    ];
     return drafts.length > 0 ? findings(...drafts) : pass();
   },
 };
@@ -1113,8 +1172,8 @@ const stateLanguageInterfaceElements: PackRule<'page'> = {
     const signals = determineMarket(ctx.page);
     if (signals.length === 0) return notApplicable(MARKET_NOT_DETERMINED);
 
-    const tag = presentLang(ctx.page.document.htmlLang);
-    if (tag === null || declaredLanguageOf(tag) !== UK) return notApplicable(PAGE_NOT_UK_SERVING);
+    const declared = declaredPageLanguage(ctx.page);
+    if (declared?.language !== UK) return notApplicable(PAGE_NOT_UK_SERVING);
 
     const chrome = chromeTextNodes(ctx.page.document);
     if (chrome.length === 0) return notApplicable(NO_CHROME_TEXT_SAMPLED);
@@ -1128,7 +1187,7 @@ const stateLanguageInterfaceElements: PackRule<'page'> = {
       subject: subjectOf(ctx.page, node.nodePath),
       evidence: [nodeRef(ctx.page, node.nodePath)],
       summary:
-        `The page declares Ukrainian (<html lang="${tag}">), but its ${node.region ?? 'interface chrome'} ` +
+        `The page declares Ukrainian (<html lang="${declared.tag}">), but its ${node.region ?? 'interface chrome'} ` +
         `explicitly declares lang="${rawLang}" — the interface chrome does not match the page's own ` +
         `Ukrainian declaration (${UA_SERVICE_OBLIGATION_CLAUSE}).`,
     }));

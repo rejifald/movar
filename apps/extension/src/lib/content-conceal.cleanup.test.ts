@@ -237,3 +237,52 @@ describe('concealNode — empty-container cleanup', () => {
 });
 
 // ─── revealNode ───────────────────────────────────────────────────────────
+
+function setupNested(): Record<'outer' | 'wrap' | 'inner', HTMLElement> {
+  setBody(
+    '<div id="outer">Всё про языки<section id="wrap"><div id="inner">Русский текст</div></section></div>',
+  );
+  return {
+    outer: document.querySelector<HTMLElement>('#outer')!,
+    wrap: document.querySelector<HTMLElement>('#wrap')!,
+    inner: document.querySelector<HTMLElement>('#inner')!,
+  };
+}
+
+/** The curtain's own "Show", which takes down this card's curtain and no other. */
+function pressShow(card: HTMLElement): void {
+  const shadow = card.querySelector(':scope > [data-movar-curtain]')!.shadowRoot!;
+  [...shadow.querySelectorAll('button')].find((b) => b.textContent === 'Show')!.click();
+}
+
+describe('concealNode — a wrapper that is itself out of sight', () => {
+  const CURTAIN = { concealMode: 'curtain', presenter: testContentPresenter } as const;
+
+  it.each([
+    ['the outer card first', ['outer', 'inner']],
+    ['the inner card first', ['inner', 'outer']],
+  ] as const)('keeps the wrapper between two curtained cards, %s', (_name, order) => {
+    const cards = setupNested();
+    for (const id of order) concealNode(makeNode(cards[id]), 'ru', CURTAIN);
+
+    pressShow(cards.outer);
+
+    expect(cards.wrap.outerHTML).toBe(`<section id="wrap">${cards.inner.outerHTML}</section>`);
+    expect(cards.inner.querySelector('[data-movar-curtain]')).not.toBeNull();
+  });
+
+  it('keeps a panel the site has closed, so its curtained card is there when it opens', () => {
+    setBody('<div id="panel" hidden=""><div id="card">Русский текст</div></div>');
+    concealNode(makeNode(document.querySelector<HTMLElement>('#card')!), 'ru', CURTAIN);
+    expect(document.querySelector('#panel')!.hasAttribute('data-movar-hidden')).toBe(false);
+  });
+
+  it('still hides a section inside a curtained card once nothing is left in it', () => {
+    const { outer, wrap, inner } = setupNested();
+    concealNode(makeNode(outer), 'ru', CURTAIN);
+    concealNode(makeNode(inner), 'ru', { concealMode: 'hide' });
+
+    expect(wrap.getAttribute('data-movar-hidden')).toBe('content-filter:container:empty');
+    expect(outer.hasAttribute('data-movar-hidden')).toBe(false);
+  });
+});

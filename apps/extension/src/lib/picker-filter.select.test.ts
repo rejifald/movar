@@ -25,7 +25,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
 
   it('disables the blocked option and leaves it in the list', () => {
     setupSelectPicker(); // uk / ru / en
-    const result = filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    const result = filterPickers(findLanguagePickers(), ['ru']);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     // `disabled`, not `hidden`: the option stays in the list so every
@@ -34,7 +34,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
     expect(ru.disabled).toBe(true);
     expect(ru.hidden).toBe(false);
     expect(ru.style.getPropertyValue('display')).toBe('');
-    expect(result.hiddenLinks.map((l) => l.language)).toEqual(['ru']);
+    expect(result.map((l) => l.language)).toEqual(['ru']);
   });
 
   it('keeps the hidden marker the popup summary counts', () => {
@@ -43,7 +43,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
     // this surface now leans on entirely for the way back. Changing HOW an
     // entry goes out of reach must never change whether Movar recorded it.
     setupSelectPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(ru.getAttribute('data-movar-hidden')).toBe('not-in-priority');
@@ -68,7 +68,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
     const select = document.querySelector<HTMLSelectElement>('#lang-select')!;
     const before = { bars: bar.children.length, options: select.options.length };
 
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(document.querySelectorAll('[data-movar-curtain]')).toHaveLength(0);
     expect(getTooltipHosts()).toHaveLength(0);
@@ -85,7 +85,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
     // Same reasoning as the in-row chip: this label sits in a list OF language
     // names, so an endonym here reads as one more language to pick.
     setupSelectPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(ru.textContent).toBe(NEUTRAL_LABEL);
@@ -105,10 +105,10 @@ describe('filterPickers — native <select> marks the option in place', () => {
         <option value="ru-ua" hreflang="ru-UA">Русский (Украина)</option>
       </select>
     `);
-    const result = filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    const result = filterPickers(findLanguagePickers(), ['ru']);
 
     // Both variants go — the leak movar#293 was about.
-    expect(result.hiddenLinks).toHaveLength(2);
+    expect(result).toHaveLength(2);
     for (const value of ['ru-ru', 'ru-ua']) {
       expect(document.querySelector<HTMLOptionElement>(`option[value="${value}"]`)!.disabled).toBe(
         true,
@@ -118,7 +118,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
 
   it('leaves the surviving options untouched', () => {
     setupSelectPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     for (const value of ['uk', 'en']) {
       const option = document.querySelector<HTMLOptionElement>(`option[value="${value}"]`)!;
@@ -132,7 +132,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
     // concealMode is 'curtain'. Nothing is owed an explanation, so the option
     // just goes — the same thing a list row does.
     setupSelectPicker();
-    filterPickersWithPresenter(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickersWithPresenter(findLanguagePickers(), ['ru']);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(ru.hidden).toBe(true);
@@ -146,9 +146,9 @@ describe('filterPickers — native <select> marks the option in place', () => {
     // current text back would store "Movar: hidden" AS the original, and the
     // restore would then put the mark back instead of the language.
     setupSelectPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru']);
+    filterPickers(findLanguagePickers(), ['ru']);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(ru.getAttribute('data-movar-original-text')).toBe('Русский');
@@ -161,7 +161,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
     // to be a no-op on the text rather than blanking it — the shape a blind
     // `textContent = getAttribute(...)` would get wrong.
     setupSelectPicker();
-    filterPickersWithPresenter(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickersWithPresenter(findLanguagePickers(), ['ru']);
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(ru.hidden).toBe(true);
 
@@ -184,22 +184,12 @@ describe('filterPickers — native <select> marks the option in place', () => {
     let label = 'Movar: hidden';
     const relabelling = { ...testContentPresenter, pickerHiddenOptionLabel: () => label };
 
-    filterPickersWithPresenter(
-      findLanguagePickers(),
-      ['uk', 'en'],
-      { blocked: ['ru'] },
-      relabelling,
-    );
+    filterPickersWithPresenter(findLanguagePickers(), ['ru'], relabelling);
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(ru.textContent).toBe('Movar: hidden');
 
     label = 'Movar: приховано';
-    filterPickersWithPresenter(
-      findLanguagePickers(),
-      ['uk', 'en'],
-      { blocked: ['ru'] },
-      relabelling,
-    );
+    filterPickersWithPresenter(findLanguagePickers(), ['ru'], relabelling);
 
     expect(ru.textContent).toBe('Movar: приховано');
     // The snapshot is still the site's own text, not either mark — a re-label
@@ -209,7 +199,7 @@ describe('filterPickers — native <select> marks the option in place', () => {
 
   it('restores the option verbatim — text, enabled state and marker', () => {
     setupSelectPicker();
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     // The way back for this surface is the page-wide sweep, which is what the
     // popup's "Show everything" drives — there is no on-page control to click.
@@ -242,7 +232,7 @@ describe('filterPickers — divider element edge cases', () => {
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     // The leading separator is orphaned (no left link) and hidden.
     expect(document.querySelector<HTMLElement>('.sep')!.style.display).toBe('none');
   });
@@ -260,7 +250,7 @@ describe('filterPickers — divider element edge cases', () => {
         <a id="ru" href="/ru/x">RU</a>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
 
     expect(document.querySelector<HTMLElement>('#ru')!.style.display).toBe('none');
     expect(document.querySelector<HTMLElement>('.sep')!.style.display).toBe('none');
@@ -278,7 +268,7 @@ describe('filterPickers — divider element edge cases', () => {
         <span class="wrap"><a id="ru" href="/ru/x">RU</a></span>
       </div>
     `);
-    filterPickers(findLanguagePickers(), ['uk'], { blocked: ['ru'] });
+    filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLAnchorElement>('#ru')!.style.display).toBe('none');
     // RU's wrapper holds the only hidden link, so the `|` before it is stranded.
     expect(document.querySelector<HTMLElement>('.sep')!.style.display).toBe('none');
@@ -293,10 +283,10 @@ describe('filterPickers — native pickers a caller built by hand', () => {
     setupSelectPicker();
     const [found] = findLanguagePickers();
     const picker: Picker = { container: found!.container, links: found!.links, layout: 'native' };
-    filterPickers([picker], ['uk', 'en'], { blocked: ['ru'] });
+    filterPickers([picker], ['ru']);
     expect(getMarkedOptions()).toHaveLength(1);
 
-    filterPickersWithPresenter([picker], ['uk', 'en'], { blocked: ['ru'] });
+    filterPickersWithPresenter([picker], ['ru']);
 
     const ru = document.querySelector<HTMLOptionElement>('option[value="ru"]')!;
     expect(getMarkedOptions()).toHaveLength(0);
@@ -326,8 +316,8 @@ describe('filterPickers — native pickers a caller built by hand', () => {
     ];
     const picker: Picker = { container, links, allLinks: links, layout: 'native' };
 
-    filterPickers([picker], ['uk'], { blocked: ['ru'] });
-    filterPickers([picker], ['uk'], { blocked: ['ru'] });
+    filterPickers([picker], ['ru']);
+    filterPickers([picker], ['ru']);
 
     expect(ru.style.display).toBe('none');
     expect(ru.textContent).toBe('RU');

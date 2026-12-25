@@ -38,7 +38,7 @@
  * @see ../../../../docs/movar-audit-rules.md
  */
 
-import { declaredLanguageOf, presentLang } from '../bcp47';
+import { declaredLanguageOf } from '../bcp47';
 import { TRAVERSAL_ONLY } from '../capability';
 import type { Capability } from '../capability';
 import type {
@@ -51,16 +51,15 @@ import type {
 import type { EvidenceRef, FindingDraft, FindingSubject, GroundedFindingDraft } from '../finding';
 import { nodeRef, pageRef } from '../finding';
 import type { Locator } from '../locator';
+import { locatorOf, parseLocator, resolveTargetPage, sameLocation, tryUrl } from '../locator';
+import type { Determination } from '../response-reading';
 import {
-  declaredLocator,
-  locatorOf,
-  parseLocator,
-  resolveTargetPage,
-  sameLocation,
-  tryUrl,
-} from '../locator';
-import type { Determination } from '../served-language';
-import { servedLanguage } from '../served-language';
+  declaredPageLanguage,
+  findingForEvery,
+  pagesBehindLink,
+  probesBehindLink,
+  servedLanguage,
+} from '../response-reading';
 import type { CoreRule, RuleContext, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import { urlLanguageMarker } from '../url-language';
@@ -180,12 +179,6 @@ function crossLanguageTargets(page: PageEvidence, language: string): readonly Sw
   return declaredTargets(page).filter((target) => target.language !== language);
 }
 
-/** The page's own declared language, or `null` when it declares none. */
-function pageLanguage(page: PageEvidence): string | null {
-  const tag = presentLang(page.document.htmlLang);
-  return tag === null ? null : declaredLanguageOf(tag);
-}
-
 /**
  * The declared source language and own locator `core/switch-bounces` and
  * `core/switch-loses-path` both need before either can look at a declared
@@ -195,13 +188,13 @@ function pageLanguage(page: PageEvidence): string | null {
 function sourceOrigin(
   page: PageEvidence,
 ): RuleOutcome | { readonly language: string; readonly locator: Locator } {
-  const language = pageLanguage(page);
-  if (language === null) return notApplicable(NO_LANG);
+  const declared = declaredPageLanguage(page);
+  if (declared === null) return notApplicable(NO_LANG);
   const locator = locatorOf(page);
   if (locator === null) {
     return notApplicable('the page carries neither a URL nor a build path');
   }
-  return { language, locator };
+  return { language: declared.language, locator };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -216,7 +209,7 @@ function hybridDraft(base: HybridBase, determination: Determination): FindingDra
     ...base,
     grounding: DECLARED,
     via: determination.via,
-    ...(determination.denominator === undefined ? {} : { denominator: determination.denominator }),
+    ...(determination.via === CLASSIFIED ? { denominator: determination.denominator } : {}),
   };
 }
 
@@ -230,7 +223,7 @@ function noEffectSummary(
   determination: Determination,
 ): string {
   if (determination.via === CLASSIFIED) {
-    const { examined = 0, matched = 0 } = determination.denominator ?? {};
+    const { examined, matched } = determination.denominator;
     return `The ${source} page declares a ${target.language} version at ${target.href}, but that page declares no language of its own and ${matched} of ${examined} text nodes classify as ${determination.language} — following the switch does not change the language.`;
   }
   return `The ${source} page declares a ${target.language} version at ${target.href}, but following that ${target.source} serves ${determination.language} again — the switch does not change the language.`;
@@ -248,13 +241,12 @@ function noEffectFindingForTarget(
   source: string,
   target: SwitchTarget,
 ): { readonly resolved: boolean; readonly draft: FindingDraft | null } {
-  const page = resolveTargetPage(ctx.pages, ctx.page, target.href);
-  if (page === null) return { resolved: false, draft: null };
-  const served = servedLanguage(page, ctx.classify);
-  if (served?.language !== source) return { resolved: true, draft: null };
-  return {
-    resolved: true,
-    draft: hybridDraft(
+  const candidates = pagesBehindLink(ctx.pages, ctx.probes, ctx.page, target.href);
+  if (candidates.length === 0) return { resolved: false, draft: null };
+  const draft = findingForEvery(candidates, (page) => {
+    const served = servedLanguage(page, ctx.classify);
+    if (served?.language !== source) return null;
+    return hybridDraft(
       {
         verdict: FAIL,
         subject: subjectOf(ctx.page, target.nodePath),
@@ -266,8 +258,9 @@ function noEffectFindingForTarget(
         summary: noEffectSummary(target, source, served),
       },
       served,
-    ),
-  };
+    );
+  });
+  return { resolved: true, draft };
 }
 
 /**
@@ -311,8 +304,8 @@ const switchNoEffect: CoreRule<'page'> = {
   hybrid: true,
   scope: PAGE,
   run(ctx) {
-    const source = pageLanguage(ctx.page);
-    if (source === null) return notApplicable(NO_LANG);
+    const source = declaredPageLanguage(ctx.page)?.language;
+    if (source === undefined) return notApplicable(NO_LANG);
     const targets = crossLanguageTargets(ctx.page, source);
     if (targets.length === 0) return notApplicable(NO_CROSS_LANGUAGE_TARGET);
 
@@ -337,21 +330,6 @@ function finalDestination(chain: readonly RedirectHop[]): Destination | null {
   const href = url?.href ?? last.location;
   const locator = parseLocator(href);
   return locator === null ? null : { href, locator };
-}
-
-function probeForTarget(
-  probes: readonly ProbeEvidence[],
-  from: PageEvidence,
-  href: string,
-): ProbeEvidence | null {
-  const target = declaredLocator(from, href);
-  if (target === null) return null;
-  return (
-    probes.find((probe) => {
-      const locator = parseLocator(probe.url);
-      return locator !== null && sameLocation(locator, target);
-    }) ?? null
-  );
 }
 
 /**
@@ -433,10 +411,36 @@ function bounceFinding(
 }
 
 /**
+ * What one request for a declared target met: a chain the collector never saw
+ * the end of, a bounce, or `null` when it finished anywhere else.
+ */
+function chainFault(
+  probe: ProbeEvidence,
+  page: PageEvidence,
+  source: Locator,
+  sourceLanguage: string,
+  target: SwitchTarget,
+): { readonly truncated: boolean; readonly draft: FindingDraft } | null {
+  if (probe.redirectChainTruncated === true) {
+    return { truncated: true, draft: unfinishedChainFinding(page, target, probe) };
+  }
+  const destination = finalDestination(probe.redirectChain);
+  if (destination === null || !isBounce(destination, source, sourceLanguage, target)) return null;
+  return {
+    truncated: false,
+    draft: bounceFinding(page, target, probe, destination, sourceLanguage),
+  };
+}
+
+/**
  * One declared target's bounce check: not (yet) probed, probed but clean, a
  * chain the collector never saw the end of, or a `switch-bounces` finding.
  * Split out of `run` for the same reason as {@link noEffectFindingForTarget} —
  * the loop states only the counters, not each target's own decision.
+ *
+ * One URL may have been asked several ways, so the target is at fault only if
+ * every candidate request (`probesBehindLink`) is: one that finished elsewhere
+ * reached the version.
  *
  * A truncated chain counts as **followed**, and it is the one case where that
  * must not settle into silence: the target was followed, eleven hops of it, so
@@ -451,16 +455,17 @@ function bounceOutcomeForTarget(
   sourceLanguage: string,
   target: SwitchTarget,
 ): { readonly followed: boolean; readonly draft: FindingDraft | null } {
-  const probe = probeForTarget(probes, page, target.href);
-  if (probe === null) return { followed: false, draft: null };
-  if (probe.redirectChainTruncated === true) {
-    return { followed: true, draft: unfinishedChainFinding(page, target, probe) };
-  }
-  const destination = finalDestination(probe.redirectChain);
-  if (destination === null || !isBounce(destination, source, sourceLanguage, target)) {
+  const faults = probesBehindLink(probes, page, target.href).map((probe) =>
+    chainFault(probe, page, source, sourceLanguage, target),
+  );
+  if (faults.length === 0) return { followed: false, draft: null };
+  const found = faults.filter((fault) => fault !== null);
+  if (found.length < faults.length) {
+    // A request finished cleanly, so neither a bounce nor an unseen end stands.
     return { followed: true, draft: null };
   }
-  return { followed: true, draft: bounceFinding(page, target, probe, destination, sourceLanguage) };
+  const reported = found.find((fault) => fault.truncated) ?? found[0];
+  return { followed: true, draft: reported?.draft ?? null };
 }
 
 const switchBounces: CoreRule<'page'> = {

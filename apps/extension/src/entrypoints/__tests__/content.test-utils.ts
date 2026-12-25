@@ -43,7 +43,6 @@ export interface FakePresenter {
   attachContentCurtain: Mock<() => null>;
   detachCurtains: Mock<() => void>;
   detachCurtainOf: Mock<() => void>;
-  attachPickerContainerCurtain: Mock<() => null>;
   attachPickerEntryCurtain: Mock<() => null>;
   pickerHiddenOptionLabel: Mock<() => string>;
   copyRevision: Mock<() => string>;
@@ -60,7 +59,6 @@ export function fakePresenter(): FakePresenter {
     attachContentCurtain: vi.fn(() => null),
     detachCurtains: vi.fn(),
     detachCurtainOf: vi.fn(),
-    attachPickerContainerCurtain: vi.fn(() => null),
     attachPickerEntryCurtain: vi.fn(() => null),
     pickerHiddenOptionLabel: vi.fn(() => 'Movar: hidden'),
     copyRevision: vi.fn(() => 'en'),

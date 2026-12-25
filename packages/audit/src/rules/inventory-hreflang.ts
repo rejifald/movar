@@ -27,8 +27,13 @@ import type { EvidenceRef, FindingSubject, GroundedFindingDraft } from '../findi
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import { alternateLanguage, X_DEFAULT } from '../inventory';
 import type { Locator } from '../locator';
-import { declaredLocator, locatorOf, resolveTargetPage, sameLocation, tryUrl } from '../locator';
-import { findingForEvery, pagesBehindLink, probesBehindLink } from '../response-reading';
+import { declaredLocator, locatorOf, sameLocation, tryUrl } from '../locator';
+import {
+  findingForEvery,
+  pagesBehindLink,
+  pagesReachedBehindLink,
+  probesBehindLink,
+} from '../response-reading';
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import type { DominantLanguage } from '../text-samples';
@@ -382,7 +387,7 @@ const hreflangTargetUnresolvable: CoreRule<'page'> = {
     let withheld = false;
     for (const alt of alternates) {
       if (own !== null && sameLocator(declaredLocator(ctx.page, alt.href), own)) continue;
-      if (resolveTargetPage(ctx.pages, ctx.page, alt.href) !== null) continue;
+      if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href).length > 0) continue;
       const draft = unreachedDraft(ctx.page, alt, probesBehindLink(ctx.probes, ctx.page, alt.href));
       if (draft === null) withheld = true;
       else drafts.push(draft);

@@ -50,6 +50,16 @@ describe('attachTooltip — lifecycle', () => {
     expect(hosts[0]!.shadowRoot).not.toBeNull();
   });
 
+  it('appends the host to the root element when the document has no body', () => {
+    setBody('<a id="anchor" href="#">UA</a>');
+    const anchor = document.querySelector<HTMLAnchorElement>('#anchor')!;
+    const body = vi.spyOn(document, 'body', 'get').mockReturnValue(null as unknown as HTMLElement);
+    attachTooltip(anchor, { title: 'Movar' });
+    body.mockRestore();
+
+    expect(getHosts()[0]!.parentElement).toBe(document.documentElement);
+  });
+
   it('renders title, body, and action button inside the shadow root', () => {
     setBody('<a id="anchor" href="#">UA</a>');
     const anchor = document.querySelector<HTMLAnchorElement>('#anchor')!;

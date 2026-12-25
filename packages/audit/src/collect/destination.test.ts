@@ -176,3 +176,27 @@ describe('a typed host with a public and a non-public answer', () => {
     expect(await check('http://other.test/')).toEqual({ refused: 'non-public-address' });
   });
 });
+
+describe('the destination check', () => {
+  it('ignores a typed URL it cannot read, and leaves one to the transport', async () => {
+    const check = createDestinationCheck({
+      operatorUrls: ['not a url'],
+      resolveHost: resolving({}),
+    });
+
+    expect(await check('http://127.0.0.1/')).toEqual({ refused: 'non-public-address' });
+    expect(await check('http://')).toEqual({});
+  });
+
+  it('fails on a name that has no address', async () => {
+    const check = createDestinationCheck({
+      operatorUrls: [HOME],
+      resolveHost: async () => {
+        await tick();
+        return [];
+      },
+    });
+
+    await expect(check('http://empty.test/')).rejects.toThrow('no address for empty.test');
+  });
+});

@@ -1,8 +1,10 @@
 import { createServer } from 'node:http';
 import type { Server, ServerResponse } from 'node:http';
+import { getDefaultAutoSelectFamily, setDefaultAutoSelectFamily } from 'node:net';
 import { brotliCompressSync, deflateRawSync, deflateSync, gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createProber } from './probe';
+import { nodeTransport } from './transport';
 import { LOCAL_VANTAGE, MAX_BODY_BYTES } from './assemble';
 
 const PAGE = '<html lang="uk">привіт</html>';
@@ -68,6 +70,11 @@ beforeAll(async () => {
       response.end(coded[1]);
       return;
     }
+    if (request.url === '/cookies') {
+      response.writeHead(200, { 'set-cookie': ['a=1; Path=/', 'b=2; Path=/'] });
+      response.end(PAGE);
+      return;
+    }
     const large = request.url === '/large';
     response.writeHead(200, {
       'content-type': 'text/html; charset=utf-8',
@@ -85,6 +92,8 @@ afterAll(() => {
   server.closeAllConnections();
   server.close();
 });
+
+const GET = { method: 'GET', redirect: 'manual', headers: {} } as const;
 
 const probe = async (url: string, operatorUrls: readonly string[]) =>
   createProber({ vantage: LOCAL_VANTAGE, operatorUrls }).probe({ url, acceptLanguage: null });
@@ -153,16 +162,51 @@ describe('the default transport', () => {
   });
 
   it('connects to the address that was checked, not to a second answer', async () => {
-    const { nodeTransport } = await import('./transport');
     const response = await nodeTransport(`http://name.invalid:${port}/`, {
-      method: 'GET',
-      redirect: 'manual',
-      headers: {},
+      ...GET,
       addresses: ['127.0.0.1'],
     });
     await response.body?.cancel?.();
 
     expect(response.status).toBe(200);
     expect(response.headers.get('x-host')).toBe(`name.invalid:${port}`);
+  });
+
+  it('gives the connection one checked address when it asks for one', async () => {
+    const before = getDefaultAutoSelectFamily();
+    setDefaultAutoSelectFamily(false);
+    try {
+      const response = await nodeTransport(`http://name.invalid:${port}/`, {
+        ...GET,
+        addresses: ['127.0.0.1'],
+      });
+      await response.body?.cancel?.();
+
+      expect(response.status).toBe(200);
+    } finally {
+      setDefaultAutoSelectFamily(before);
+    }
+  });
+
+  it.each([
+    ['/cookies', ['a=1; Path=/', 'b=2; Path=/']],
+    ['/', []],
+  ])('lists the cookies set by %s one by one', async (path, cookies) => {
+    const response = await nodeTransport(`http://127.0.0.1:${port}${path}`, GET);
+    await response.body?.cancel?.();
+
+    expect(response.headers.getSetCookie?.()).toEqual(cookies);
+  });
+
+  it('does not request a URL that carries credentials', async () => {
+    await expect(nodeTransport(`http://user:word@127.0.0.1:${port}/`, GET)).rejects.toThrow(
+      'carrying credentials',
+    );
+  });
+
+  it('speaks TLS to an https URL', async () => {
+    await expect(nodeTransport(`https://127.0.0.1:${port}/`, GET)).rejects.toThrow(
+      /SSL|TLS|EPROTO/,
+    );
   });
 });

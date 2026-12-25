@@ -402,4 +402,18 @@ describe('a response the collector did not read', () => {
     expect(finding?.summary).toContain('over the 4 MiB');
     expect(finding?.summary).not.toContain('declares no page language');
   });
+
+  it('is reported as a destination that was not requested, when it was refused', () => {
+    const probe = makeProbe({
+      acceptLanguage: null,
+      pageId: 'none',
+      refused: 'non-public-address',
+    });
+    const [finding] = resultFor(
+      'core/serving-default-language',
+      networkEvidence([], [probe]),
+    ).findings;
+
+    expect(finding?.summary).toContain('a destination the collector does not request');
+  });
 });

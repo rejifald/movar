@@ -4,7 +4,7 @@ import { evaluate } from '../evaluate';
 import { CORE_RULESET, UA_PACK_FAMILIES, withPack } from '../ruleset';
 import type { Report } from '../report';
 import type { Stub } from './node.test-utils';
-import { routed, ruleResult } from './node.test-utils';
+import { networkSource, routed, ruleResult } from './node.test-utils';
 
 const SHOP = 'https://shop.example.ua/';
 const WWW_UK = 'https://www.shop.example.ua/uk/';
@@ -30,8 +30,12 @@ function russian(head: string, body = ''): Stub {
   );
 }
 
-function alternate(href: string): string {
-  return `<link rel="alternate" hreflang="uk" href="${href}">`;
+function alternate(href: string, hreflang = 'uk'): string {
+  return `<link rel="alternate" hreflang="${hreflang}" href="${href}">`;
+}
+
+function page(lang: string, head = ''): Stub {
+  return html(`<html lang="${lang}"><head>${head}</head><body><p>text</p></body></html>`);
 }
 
 async function audit(routes: Readonly<Record<string, Stub>>): Promise<Report> {
@@ -99,5 +103,100 @@ describe('a declared target that redirects to a page the run collected', () => {
       [DECLARED_UK]: movedTo(SHOP),
     });
     expect(ruleResult(report, HREFLANG_RULE).verdict).toBe('fail');
+  });
+});
+
+describe('the rules that judge what a redirected target says', () => {
+  const PRODUCT = `${SHOP}ru/product`;
+  const UK_PRODUCT = `${SHOP}uk/product`;
+  const LANDED = `${SHOP}ua/product`;
+  const linkedBack = page('uk', alternate(PRODUCT, 'ru'));
+
+  /** `/ru/product` declares `/uk/product`, which redirects to `landing`. */
+  async function findingsFor(rule: string, landing: string, landed: Stub) {
+    const evidence = await collectNetwork({
+      url: PRODUCT,
+      followDeclaredTargets: true,
+      ignoreRobots: true,
+      fetchImpl: routed({
+        [PRODUCT]: russian(alternate(UK_PRODUCT)),
+        [UK_PRODUCT]: movedTo(landing),
+        [landing]: landed,
+      }),
+    });
+    const report = evaluate(evidence, withPack(CORE_RULESET, ...UA_PACK_FAMILIES));
+    return ruleResult(report, rule).findings;
+  }
+
+  it.each([
+    ['core/hreflang-target-wrong-language', LANDED, page('en', alternate(PRODUCT, 'ru'))],
+    ['core/hreflang-not-reciprocal', LANDED, page('uk')],
+    ['core/switch-no-effect', LANDED, page('ru', alternate(PRODUCT, 'ru'))],
+    ['core/switch-loses-path', SHOP, linkedBack],
+  ])('%s fails on a redirect to a wrong page', async (rule, landing, landed) => {
+    const findings = await findingsFor(rule, landing, landed);
+    expect(findings).toEqual([
+      expect.objectContaining({
+        verdict: 'fail',
+        summary: expect.stringContaining(`The declared address ${UK_PRODUCT} redirects to`),
+        evidence: expect.arrayContaining([expect.objectContaining({ kind: 'redirect-chain' })]),
+      }),
+    ]);
+  });
+
+  it.each([
+    'core/hreflang-target-wrong-language',
+    'core/hreflang-not-reciprocal',
+    'core/switch-no-effect',
+    'core/switch-loses-path',
+  ])('%s finds nothing on a redirect to the right page', async (rule) => {
+    expect(await findingsFor(rule, LANDED, linkedBack)).toEqual([]);
+  });
+});
+
+describe('alternates that differ only in the query', () => {
+  const RU_PAGE = `${SHOP}ru/p`;
+  const UK_PAGE = `${SHOP}uk/p`;
+  const SWITCH_RU = `${SHOP}switch?lang=ru`;
+  const SWITCH_UK = `${SHOP}switch?lang=uk`;
+  const RULES = [
+    'core/hreflang-target-wrong-language',
+    'core/hreflang-not-reciprocal',
+    'core/switch-no-effect',
+    'core/switch-loses-path',
+  ];
+  const both = alternate(SWITCH_RU, 'ru') + alternate(SWITCH_UK);
+
+  async function collect() {
+    return collectNetwork({
+      url: RU_PAGE,
+      followDeclaredTargets: true,
+      ignoreRobots: true,
+      fetchImpl: routed({
+        [RU_PAGE]: russian(both),
+        [UK_PAGE]: page('uk', both),
+        [SWITCH_RU]: movedTo(RU_PAGE),
+        [SWITCH_UK]: movedTo(UK_PAGE),
+      }),
+    });
+  }
+
+  function findingsOf(evidence: Awaited<ReturnType<typeof collect>>, rules = RULES) {
+    const report = evaluate(evidence, withPack(CORE_RULESET, ...UA_PACK_FAMILIES));
+    return rules.flatMap((rule) => ruleResult(report, rule).findings);
+  }
+
+  it('are each judged by their own redirect', async () => {
+    expect(findingsOf(await collect())).toEqual([]);
+  });
+
+  it('are not judged by the redirect of the other when only one was asked for', async () => {
+    const evidence = await collect();
+    const source = networkSource(evidence);
+    const probes = source.probes.filter((probe) => probe.url !== SWITCH_RU);
+    expect(probes.length).toBeLessThan(source.probes.length);
+    // Reciprocity is left out: it needs the unasked address to lead back.
+    const judged = RULES.filter((rule) => rule !== 'core/hreflang-not-reciprocal');
+    expect(findingsOf({ ...evidence, source: { ...source, probes } }, judged)).toEqual([]);
   });
 });

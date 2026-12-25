@@ -11,7 +11,7 @@ import { SLOW_HOST, budget } from './playwright.budgets';
  * are likewise their own configs.
  *
  * The `webServer` serves the BUILT site (`astro preview`) — the Nx
- * `e2e:test:marketing[:update]` target lists `marketing:build` as a `dependsOn`,
+ * `e2e:test:marketing[:screenshots|:update]` targets list `marketing:build` as a `dependsOn`,
  * so `dist/` exists by the time preview starts. A built preview (not `astro dev`)
  * keeps the bytes identical to production and drops HMR/dev-overlay noise from
  * the snapshots.

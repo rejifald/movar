@@ -308,6 +308,7 @@ struct AuditReportView: View {
                             .foregroundColor(
                                 servedIsWrong(leg) ? MovarPalette.danger : MovarPalette.label)
                             .multilineTextAlignment(.trailing)
+                            .lineLimit(2)
                     }
                     // Combined, and the column names are hidden from VoiceOver
                     // above: a sighted reader gets the headings once and reads
@@ -725,6 +726,23 @@ struct AuditRuleGroup {
     let title: String
 }
 
+/// How many of one rule's findings, pages or sentences are drawn.
+private let auditDrawnPerRule = 20
+
+/// The line that stands for what was not drawn.
+private struct AuditMoreLine: View {
+
+    let total: Int
+
+    var body: some View {
+        if total > auditDrawnPerRule {
+            Text(HostStrings.reportAndMore(total - auditDrawnPerRule))
+                .font(.footnote)
+                .foregroundColor(MovarPalette.secondaryLabel)
+        }
+    }
+}
+
 /// One rule's findings, as a single disclosure.
 ///
 /// Leads with a verdict WORD, not just a colour: "we could not check this" and
@@ -762,19 +780,23 @@ struct AuditFindingCard: View {
                 // cards read as a shrug. A scored card needs no such promotion:
                 // its title already states what is wrong.
                 if group.verdict.isObserved {
-                    ForEach(measurements, id: \.self) { measurement in
-                        Text(measurement)
+                    let all = measurements
+                    ForEach(all.prefix(auditDrawnPerRule), id: \.self) { measurement in
+                        Text(movarClipped(measurement))
                             .font(.footnote)
                             .foregroundColor(MovarPalette.secondaryLabel)
                     }
+                    AuditMoreLine(total: all.count)
                 }
                 if showSubjects {
-                    ForEach(subjects, id: \.self) { subject in
-                        Text(subject)
+                    let all = subjects
+                    ForEach(all.prefix(auditDrawnPerRule), id: \.self) { subject in
+                        Text(movarClipped(subject))
                             .font(.footnote)
                             .foregroundColor(MovarPalette.secondaryLabel)
                             .lineLimit(2)
                     }
+                    AuditMoreLine(total: all.count)
                 }
                 if let citation = citation {
                     Label(
@@ -791,16 +813,19 @@ struct AuditFindingCard: View {
     private var detail: some View {
         VStack(alignment: .leading, spacing: MovarMetrics.Space.sm) {
             AuditDetailRow(label: HostStrings.auditDetailRule, value: group.rule, isCode: true)
-            ForEach(Array(group.findings.enumerated()), id: \.offset) { _, finding in
+            let severalPages = subjects.count > 1
+            ForEach(Array(group.findings.prefix(auditDrawnPerRule).enumerated()), id: \.offset) {
+                _, finding in
                 // One rule reporting once needs no per-finding heading; several
                 // do, or the reader cannot tell which page each sentence is
                 // about.
-                if subjects.count > 1, let subject = finding.subject.display {
+                if severalPages, let subject = finding.subject.display {
                     AuditDetailRow(
-                        label: HostStrings.auditDetailPage, value: subject, isCode: true)
+                        label: HostStrings.auditDetailPage, value: movarClipped(subject),
+                        isCode: true)
                 }
                 AuditDetailRow(
-                    label: HostStrings.auditDetailFinding, value: finding.summary)
+                    label: HostStrings.auditDetailFinding, value: movarClipped(finding.summary))
                 AuditDetailRow(
                     label: HostStrings.auditDetailBasis,
                     value: HostStrings.auditGrounding(finding.grounding)
@@ -817,6 +842,7 @@ struct AuditFindingCard: View {
                             denominator.matched, denominator.examined))
                 }
             }
+            AuditMoreLine(total: group.findings.count)
         }
         .padding(.vertical, MovarMetrics.Space.xxs)
     }
@@ -878,10 +904,14 @@ struct AuditRuleRow: View {
                 // whose card was folded into the matrix has nowhere else to keep
                 // its, so its row carries it.
                 if anchor == nil {
-                    ForEach(Array(result.findings.enumerated()), id: \.offset) { _, finding in
+                    ForEach(
+                        Array(result.findings.prefix(auditDrawnPerRule).enumerated()), id: \.offset
+                    ) { _, finding in
                         AuditDetailRow(
-                            label: HostStrings.auditDetailFinding, value: finding.summary)
+                            label: HostStrings.auditDetailFinding,
+                            value: movarClipped(finding.summary))
                     }
+                    AuditMoreLine(total: result.findings.count)
                 }
                 AuditDetailRow(
                     label: HostStrings.auditDetailBasis,

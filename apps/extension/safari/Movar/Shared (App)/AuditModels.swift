@@ -31,6 +31,18 @@ import Foundation
 /// and `finding.ts`, which is why the field names are those files' names
 /// verbatim: a drift is meant to be a diff away, not a search.
 
+// MARK: - Site text
+
+/// A string a site controls, cut to what a screen will lay out. Counted in
+/// scalars, so one character stacked with marks is cut too.
+func movarClipped(_ text: String, to limit: Int = 300) -> String {
+    let scalars = text.unicodeScalars
+    guard let end = scalars.index(scalars.startIndex, offsetBy: limit, limitedBy: scalars.endIndex),
+        end != scalars.endIndex
+    else { return text }
+    return String(scalars[..<end]) + "…"
+}
+
 // MARK: - Verdicts
 
 /// What one rule concluded. The kernel's five, plus the state a decoder needs.
@@ -265,7 +277,7 @@ struct EvidenceDigest: Decodable {
                 pages.first { $0.id == id }?.document.htmlLang
             }
             let served = (declared?.trimmingCharacters(in: .whitespaces)).flatMap {
-                $0.isEmpty ? nil : $0
+                $0.isEmpty ? nil : movarClipped($0, to: 80)
             }
             return MatrixLeg(
                 acceptLanguage: probe.acceptLanguage,
@@ -401,21 +413,24 @@ enum EngineEvent {
 /// in the file that owns them, and the host stays a channel.
 ///
 /// Every one of these turns an engine event stream into exactly one completion,
-/// including the failure paths: a caller that had to distinguish "no event yet"
-/// from "no event ever" would need a timeout, and a timeout on an audit is how a
-/// slow site gets reported as an unreachable one.
+/// including the failure paths. None of them times out here. An audit is bounded
+/// elsewhere: each request by the prober, and the whole run by
+/// `AuditModel.runDeadline`, which abandons it and says it could not finish.
 extension EngineHost {
 
     /// Run one audit, reporting each settled matrix leg as it lands.
     ///
     /// `onProgress` is per LEG, not per HTTP request: a leg is what the engine
     /// knows about, and the hops inside one belong to the prober.
+    ///
+    /// Returns the request's id, for `abandonAudit`.
+    @discardableResult
     func runAudit(
         url: String,
         uaPack: Bool,
         onProgress: @escaping (Int, Int) -> Void,
         completion: @escaping (Result<AuditOutcome, EngineFailure>) -> Void
-    ) {
+    ) -> String {
         send(["kind": "audit.run", "url": url, "uaPack": uaPack]) { raw in
             switch EngineEvent(raw: raw) {
             case .progress(let done, let total):

@@ -32,12 +32,13 @@ import { listWasCut } from '../list-cut';
 import { quoted, quotedUrl, quotedUrlList } from '../quote';
 import {
   findingForEvery,
-  pagesBehindLink,
   pagesReachedBehindLink,
+  pagesToJudgeBehindLink,
   probesBehindLink,
   targetLeftUnread,
+  throughRedirect,
 } from '../response-reading';
-import type { CoreRule, Rule, RuleOutcome } from '../rule';
+import type { CoreRule, Rule, RuleContext, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import type { DominantLanguage } from '../text-samples';
 import {
@@ -136,9 +137,14 @@ const hreflangSelfMissing: CoreRule<'page'> = {
   },
 };
 
-function declaresLocator(page: PageEvidence, locator: Locator): boolean {
-  return page.document.alternates.some((alt) =>
-    sameLocator(declaredLocator(page, alt.href), locator),
+/** Does `page` declare the page at `locator`, at that address or at one that redirects there? */
+function declaresLocator(ctx: RuleContext<'site'>, page: PageEvidence, locator: Locator): boolean {
+  return page.document.alternates.some(
+    (alt) =>
+      sameLocator(declaredLocator(page, alt.href), locator) ||
+      pagesReachedBehindLink(ctx.pages, ctx.probes, page, alt.href).some((reached) =>
+        sameLocator(ownLocator(reached), locator),
+      ),
   );
 }
 
@@ -156,12 +162,16 @@ function notReciprocalDraft(source: PageEvidence, target: PageEvidence): Grounde
  * Whether a target declares `own` back, answered once per target: a set may name
  * the same page many times over. A cut list cannot show the link is missing.
  */
-function returnLinkCheck(own: Locator): (target: PageEvidence) => boolean {
+function returnLinkCheck(
+  ctx: RuleContext<'site'>,
+  own: Locator,
+): (target: PageEvidence) => boolean {
   const answers = new Map<PageEvidence, boolean>();
   return (target) => {
     const known = answers.get(target);
     if (known !== undefined) return known;
-    const answer = declaresLocator(target, own) || listWasCut(target, 'alternates');
+    // The cut list first: it answers without following any of the target's links.
+    const answer = listWasCut(target, 'alternates') || declaresLocator(ctx, target, own);
     answers.set(target, answer);
     return answer;
   };
@@ -180,13 +190,22 @@ const hreflangNotReciprocal: CoreRule<'site'> = {
     for (const source of ctx.pages) {
       const own = ownLocator(source);
       if (own === null) continue;
-      const isDeclaredBack = returnLinkCheck(own);
+      const isDeclaredBack = returnLinkCheck(ctx, own);
       for (const alt of source.document.alternates) {
         const targetLocator = declaredLocator(source, alt.href);
         if (sameLocator(targetLocator, own)) continue; // a self-reference is trivially reciprocal
         const draft = findingForEvery(
-          pagesBehindLink(ctx.pages, ctx.probes, source, alt.href),
-          (target) => (isDeclaredBack(target) ? null : notReciprocalDraft(source, target)),
+          pagesToJudgeBehindLink(ctx.pages, ctx.probes, source, alt.href),
+          (target) =>
+            isDeclaredBack(target)
+              ? null
+              : throughRedirect(
+                  notReciprocalDraft(source, target),
+                  ctx.probes,
+                  source,
+                  alt.href,
+                  target,
+                ),
         );
         if (draft !== null) drafts.push(draft);
       }
@@ -536,8 +555,13 @@ const hreflangTargetWrongLanguage: CoreRule<'page'> = {
       if (declared === null) continue; // x-default is routing, not a language
       // No page there at all is core/hreflang-target-unresolvable's job.
       const draft = findingForEvery(
-        pagesBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href),
-        (target) => wrongLanguageDraft(ctx.page, ctx.classify, alt, target, declared),
+        pagesToJudgeBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href),
+        (target) => {
+          const found = wrongLanguageDraft(ctx.page, ctx.classify, alt, target, declared);
+          return found === null
+            ? null
+            : throughRedirect(found, ctx.probes, ctx.page, alt.href, target);
+        },
       );
       if (draft !== null) drafts.push(draft);
     }

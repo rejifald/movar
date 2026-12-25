@@ -29,7 +29,11 @@ import { fileURLToPath } from 'node:url';
 // By relative path with an explicit extension, not by package name: root
 // scripts are not a workspace member. Same shape as `check-changelog-urls.mts`
 // importing the marketing site's `i18n.ts`.
-import { MIRRORED_PAGES, ukCounterpart } from '../apps/marketing/functions/_middleware.ts';
+import {
+  MIRRORED_PAGES,
+  onRequest,
+  ukCounterpart,
+} from '../apps/marketing/functions/_middleware.ts';
 
 const repoRoot = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '..');
 const pagesDir = nodePath.resolve(repoRoot, 'apps/marketing/src/pages');
@@ -137,6 +141,19 @@ for (const path of MIRRORED_PAGES) {
   } else {
     bad(`${path} is listed but has no EN page`, `no src/pages/${slug}.astro`);
   }
+}
+
+/** The www → apex redirect keeps the path and never leaves movar.fyi, also for a
+ *  path that starts with `//`, which a naive join reads as another host. */
+for (const [path, want] of [
+  ['/install?ref=x', 'https://movar.fyi/install?ref=x'],
+  ['//other.example/x', 'https://movar.fyi//other.example/x'],
+] as const) {
+  const response = await onRequest({
+    request: new Request(`https://www.movar.fyi${path}`),
+  } as Parameters<typeof onRequest>[0]);
+  const got = response.headers.get('Location');
+  if (got !== want) bad(`www redirect of ${path} goes to ${got}`, `expected ${want}`);
 }
 
 if (failed > 0) {

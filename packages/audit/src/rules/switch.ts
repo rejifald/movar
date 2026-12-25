@@ -52,13 +52,14 @@ import type { EvidenceRef, FindingDraft, FindingSubject, GroundedFindingDraft } 
 import { nodeRef, pageRef } from '../finding';
 import { cutListReason } from '../list-cut';
 import type { Locator } from '../locator';
-import { locatorOf, parseLocator, resolveTargetPage, sameLocation, tryUrl } from '../locator';
+import { locatorOf, parseLocator, sameLocation, tryUrl } from '../locator';
 import type { Determination } from '../response-reading';
 import {
   declaredPageLanguage,
   findingForEvery,
-  pagesBehindLink,
+  pagesToJudgeBehindLink,
   probesBehindLink,
+  throughRedirect,
   servedLanguage,
 } from '../response-reading';
 import type { CoreRule, RuleContext, RuleFamily, RuleOutcome } from '../rule';
@@ -250,12 +251,12 @@ function noEffectFindingForTarget(
   source: string,
   target: SwitchTarget,
 ): { readonly resolved: boolean; readonly draft: FindingDraft | null } {
-  const candidates = pagesBehindLink(ctx.pages, ctx.probes, ctx.page, target.href);
+  const candidates = pagesToJudgeBehindLink(ctx.pages, ctx.probes, ctx.page, target.href);
   if (candidates.length === 0) return { resolved: false, draft: null };
   const draft = findingForEvery(candidates, (page) => {
     const served = servedLanguage(page, ctx.classify);
     if (served?.language !== source) return null;
-    return hybridDraft(
+    const draft = hybridDraft(
       {
         verdict: FAIL,
         subject: subjectOf(ctx.page, target.nodePath),
@@ -268,6 +269,7 @@ function noEffectFindingForTarget(
       },
       served,
     );
+    return throughRedirect(draft, ctx.probes, ctx.page, target.href, page);
   });
   return { resolved: true, draft };
 }
@@ -539,17 +541,21 @@ function losesPathFinding(
  * {@link noEffectFindingForTarget}.
  */
 function losesPathOutcomeForTarget(
-  pages: readonly PageEvidence[],
-  page: PageEvidence,
+  ctx: RuleContext<'page'>,
   source: Locator,
   target: SwitchTarget,
 ): { readonly resolved: boolean; readonly draft: FindingDraft | null } {
-  const resolvedPage = resolveTargetPage(pages, page, target.href);
-  if (resolvedPage === null) return { resolved: false, draft: null };
-  const landing = locatorOf(resolvedPage);
-  if (landing === null) return { resolved: false, draft: null };
-  if (!isSiteRoot(landing)) return { resolved: true, draft: null };
-  return { resolved: true, draft: losesPathFinding(page, target, source, landing) };
+  const candidates = pagesToJudgeBehindLink(ctx.pages, ctx.probes, ctx.page, target.href).filter(
+    (page) => locatorOf(page) !== null,
+  );
+  if (candidates.length === 0) return { resolved: false, draft: null };
+  const draft = findingForEvery(candidates, (page) => {
+    const landing = locatorOf(page);
+    if (landing === null || !isSiteRoot(landing)) return null;
+    const found = losesPathFinding(ctx.page, target, source, landing);
+    return throughRedirect(found, ctx.probes, ctx.page, target.href, page);
+  });
+  return { resolved: true, draft };
 }
 
 const switchLosesPath: CoreRule<'page'> = {
@@ -570,9 +576,7 @@ const switchLosesPath: CoreRule<'page'> = {
     const targets = crossLanguageTargets(ctx.page, sourceLanguage);
     if (targets.length === 0) return noCrossLanguageTarget(ctx.page);
 
-    return targetsResolution(targets, (target) =>
-      losesPathOutcomeForTarget(ctx.pages, ctx.page, source, target),
-    );
+    return targetsResolution(targets, (target) => losesPathOutcomeForTarget(ctx, source, target));
   },
 };
 

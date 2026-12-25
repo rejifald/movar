@@ -14,8 +14,8 @@ How to read the reference:
 - `12`–`14` are the real landing and popup with the Deep green applied. They are the reference for
   the green alone: the mark in them is still the old one, and their dark twins are not kept
   because dark screens do not change (§2, decision 1).
-- The nine logo files the build needs are already in the working tree at `packages/logo/svg/`.
-  The package around them does not exist yet (§5.1).
+- The logo files the build needs are already in the working tree at `packages/logo/svg/`: nine
+  at the handover, eight since decision 29. The package around them does not exist yet (§5.1).
 
 ## 1. The surfaces
 
@@ -38,8 +38,9 @@ logo row on every framed screenshot); the private diagnostics build.
 **Primary viewports.** Toolbar 16 px, and 32 px on 2× screens. Popup 360. Marketing 1280 and 390.
 Social card 1200×630. Promo tile 440×280. App icon 1024.
 
-**The hardest case it must survive.** The idle head at 16 px on a light toolbar (`#f1f3f4`): soft
-greys on a light grey bar. `11-toolbar-states.png` shows it; it recedes and stays legible.
+**The hardest case it must survive.** The paused head at 16 px: the pause sign is a 6 px chip with
+two bars one pixel wide, beside the eye (decision 29). Until 2026-12-25 it was the grey idle head on
+a light toolbar, which `11-toolbar-states.png` still shows.
 
 ## 2. Decisions
 
@@ -57,7 +58,8 @@ Settled by the owner:
 - The bare head (`head-free.svg`, the designer's circle version with its ground removed) is
   approved: "Yes, bare head", 2026-12-21.
 - The toolbar shows state with two birds and the browser's own badge, and nothing is drawn on the
-  bird. Picked on 2026-12-21 from three drawn options ("A: bird and badge").
+  bird. Picked on 2026-12-21 from three drawn options ("A: bird and badge"). Replaced on 2026-12-25
+  by decision 29: one bird, and a pause sign drawn on it while Movar is paused.
 
 Taken in this handover. Each can be reversed here before dispatch:
 
@@ -75,8 +77,9 @@ Taken in this handover. Each can be reversed here before dispatch:
 6. **The logo files get their own leaf package, `@movar/logo`**, modelled on `@movar/fonts`.
    Rejected: `@movar/brand`, whose guide says it holds constants and URL builders and "nothing
    else" (`packages/brand/AGENTS.md`).
-7. **Only the nine files a surface in this repository uses are committed.** The rest of the
-   family (social avatars, print, the dark-outlined bird) stays in the brand kit.
+7. **Only the files a surface in this repository uses are committed**: nine at the handover,
+   eight since decision 29. The rest of the family (social avatars, print, the dark-outlined bird)
+   stays in the brand kit.
 8. **The kestrel is always an image, never markup inlined into a page.** Every file carries the
    same class names (`.cls-1` …) and ids (`clippath`, the gradients) with different values per
    file. Two of them inlined into one DOM repaint each other.
@@ -150,6 +153,24 @@ Taken in this handover. Each can be reversed here before dispatch:
     the same faintly coloured head in every browser, or leaving it blue. The head is a mix of two
     logo files cut by the icon script, not a drawn file: the one exception to "never recoloured".
     Switch: add a drawn idle head to `@movar/logo` and point the script at it.
+29. **One head in every state, and a pause sign while Movar is paused.** The owner, 2026-12-25. The
+    muted Safari head of decision 28 was "too weak, too close to the working head"; four more
+    recolours and then four drawn idle heads (an outline, a closed eye, the whole bird, a grey head
+    that kept its beak) were shown and none was picked. The owner instead: "Should we have dedicated
+    state at all ? Maybe working state should be the same", then "when specifically paused we can
+    add pause two parallel lines. But yes, whether Movar is working or idling (as expected) we can
+    show one head on all". So every browser shows the colour head when Movar is working, exempt,
+    off or waiting for a click, and `paused` (the global pause and a site's snooze, which the
+    resolver already folds together) adds a sign: two near-white bars on an umber chip with a linen
+    keyline, in the icon's lower left, over plain cheek. The owner picked it from four drawn options
+    (the browser's badge, this chip, bars straight on the cheek, bars over a faded head) and chose
+    every browser over Safari alone. Colour no longer says that Movar is working here; the popup
+    says what it is doing. This replaces decisions 21, 25 and 28 and the grey head of decision 24,
+    and it is the one exception to "nothing is drawn on the bird". `head-free-idle.svg` leaves
+    `@movar/logo`: no surface uses it (decision 7). Taken in the build, not by the owner: `off`
+    shows the plain head, because the owner asked for the sign "when specifically paused". The
+    owner looked at the built extension in Safari the same day, a paused tab on a light and a dark
+    toolbar, and approved it. Switch: `actionIconSvg` in `packages/ui/src/action-icon-svg.ts`.
 
 Rejected by the owner: Pine `#10553a` (shown beside Deep, not chosen). Its 2.0:1 on dark surfaces
 was the argument against it.
@@ -176,6 +197,9 @@ Diverges from the reference:
 - **The one-colour glyph, the grey head's greys, the social card and the promo tile**
   (`01-family.png`, `02-placement.png`, `06-appearances.png`, `07-toolbar.png`, `09-in-use.png`,
   `11-toolbar-states.png`): decisions 20 and 25 to 27 are later and win.
+- **The grey head and the pause sign** (`07-toolbar.png`, `10-misuse.png`,
+  `11-toolbar-states.png`): the boards draw a grey head for the idle states and nothing on the
+  bird. Decision 29 is later and wins: one head, and a pause sign on it while paused.
 
 ## 3. Code archaeology
 
@@ -238,7 +262,7 @@ Diverges from the reference:
 | The logo files                          | `@movar/logo`                           | new    | `packages/logo`                                                 | as-drawn           | 01         |
 | Mark inside the product                 | `BrandMark`                             | extend | `packages/ui/src/brand-mark.tsx`                                | as-drawn           | 02, 03     |
 | Horizontal lockup                       | `BrandLockup`                           | new    | `packages/ui/src/brand-lockup.tsx`                              | as-drawn           | 08         |
-| Toolbar button: two birds and the badge | `actionIconSvg`, `defaultActionIconSvg` | extend | `packages/ui/src/action-icon-svg.ts`                            | as-drawn           | 07, 11     |
+| Toolbar button: one bird, its two signs | `actionIconSvg`, `defaultActionIconSvg` | extend | `packages/ui/src/action-icon-svg.ts`                            | diverges → §2 (29) | 07, 11     |
 | Every PNG icon                          | icon script                             | extend | `apps/extension/scripts/generate-icons.mts`                     | as-drawn           | 02, 06, 11 |
 | Accent fill and brand colours           | theme tokens                            | extend | `packages/theme/src/tokens.ts`                                  | as-drawn           | 05, 12–14  |
 | Hand-written copies of the fill         | sweep                                   | extend | §5.7                                                            | as-drawn           | 05         |
@@ -260,10 +284,11 @@ The kestrel family as files. A zero-dependency asset leaf beside `@movar/fonts`;
 package first and mirror its shape.
 
 - **Files** (already at `packages/logo/svg/`, byte copies of the kit; first 12 hex of sha256):
-  `head-free.svg` `3f3100ee4611` · `head-free-idle.svg` `0c4f63ad775b` · `head-round-linen.svg`
+  `head-free.svg` `3f3100ee4611` · `head-round-linen.svg`
   `67177e8f085c` · `head-tile-linen.svg` `a4cda299738c` · `head-tile-umber.svg` `22374984f759` ·
   `head-tinted.svg` `ac0d0d0cb6b4` · `head-idle.svg` `8d745bb6c72c` · `bird-plain.svg` `3c299b9bcff7` · `bird-contour-light.svg`
-  `391036c7f854`. Never edit one by hand.
+  `391036c7f854`. Never edit one by hand. A ninth, `head-free-idle.svg` `0c4f63ad775b`, left the
+  package with decision 29.
 - **Contract.** A bundler consumer gets a URL for a file; a Node script gets a file path; no
   consumer reaches a file by a relative path that crosses a package boundary. How the package
   offers both is the implementer's.
@@ -321,54 +346,61 @@ The head and the name on one line (`08-wordmark.png`, "Horizontal").
 
 ### 5.4 Toolbar button — extend `action-icon-svg.ts` and `toolbar-icon.ts`
 
-Two birds and the browser's own badge (`07-toolbar.png`, `11-toolbar-states.png`). Nothing is
-drawn on the bird.
+One bird and two signs (decision 29): the pause sign, drawn on the head while Movar is paused, and
+the browser's own badge on a tab that needs a click. `07-toolbar.png` and `11-toolbar-states.png`
+still draw the earlier two birds.
 
 - **API.** `actionIconSvg(state, art)` and `defaultActionIconSvg(art)`, where `art` is
-  `{ head: string; headIdle: string }`: the text of `head-free.svg` and `head-free-idle.svg`,
-  supplied by the caller. Each returns one of the two texts as it is. The module itself reads no
-  file, so it stays loadable by Node and by a bundler. `ActionIconState` and `ACTION_ICON_STATES`
-  do not change, and neither do the PNG names of §5.5.
+  `{ head: string }`: the text of `head-free.svg`, supplied by the caller. Each returns that text
+  as it is, and `actionIconSvg('paused', art)` returns it with the pause sign appended. The module
+  itself reads no file, so it stays loadable by Node and by a bundler. `ActionIconState` and
+  `ACTION_ICON_STATES` do not change, and neither do the PNG names of §5.5.
 
-  | State       | Head                 | Browser's badge  |
-  | ----------- | -------------------- | ---------------- |
-  | `default`   | `head-free.svg`      | none             |
-  | `active`    | `head-free.svg`      | none             |
-  | `blocking`  | `head-free.svg`      | none             |
-  | `attention` | `head-free-idle.svg` | `!` on `#b91c1c` |
-  | `paused`    | `head-free-idle.svg` | none             |
-  | `off`       | `head-free-idle.svg` | none             |
-  | `exempt`    | `head-free-idle.svg` | none             |
+  | State       | Head            | Drawn on it | Browser's badge  |
+  | ----------- | --------------- | ----------- | ---------------- |
+  | `default`   | `head-free.svg` | nothing     | none             |
+  | `active`    | `head-free.svg` | nothing     | none             |
+  | `blocking`  | `head-free.svg` | nothing     | none             |
+  | `exempt`    | `head-free.svg` | nothing     | none             |
+  | `off`       | `head-free.svg` | nothing     | none             |
+  | `paused`    | `head-free.svg` | pause sign  | none             |
+  | `attention` | `head-free.svg` | nothing     | `!` on `#b91c1c` |
 
+- **The pause sign.** Drawn on a grid of 32 units over the head's whole view box, one unit to a
+  pixel of the 32 px icon: a linen keyline (`brand-linen`, 14 units square, corner radius 4, at
+  0, 18), an umber chip inside it (`brand-umber`, 12 square, radius 3, at 1, 19) and two near-white
+  bars (`brand-white`, 2 by 6, at 4, 22 and 8, 22). Every edge is on an even unit, so the 16 px
+  icon gets whole pixels: a 6 px chip, bars one pixel wide. It covers the lower end of the cheek
+  and nothing else; the eye starts near unit 15 and the beak near 19. The keyline parts the chip
+  from the bird and keeps it visible on a dark toolbar. The colours are literals pinned to the
+  theme by the module's test.
+- **How it is added.** As the last child of the head file's root element, in a nested `<svg>`
+  that carries the grid. The head's own shapes are passed on untouched, and no logo file changes.
 - **The badge** (`apps/extension/src/lib/toolbar-icon.ts`). Text: `!` in `attention`, empty in
   every other state (decision 24). Fill: `#b91c1c`, set once for every tab by `initBadgeStyle`.
   A browser that refuses the colour call still shows the text: keep the non-fatal catch.
 - **Safari, checked on the owner's build on 2026-12-25.** It shows the `!` in white on a red of its
   own, close to `#e84840`, and ignores the fill Movar asks for. It paints a toolbar icon with no
   colour in it in its accent colour on every page the extension can read, so the grey head showed
-  as a blue bird there. The Safari build therefore ships its own cut of the four idle states
-  (decision 28): the grey head with 40% of the colour head mixed in
-  (`SAFARI_IDLE_COLOUR_SHARE` in `apps/extension/scripts/generate-icons.mts`), written to
-  `apps/extension/src/public-safari/icon/state/`. The `build:publicAssets` hook in `wxt.config.ts`
-  puts each file in place of its `src/public/` namesake in the Safari build only, so the worker asks
-  for the same `icon/state/<state>-<size>.png` in every browser.
-- **The share, checked.** Apple documents no threshold for "has colour". At 40% the owner saw a
-  muted, slightly warm head on a paused tab in the Safari build, not a blue one (2026-12-25). Raise
-  the share if a later Safari paints it blue again; lower it if it stops reading as idle.
-- **Never.** No mark, disc, sign or cut-out on the bird, and no shape added to it. The head is the
-  same size in every state.
-- **Consequences to know.** `blocking` looks the same as `active`: both mean Movar is working
-  here. `paused`, `off` and `exempt` look the same
-  (decision 21). `attention` is still not painted while a tab loads (`:126`), so its badge waits
-  too.
+  as a blue bird there. That is why no picture is grey: every packaged toolbar PNG carries colour.
+  Apple documents no threshold. A head whose pixels had a median gap of 20 between their strongest
+  and weakest channel was shown as drawn; the colour head measures 50 to 54 and the paused picture
+  29 to 30.
+- **Never.** Nothing else on the bird: no mark, disc or cut-out, no sign but the pause sign, and no
+  shape added to a logo file. The head is the same size and the same colours in every state.
+- **Consequences to know.** `blocking`, `exempt` and `off` look the same as `active`: the button
+  says Movar is installed, and the popup says what it is doing here. `attention` is still not
+  painted while a tab loads (`:126`), so its badge waits too.
 - **`ActionIcon`** (`action-icon.tsx`, used only by its stories) shows the string as an `<img>`
   with a data URL, never as inlined markup (decision 8).
-- **Tests.** Unit (new, for the strings): each state returns the colour head or the idle head per
-  the table, unchanged, so no state can carry a shape its head file lacks. Unit
-  (`toolbar-icon.test.ts`, extended): badge text per state, and the one fill. E2E:
-  `action-icon.visual.spec.ts` drops the Manrope font and shows each state as a data-URL image;
-  its one baseline is regenerated. `toolbar-icon.behavior.spec.ts` follows wherever it asserts the
-  badge.
+- **Tests.** Unit (the strings): every state but `paused` returns the head unchanged; `paused`
+  returns it with one element added after its last shape, in the theme's three brand colours and
+  inside the lower left. Unit (`apps/extension/src/lib/toolbar-icon-pictures.test.ts`, over the
+  packaged PNGs): each has at least the colour Safari was seen to leave alone, every state but
+  `paused` is the default picture byte for byte, and `paused` differs from it only in the lower
+  left quarter. Unit (`toolbar-icon.test.ts`): badge text per state, and the one fill. E2E:
+  `action-icon.visual.spec.ts` shows each state as a data-URL image; its one baseline is
+  regenerated. `toolbar-icon.behavior.spec.ts` follows wherever it asserts the badge.
 
 ### 5.5 Icon script — extend `generate-icons.mts`
 
@@ -380,8 +412,7 @@ Keep sharp at density 384.
 | `apps/extension/src/public/icon/{16,32}.png`                         | `head-free`                                   |
 | `apps/extension/src/public/icon/{48,128}.png`                        | `head-round-linen`                            |
 | `apps/extension/src/public/icon/default-{16,32,48}.png`              | `defaultActionIconSvg`                        |
-| `apps/extension/src/public/icon/state/<state>-{16,32,48}.png`        | `actionIconSvg`                               |
-| `apps/extension/src/public-safari/icon/state/<idle>-{16,32,48}.png`  | `head-free-idle` with 40% of `head-free`      |
+| `apps/extension/src/public/icon/state/<state>-{16,32,48}.png`        | `actionIconSvg` (the pause sign for `paused`) |
 | `apps/extension/src/public/icon.svg`                                 | copy of `head-free`                           |
 | `apps/extension/store-assets/chrome/icon-128.png`                    | `head-round-linen`                            |
 | `apps/extension/store-assets/firefox/icon-32.png`                    | `head-free`                                   |
@@ -591,8 +622,9 @@ the end; an early regeneration conflicts with every marketing PR that lands mean
 **Acceptance** (skill step 5). Capture the marketing header at 1280 and 390, the popup's crash
 state, onboarding, the Safari host app's About tab, the seven toolbar PNGs at 16 and 32 px on
 `#f1f3f4` and `#202124`, the social card and the promo tile, and compare each with its reference
-image line by line. Load the built extension in a browser and look at a `blocking` tab and an
-`attention` tab: `!` on red over the grey head, and no badge in any other state. Then one sweep
+image line by line. Load the built extension in a browser and look at a `blocking` tab, an
+`attention` tab and a paused one: `!` on red over the head, the pause sign in its lower left, and no
+badge in any other state. Then one sweep
 for the old mark: no `r` letter mark, no `brand-letter`, no
 `Manrope`, no `#15803d` that §5.7 does not account for.
 

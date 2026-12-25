@@ -139,6 +139,7 @@ knowing before editing it:
   check against the vendor's live UI. Keep `order` sparse (10, 20, 30…). A new page also needs
   its id in `CARD_ICON` (`src/pages/uk/guide/index.astro`) — a missing id silently gets a bare
   circle on the hub — and changes the hub's visual baselines (`pnpm e2e:baselines:marketing`).
+  No PR check compares them: a stale one stops the deploy after the merge.
 - A page's `match` tokens must come from `GUIDE_MATCH_TOKENS` in `src/lib/guide.ts`, the same
   list `detectTokens` emits. The collection schema is built from it, so an invented token fails
   the build. It was a free `z.string()` once, and a dead `match: ['google']` shipped.

@@ -115,7 +115,9 @@ runner as part of the normal release (published `extension-v*` Release, or a
 runs for real; like every other store job it still **self-skips with a warning if
 any secret is ever removed**. When the secrets exist it:
 
-1. Builds the Safari web extension and syncs resources.
+1. Takes the web resources that `prepare` built
+   ([safari-resources.sh](../scripts/safari-resources.sh)). This job holds the Apple
+   keys, so it runs no npm dependency.
 2. Imports the signing certs into a throwaway keychain and places the App Store
    Connect API key.
 3. **Fetches-or-creates the provisioning profiles**

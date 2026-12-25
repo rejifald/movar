@@ -23,8 +23,8 @@ describe('listed logo files', () => {
     expect(existsSync(nodePath.join(SVG_DIRECTORY, name))).toBe(true);
   });
 
-  it('lists seven head files', () => {
-    expect(HEAD_FILES).toHaveLength(7);
+  it('lists six head files', () => {
+    expect(HEAD_FILES).toHaveLength(6);
   });
 
   it.each(HEAD_FILES)('%s has a square viewBox', (name) => {

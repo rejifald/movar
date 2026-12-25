@@ -4,9 +4,9 @@
     "score": 81,
     "grade": "B"
   },
-  "loc": 68000,
+  "loc": 68123,
   "suppressions": {
-    "eslint": 51,
+    "eslint": 50,
     "fallow": 20
   },
   "coverage": {

@@ -12,6 +12,12 @@ export interface StubResponse {
   readonly body?: string;
 }
 
+/** A body handed over as one chunk, as a stream would. */
+async function* streamed(body: string | undefined): AsyncGenerator<Uint8Array> {
+  await tick();
+  yield new TextEncoder().encode(body);
+}
+
 export function respond(stub: StubResponse): FetchLikeResponse {
   const headers = stub.headers ?? {};
   return {
@@ -22,10 +28,7 @@ export function respond(stub: StubResponse): FetchLikeResponse {
         for (const [key, value] of Object.entries(headers)) fn(value, key);
       },
     },
-    arrayBuffer: async () => {
-      await tick();
-      return new TextEncoder().encode(stub.body).buffer;
-    },
+    body: streamed(stub.body),
   };
 }
 

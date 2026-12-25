@@ -22,7 +22,7 @@
 import { declaredLanguageOf, isWellFormedBCP47, presentLang } from '../bcp47';
 import { STATIC_ONLY, SITE_ONLY, TRAVERSAL_ONLY } from '../capability';
 import type { Classifier } from '../classifier';
-import type { AlternateLink, PageEvidence, ProbeEvidence } from '../evidence';
+import type { AlternateLink, EvidenceSource, PageEvidence, ProbeEvidence } from '../evidence';
 import type { EvidenceRef, FindingSubject, GroundedFindingDraft } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import { alternateLanguage, X_DEFAULT } from '../inventory';
@@ -33,6 +33,7 @@ import {
   pagesBehindLink,
   pagesReachedBehindLink,
   probesBehindLink,
+  targetLeftUnread,
 } from '../response-reading';
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
@@ -48,7 +49,7 @@ const WARN = 'warn' as const;
 const NO_ALTERNATES = 'the page declares no hreflang alternates';
 const CHAIN_NEVER_FINISHED =
   'a declared target answered redirects the collector stopped following at a ceiling of its own, ' +
-  'so whether it resolves was never observed';
+  'so whether it resolves was never observed, or one the collector did not request or read';
 const HTTP_STATUS_NOT_FOUND = 404;
 
 /**
@@ -361,12 +362,18 @@ function chainNeverFinished(probe: ProbeEvidence): boolean {
   return probe.redirectChainTruncated === true;
 }
 
-/** The finding for a target with no collected page, or `null` when it was never followed to its end. */
+/**
+ * The finding for a target with no collected page, or `null` when it was never
+ * followed to its end, or the collector chose not to read it.
+ */
 function unreachedDraft(
   page: PageEvidence,
   alt: AlternateLink,
-  probes: readonly ProbeEvidence[],
+  allProbes: readonly ProbeEvidence[],
+  source: EvidenceSource,
 ): GroundedFindingDraft | null {
+  if (targetLeftUnread(source, page, alt.href)) return null;
+  const probes = probesBehindLink(allProbes, page, alt.href);
   if (probes.some((probe) => chainNeverFinished(probe))) return null;
   // A 404 is quoted only from a request that got one.
   const notFound = probes.find((probe) => probe.status === HTTP_STATUS_NOT_FOUND);
@@ -388,7 +395,7 @@ const hreflangTargetUnresolvable: CoreRule<'page'> = {
     for (const alt of alternates) {
       if (own !== null && sameLocator(declaredLocator(ctx.page, alt.href), own)) continue;
       if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href).length > 0) continue;
-      const draft = unreachedDraft(ctx.page, alt, probesBehindLink(ctx.probes, ctx.page, alt.href));
+      const draft = unreachedDraft(ctx.page, alt, ctx.probes, ctx.evidence.source);
       if (draft === null) withheld = true;
       else drafts.push(draft);
     }

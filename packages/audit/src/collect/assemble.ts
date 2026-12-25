@@ -19,6 +19,16 @@
 import type { AlternateLink, PageEvidence, PageReach, ProbeEvidence, Vantage } from '../evidence';
 import type { DigestOptions, DigestResult } from './digest-dom';
 
+const BYTES_PER_KIB = 1024;
+const BODY_CEILING_MIB = 4;
+
+/**
+ * Decoded bytes of one document a collector reads and parses. A longer one is
+ * recorded as cut and produces no page: judged from its start alone, it would
+ * be accused of lacking whatever sits further down.
+ */
+export const MAX_BODY_BYTES = BODY_CEILING_MIB * BYTES_PER_KIB * BYTES_PER_KIB;
+
 /**
  * The device the audit is running on. A `local` vantage always carries a real
  * id and never claims a country: where the machine actually egresses from is

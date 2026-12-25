@@ -17,7 +17,7 @@ import type { FindingDraft } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import type { InventorySource, LanguageInventory } from '../inventory';
 import { alternateLanguage, pageInventory, pickerOptionLanguage } from '../inventory';
-import { pagesReachedBehindLink } from '../response-reading';
+import { pagesReachedBehindLink, targetLeftUnread } from '../response-reading';
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 
@@ -334,10 +334,15 @@ const pickerTargetUnresolvable: CoreRule<'page'> = {
     if (picker === null) return notApplicable('the page exposes no language picker');
     const drafts: FindingDraft[] = [];
     let checked = 0;
+    let unread = 0;
     for (const option of picker.options) {
       if (option.href === null) continue;
       checked += 1;
       if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, option.href).length > 0) continue;
+      if (targetLeftUnread(ctx.evidence.source, ctx.page, option.href)) {
+        unread += 1;
+        continue;
+      }
       drafts.push(
         pickerOptionDraft(
           FAIL,
@@ -348,7 +353,11 @@ const pickerTargetUnresolvable: CoreRule<'page'> = {
       );
     }
     if (checked === 0) return notApplicable('no picker entry declares an href to resolve');
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    if (drafts.length > 0) return findings(...drafts);
+    // Never `pass` about a target nobody read.
+    return unread > 0
+      ? notApplicable('the collector did not request or read a picker target')
+      : pass();
   },
 };
 

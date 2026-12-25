@@ -74,7 +74,10 @@ nonisolated enum AuditProbeLimits {
     /// Matches `DEFAULT_TIMEOUT_MS`. The whole of one request, body included.
     static let timeout: TimeInterval = 15
     /// The most of one response body that is held, counted after decompression.
-    static let maxBodyBytes = 5 * 1024 * 1024
+    static let maxBodyBytes = 4 * 1024 * 1024
+
+    /// How long a walk waits to learn where a host name points.
+    static let lookupTimeout: TimeInterval = 5
 
     /// RFC 9110 redirect statuses that carry a `Location`.
     static let redirectStatuses: Set<Int> = [301, 302, 303, 307, 308]
@@ -253,6 +256,12 @@ private nonisolated final class BoundedFetch: NSObject, URLSessionDataDelegate, 
     }
 }
 
+/// Carries a name lookup's answer back from the thread that made it. Read only
+/// after that thread has signalled.
+private nonisolated final class LookupAnswer: @unchecked Sendable {
+    var isLocal = false
+}
+
 /// Performs one probe at a time, against a per-run request budget.
 nonisolated final class AuditProber: NSObject {
 
@@ -269,6 +278,8 @@ nonisolated final class AuditProber: NSObject {
     private var spent = 0
     private var budget = AuditProbeLimits.defaultRequestBudget
     private var inFlight = false
+    /// Numbers the walks, so one a newer run has claimed over changes nothing.
+    private var walk = 0
     /// The request on the wire, and the runs `stopRun` has ended.
     private var current: URLSessionTask?
     private var stoppedRuns: Set<String> = []
@@ -301,11 +312,11 @@ nonisolated final class AuditProber: NSObject {
         switch claim(runId: request["runId"] as? String, budget: asked) {
         case .refused(let reason):
             completion(Self.refusal(reason))
-        case .granted:
+        case .granted(let walk):
             let run = request["runId"] as? String
-            walkChain(url: url, acceptLanguage: acceptLanguage, warm: warm, run: run) {
+            walkChain(url: url, acceptLanguage: acceptLanguage, warm: warm, run: run, walk: walk) {
                 [weak self] result in
-                self?.release()
+                self?.release(walk)
                 // The walk ends on the session's queue; the caller is UI code.
                 DispatchQueue.main.async { completion(result) }
             }
@@ -315,15 +326,19 @@ nonisolated final class AuditProber: NSObject {
     // MARK: - Budget
 
     private enum Claim {
-        case granted
+        case granted(walk: Int)
         case refused(String)
     }
 
-    /// Reserve the right to start a walk: not already probing, and budget left.
+    /// Reserve the right to start a walk: nothing probing for a run still
+    /// wanted, and budget left.
     private func claim(runId incoming: String?, budget asked: Int?) -> Claim {
         state.sync {
             if let incoming, stoppedRuns.contains(incoming) { return .refused("run-stopped") }
-            if inFlight { return .refused("probe-in-flight") }
+            // A stopped run's walk may still be winding down; it holds nobody up.
+            if inFlight, !(runId.map(stoppedRuns.contains) ?? false) {
+                return .refused("probe-in-flight")
+            }
             if incoming != runId {
                 runId = incoming
                 spent = 0
@@ -332,12 +347,14 @@ nonisolated final class AuditProber: NSObject {
             }
             if spent >= budget { return .refused("budget-exhausted") }
             inFlight = true
-            return .granted
+            walk += 1
+            return .granted(walk: walk)
         }
     }
 
-    private func release() {
+    private func release(_ finished: Int) {
         state.sync {
+            guard finished == walk else { return }
             inFlight = false
             current = nil
         }
@@ -364,9 +381,9 @@ nonisolated final class AuditProber: NSObject {
 
     /// Spend one request against the budget. `false` means the walk must stop —
     /// loudly, as a refusal the report can state, never as a quiet short walk.
-    private func spendOne() -> Bool {
+    private func spendOne(_ spender: Int) -> Bool {
         state.sync {
-            if spent >= budget { return false }
+            if spender != walk || spent >= budget { return false }
             spent += 1
             return true
         }
@@ -381,6 +398,7 @@ nonisolated final class AuditProber: NSObject {
         acceptLanguage: String?,
         warm: Bool,
         run: String?,
+        walk: Int,
         completion: @escaping ([String: Any]) -> Void
     ) {
         // A fresh session per probe. For a cold probe cookies are off entirely;
@@ -473,7 +491,7 @@ nonisolated final class AuditProber: NSObject {
             // `hops.length > 0`. Node's throw maps to this side's
             // `.refused("budget-exhausted")` in `claim()`, which the web layer
             // still states as a refusal.
-            guard spendOne() else {
+            guard spendOne(walk) else {
                 observation.redirectChainTruncated = true
                 observation.finalURL = current.absoluteString
                 observation.outcome =
@@ -583,7 +601,8 @@ nonisolated final class AuditProber: NSObject {
                 }
                 // A host this walk will not go to: the chain has an end nobody
                 // fetched, which is what `redirectChainTruncated` says.
-                if Self.isLocalDestination(next.host ?? ""),
+                // A target nobody can place in time is not gone to either.
+                if Self.isLocalDestination(next.host ?? "", ifUnanswered: true),
                     !Self.isLocalDestination(url.host ?? "")
                 {
                     observation.redirectChainTruncated = true
@@ -630,15 +649,28 @@ nonisolated final class AuditProber: NSObject {
     /// Whether `host` names, or resolves to, a loopback, private, link-local,
     /// unique-local or unspecified address, or a `.local` name.
     ///
-    /// Blocks on name resolution, so never call it on the main thread. The
-    /// session resolves the name again when it connects, so this answers for
-    /// what the name points at now.
-    static func isLocalDestination(_ host: String) -> Bool {
+    /// Blocks on name resolution for up to `lookupTimeout`, then answers
+    /// `ifUnanswered`, so never call it on the main thread.
+    static func isLocalDestination(_ host: String, ifUnanswered: Bool = false) -> Bool {
         var name = host.lowercased()
         while name.hasSuffix(".") { name.removeLast() }
         for suffix in ["localhost", "local"] where name == suffix || name.hasSuffix("." + suffix) {
             return true
         }
+        // `getaddrinfo` takes no timeout, so another thread waits on it.
+        let answer = LookupAnswer()
+        let answered = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async { [name] in
+            answer.isLocal = resolvesLocally(name)
+            answered.signal()
+        }
+        guard answered.wait(timeout: .now() + AuditProbeLimits.lookupTimeout) == .success else {
+            return ifUnanswered
+        }
+        return answer.isLocal
+    }
+
+    private static func resolvesLocally(_ name: String) -> Bool {
         var hints = addrinfo()
         hints.ai_socktype = SOCK_STREAM
         var list: UnsafeMutablePointer<addrinfo>?

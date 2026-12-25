@@ -411,9 +411,9 @@ enum EngineEvent {
 /// in the file that owns them, and the host stays a channel.
 ///
 /// Every one of these turns an engine event stream into exactly one completion,
-/// including the failure paths: a caller that had to distinguish "no event yet"
-/// from "no event ever" would need a timeout, and a timeout on an audit is how a
-/// slow site gets reported as an unreachable one.
+/// including the failure paths. None of them times out here. An audit is bounded
+/// elsewhere: each request by the prober, and the whole run by
+/// `AuditModel.runDeadline`, which abandons it and says it could not finish.
 extension EngineHost {
 
     /// Run one audit, reporting each settled matrix leg as it lands.

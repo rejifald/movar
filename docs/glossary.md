@@ -339,7 +339,8 @@ knowledge and not listed.)
   whatever page you're on; no page data leaves the device.
 - <a id="storage-alarms"></a>**`storage` / `alarms`** — The other two permissions Movar
   requests: `storage` persists settings, pause state, and the corrections log; `alarms`
-  auto-resumes Movar when a timed pause expires.
+  ends a timed pause or a per-site snooze, and restores the Google redirect rule
+  after an empty-results retry.
 - <a id="hreflang"></a>**hreflang** — An HTML `<link rel="alternate" hreflang="x"
 href="…">` tag by which a site advertises its other-language URLs. Movar reads it (a
   detection signal) and uses it (a redirect strategy).

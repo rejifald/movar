@@ -29,6 +29,7 @@ import {
   targetPages,
   tryUrl,
 } from './locator';
+import { X_DEFAULT } from './inventory';
 import { quotedUrl } from './quote';
 import { dominantSampleLanguage } from './text-samples';
 import { normalizeBCP47 } from '@movar/lang-detect';
@@ -325,7 +326,8 @@ export function targetUnchecked(source: EvidenceSource, from: PageEvidence, href
  * target says asks {@link pagesBehindLink}.
  *
  * A redirect back to the declaring page's own address reaches no other version,
- * so it does not count.
+ * so it does not count. Where the link promises the page's own language that is
+ * no fault: see {@link isTargetReached}.
  */
 export function pagesReachedBehindLink(
   pages: readonly PageEvidence[],
@@ -341,6 +343,50 @@ export function pagesReachedBehindLink(
     const locator = locatorOf(page);
     return ended.has(page.id) && !(own !== null && locator !== null && sameLocation(locator, own));
   });
+}
+
+/**
+ * Does a declared href redirect back to the declaring page, and is that where it
+ * should lead? It is for a link in the page's own declared language, and for
+ * `x-default`: a working self-reference through an address that redirects. A link
+ * that promises another language and comes back never reached it.
+ *
+ * `promised` is a language code, `x-default`, or `null` when the link names no
+ * language Movar can read.
+ */
+function leadsBackAsPromised(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+  promised: string | null,
+): boolean {
+  if (promised === null) return false;
+  if (promised !== X_DEFAULT && promised !== declaredPageLanguage(from)?.language) return false;
+  const own = locatorOf(from);
+  if (own === null) return false;
+  const ended = new Set(probesBehindLink(probes, from, href).map((probe) => probe.pageId));
+  return pages.some((page) => {
+    const locator = locatorOf(page);
+    return ended.has(page.id) && locator !== null && sameLocation(locator, own);
+  });
+}
+
+/**
+ * Did a declared href lead where it promises: to another collected page, or, for
+ * a self-reference, back to the declaring one?
+ */
+export function isTargetReached(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+  promised: string | null,
+): boolean {
+  return (
+    pagesReachedBehindLink(pages, probes, from, href).length > 0 ||
+    leadsBackAsPromised(pages, probes, from, href, promised)
+  );
 }
 
 /**

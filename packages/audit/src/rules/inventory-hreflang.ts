@@ -32,6 +32,7 @@ import { listWasCut } from '../list-cut';
 import { quoted, quotedUrl, quotedUrlList } from '../quote';
 import {
   findingForEvery,
+  isTargetReached,
   pagesReachedBehindLink,
   pagesToJudgeBehindLink,
   probesBehindLink,
@@ -456,7 +457,8 @@ const hreflangTargetUnresolvable: CoreRule<'page'> = {
     let withheld = false;
     for (const alt of alternates) {
       if (own !== null && sameLocator(declaredLocator(ctx.page, alt.href), own)) continue;
-      if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href).length > 0) continue;
+      const promised = hreflangGroupKey(alt.hreflang);
+      if (isTargetReached(ctx.pages, ctx.probes, ctx.page, alt.href, promised)) continue;
       const draft = unreachedDraft(ctx.page, alt, ctx.probes, ctx.evidence.source);
       if (draft === null) withheld = true;
       else drafts.push(draft);

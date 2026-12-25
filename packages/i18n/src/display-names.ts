@@ -29,5 +29,12 @@ export function makeLanguageDisplay(locale: ResolvedLocale): (code: LanguageCode
   } catch {
     names = null;
   }
-  return (code) => names?.of(code) ?? code;
+  return (code) => {
+    try {
+      return names?.of(code) ?? code;
+    } catch {
+      // `.of()` throws on a string that isn't shaped like a language code.
+      return code;
+    }
+  };
 }

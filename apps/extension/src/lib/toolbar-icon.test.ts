@@ -7,7 +7,13 @@ import type { MovarSettings } from '@movar/settings';
 import type { HiddenSummary } from './messaging';
 
 import { disableHostUntilUpdate, pauseFor, resume, storeSnooze } from './pause';
-import { initBadgeStyle, refreshActiveTabs, refreshTabById, refreshTabIcon } from './toolbar-icon';
+import {
+  forgetTab,
+  initBadgeStyle,
+  refreshActiveTabs,
+  refreshTabById,
+  refreshTabIcon,
+} from './toolbar-icon';
 
 const setIcon = vi.fn();
 const setBadgeText = vi.fn();
@@ -368,6 +374,117 @@ describe('refreshTabIcon', () => {
     await refreshTabIcon(TAB, PAGE);
 
     expect(contains).not.toHaveBeenCalled();
+  });
+});
+
+/** The page in `TAB` reports once, then the browser stops delivering the
+ *  background's questions to it: Safari on a page that is still alive. */
+async function reportThenGoSilent(summary: HiddenSummary = makeHidden()): Promise<void> {
+  vi.spyOn(browser.tabs, 'sendMessage').mockResolvedValue(summary as never);
+  await refreshTabIcon(TAB, PAGE);
+  vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+  setIcon.mockClear();
+  setBadgeText.mockClear();
+}
+
+describe('a tab that goes silent after its page reported', () => {
+  it('is read from the last report at once, with no `!` and no re-check', async () => {
+    await reportThenGoSilent();
+
+    await refreshTabIcon(TAB, PAGE);
+
+    expect(setIcon).toHaveBeenCalledExactlyOnceWith({ tabId: TAB, path: pathFor('active') });
+    expect(setBadgeText).toHaveBeenCalledExactlyOnceWith({ tabId: TAB, text: '' });
+
+    const get = vi.spyOn(browser.tabs, 'get');
+    await vi.advanceTimersByTimeAsync(GRACE_MS * 3);
+
+    expect(get).not.toHaveBeenCalled();
+    expect(setBadgeText).not.toHaveBeenCalledWith({ tabId: TAB, text: '!' });
+  });
+
+  it('keeps showing what the page was hiding', async () => {
+    await reportThenGoSilent(makeHidden({ feedCurtained: 2, languages: ['ru'] }));
+
+    await refreshTabIcon(TAB, PAGE);
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('blocking') });
+  });
+
+  it('is read from the last report on another page of the same site', async () => {
+    await reportThenGoSilent();
+
+    await refreshTabIcon(TAB, 'https://example.com/another/page?tab=2');
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('active') });
+  });
+
+  it('remembers a report the page pushed, not only one it answered with', async () => {
+    const sendMessage = vi
+      .spyOn(browser.tabs, 'sendMessage')
+      .mockRejectedValue(new Error('no receiver'));
+    await refreshTabIcon(TAB, PAGE, makeHidden());
+    expect(sendMessage).not.toHaveBeenCalled();
+    setIcon.mockClear();
+
+    await refreshTabIcon(TAB, PAGE);
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('active') });
+  });
+
+  it('still asks for a click once the tab is on another site', async () => {
+    await reportThenGoSilent();
+    const elsewhere = 'https://other.example/';
+
+    await refreshTabIcon(TAB, elsewhere);
+    await runRecheck(elsewhere);
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
+    expect(setBadgeText).toHaveBeenCalledWith({ tabId: TAB, text: '!' });
+  });
+
+  it('does not carry the report back to the first site after a visit elsewhere', async () => {
+    await reportThenGoSilent();
+    await refreshTabIcon(TAB, 'https://other.example/');
+    await runRecheck('https://other.example/');
+    setIcon.mockClear();
+
+    await refreshTabIcon(TAB, PAGE);
+    await runRecheck();
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
+  });
+
+  it('still asks for a click when Movar has lost access to the site', async () => {
+    await reportThenGoSilent();
+    vi.spyOn(browser.permissions, 'contains').mockImplementation(vi.fn().mockResolvedValue(false));
+
+    await refreshTabIcon(TAB, PAGE);
+    await runRecheck();
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
+  });
+
+  it('forgets the report when the tab closes', async () => {
+    await reportThenGoSilent();
+
+    await forgetTab(TAB);
+    await refreshTabIcon(TAB, PAGE);
+    await runRecheck();
+
+    expect(setIcon).toHaveBeenCalledWith({ tabId: TAB, path: pathFor('attention') });
+  });
+
+  it('cancels a pending re-check when the tab closes', async () => {
+    vi.spyOn(browser.tabs, 'sendMessage').mockRejectedValue(new Error('no receiver'));
+    await refreshTabIcon(TAB, PAGE);
+    const get = vi.spyOn(browser.tabs, 'get');
+
+    await forgetTab(TAB);
+    await vi.advanceTimersByTimeAsync(GRACE_MS);
+
+    expect(get).not.toHaveBeenCalled();
+    expect(setIcon).not.toHaveBeenCalled();
   });
 });
 

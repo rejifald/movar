@@ -520,6 +520,17 @@ async function htmlFilesUnder(root: string, limit: number): Promise<readonly str
 }
 
 /**
+ * The build root as a bundle keeps it: relative to the working directory, or the
+ * directory's own name when it is outside, so no local path is published.
+ */
+function publishedRoot(root: string): string {
+  const relative = nodePath.relative(process.cwd(), root);
+  const [first] = relative.split(nodePath.sep);
+  if (first === '..' || nodePath.isAbsolute(relative)) return nodePath.basename(root);
+  return relative === '' ? '.' : relative.split(nodePath.sep).join('/');
+}
+
+/**
  * Read a built `dist/` as evidence. A filesystem has no network location, so
  * `source` carries no vantage and no probes — which is what makes every matrix
  * rule structurally `not-collected` instead of vacuously passing.
@@ -550,7 +561,7 @@ export async function collectFilesystem(options: FilesystemCollectOptions): Prom
 
   return {
     schemaVersion: EVIDENCE_SCHEMA_VERSION,
-    source: { kind: 'filesystem', root: options.root },
+    source: { kind: 'filesystem', root: publishedRoot(options.root) },
     collectedAt: options.now ?? new Date().toISOString(),
     collector: { id: COLLECTOR_ID, version: '1' },
     pages,

@@ -27,9 +27,15 @@ import type { EvidenceRef, FindingSubject, GroundedFindingDraft } from '../findi
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import { alternateLanguage, X_DEFAULT } from '../inventory';
 import type { Locator } from '../locator';
-import { declaredLocator, locatorOf, resolveTargetPage, sameLocation, tryUrl } from '../locator';
-import { findingForEvery, pagesBehindLink, probesBehindLink } from '../response-reading';
-import type { CoreRule, Rule } from '../rule';
+import { declaredLocator, locatorOf, sameLocation, tryUrl } from '../locator';
+import {
+  findingForEvery,
+  pagesReachedBehindLink,
+  pagesToJudgeBehindLink,
+  probesBehindLink,
+  throughRedirect,
+} from '../response-reading';
+import type { CoreRule, Rule, RuleContext } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import type { DominantLanguage } from '../text-samples';
 import { classifiablePageLanguage, dominantSampleLanguage } from '../text-samples';
@@ -109,9 +115,14 @@ const hreflangSelfMissing: CoreRule<'page'> = {
   },
 };
 
-function declaresLocator(page: PageEvidence, locator: Locator): boolean {
-  return page.document.alternates.some((alt) =>
-    sameLocator(declaredLocator(page, alt.href), locator),
+/** Does `page` declare the page at `locator`, at that address or at one that redirects there? */
+function declaresLocator(ctx: RuleContext<'site'>, page: PageEvidence, locator: Locator): boolean {
+  return page.document.alternates.some(
+    (alt) =>
+      sameLocator(declaredLocator(page, alt.href), locator) ||
+      pagesReachedBehindLink(ctx.pages, ctx.probes, page, alt.href).some((reached) =>
+        sameLocator(ownLocator(reached), locator),
+      ),
   );
 }
 
@@ -140,8 +151,17 @@ const hreflangNotReciprocal: CoreRule<'site'> = {
         const targetLocator = declaredLocator(source, alt.href);
         if (sameLocator(targetLocator, own)) continue; // a self-reference is trivially reciprocal
         const draft = findingForEvery(
-          pagesBehindLink(ctx.pages, ctx.probes, source, alt.href),
-          (target) => (declaresLocator(target, own) ? null : notReciprocalDraft(source, target)),
+          pagesToJudgeBehindLink(ctx.pages, ctx.probes, source, alt.href),
+          (target) =>
+            declaresLocator(ctx, target, own)
+              ? null
+              : throughRedirect(
+                  notReciprocalDraft(source, target),
+                  ctx.probes,
+                  source,
+                  alt.href,
+                  target,
+                ),
         );
         if (draft !== null) drafts.push(draft);
       }
@@ -382,7 +402,7 @@ const hreflangTargetUnresolvable: CoreRule<'page'> = {
     let withheld = false;
     for (const alt of alternates) {
       if (own !== null && sameLocator(declaredLocator(ctx.page, alt.href), own)) continue;
-      if (resolveTargetPage(ctx.pages, ctx.page, alt.href) !== null) continue;
+      if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href).length > 0) continue;
       const draft = unreachedDraft(ctx.page, alt, probesBehindLink(ctx.probes, ctx.page, alt.href));
       if (draft === null) withheld = true;
       else drafts.push(draft);
@@ -479,8 +499,13 @@ const hreflangTargetWrongLanguage: CoreRule<'page'> = {
       if (declared === null) continue; // x-default is routing, not a language
       // No page there at all is core/hreflang-target-unresolvable's job.
       const draft = findingForEvery(
-        pagesBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href),
-        (target) => wrongLanguageDraft(ctx.page, ctx.classify, alt, target, declared),
+        pagesToJudgeBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href),
+        (target) => {
+          const found = wrongLanguageDraft(ctx.page, ctx.classify, alt, target, declared);
+          return found === null
+            ? null
+            : throughRedirect(found, ctx.probes, ctx.page, alt.href, target);
+        },
       );
       if (draft !== null) drafts.push(draft);
     }

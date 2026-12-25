@@ -255,8 +255,13 @@ environment, so the build + validate + audit suite (and every dry-run) still
 runs unattended — only the four submitting jobs pause. `release-assets`, which writes
 the zips and the notes to the GitHub Release, does not pause either.
 
-The manual **Safari signing rehearsal** and **Store listing** workflows load the same
-Apple keys, so their signing jobs wait for the same approval.
+The manual **Safari signing rehearsal** and the **Store listing** workflow load the same
+Apple keys, so their signing jobs wait for the same approval. Store listing also runs on
+every published Release, so a release has one more approval to click: `build-mac`. No store
+job waits for it. The run retakes the store screenshots and links a pull request with them,
+which is too late for that release: `submit-safari` uploads the screenshots committed at
+its tag. For new screenshots in the same release, run Store listing by hand on the
+`release/**` branch and merge its pull request before you publish.
 
 The protection only takes effect while the Environment has reviewers on GitHub. They
 are recorded in

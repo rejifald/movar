@@ -3,6 +3,11 @@ import { normalizeLanguageCode } from '@movar/lang-detect';
 /** Leading host labels that name a *variant* of a site rather than a site. */
 const VARIANT_LABELS = new Set(['www', 'm', 'mobile']);
 
+/** `uk`, or a language with its region: `uk-ua`. */
+function isLanguageLabel(label: string): boolean {
+  return normalizeLanguageCode(label.replace(/-[a-z]{2}$/, '')) !== null;
+}
+
 /** Shared suffixes that hold unrelated registrants (`com.ua`, `co.uk`). Peeling
  *  a label down to one of these would leave a suffix, not a site. */
 const SHARED_SUFFIX = /^(?:com?|org|net|gov|edu|ac|in)\.[a-z]{2}$/;
@@ -15,7 +20,7 @@ function siteName(hostname: string): string {
   let labels = hostname.toLowerCase().replace(/\.$/, '').split('.');
   while (labels.length > MIN_SITE_LABELS) {
     const [first = '', ...rest] = labels;
-    if (!VARIANT_LABELS.has(first) && normalizeLanguageCode(first) === null) break;
+    if (!VARIANT_LABELS.has(first) && !isLanguageLabel(first)) break;
     if (SHARED_SUFFIX.test(rest.join('.'))) break;
     labels = rest;
   }

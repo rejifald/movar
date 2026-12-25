@@ -228,4 +228,22 @@ describe('pickRedirectTarget — stays on the site', () => {
     expect(pickUkrainian('href="tel:123"')).toBeNull();
     expect(pickUkrainian('href="someapp://open"')).toBeNull();
   });
+
+  it.each([
+    ['its own site', 'action="/set-language"', '', true],
+    ['a sibling language host', 'action="https://ua.forum.example/"', '', true],
+    ['no action, so the page itself', '', '', true],
+    ['another site', 'action="https://other.example/"', '', false],
+    ['another site, by formaction', 'action="/x"', 'formaction="https://other.example/"', false],
+    ['another site, with a plain button', 'action="https://other.example/"', 'type="button"', true],
+  ])('a form button that submits to %s', (_name, form, button, kept) => {
+    setBody(`
+      <form ${form}>
+        <button data-lang="ru">RU</button>
+        <button data-lang="uk" ${button}>UA</button>
+      </form>
+    `);
+    const pick = pickRedirectTarget(findLanguagePickers(), ['uk'], page);
+    expect(pick !== null).toBe(kept);
+  });
 });

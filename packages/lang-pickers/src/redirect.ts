@@ -42,14 +42,30 @@ function activatableTarget(el: HTMLElement): RedirectTarget | null {
   return isDisclosureControl(clickable) ? null : clickable;
 }
 
-/** False for an anchor that leads to another site, or to a scheme that is not a
+/** Where a submit button sends its form; null for a button that submits nothing.
+ *  Read from the attributes: a field named `action` shadows `form.action`. */
+function submitUrl(button: HTMLButtonElement, currentUrl: string): string | null {
+  if (button.type !== 'submit' || button.form === null) return null;
+  const action = button.getAttribute('formaction') ?? button.form.getAttribute('action') ?? '';
+  const base = button.ownerDocument.querySelector('base[href]') ? button.baseURI : currentUrl;
+  try {
+    return new URL(action, base).href;
+  } catch {
+    return ''; // unparseable: on no site at all
+  }
+}
+
+/** False for an anchor or a form button that leads to another site, or to a scheme that is not a
  *  page at all. A switcher entry selects a language of the site it is on.
  *
  *  An anchor without a usable `href`, and a `javascript:` one, stay: those are
  *  button-like entries whose click handler does the switching. Whether an `href`
  *  may be NAVIGATED to is the caller's own, stricter check. */
 function staysOnSite(target: RedirectTarget, currentUrl: string): boolean {
-  if (!(target instanceof HTMLAnchorElement)) return true;
+  if (!(target instanceof HTMLAnchorElement)) {
+    const url = submitUrl(target, currentUrl);
+    return url === null || isSameSiteUrl(url, currentUrl);
+  }
   if (['http:', 'https:'].includes(target.protocol)) return isSameSiteUrl(target.href, currentUrl);
   return target.protocol === 'javascript:' || target.protocol === ':' || target.protocol === '';
 }

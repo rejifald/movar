@@ -13,6 +13,7 @@ describe('isSameSiteUrl', () => {
     ['m.ru.example.com', 'uk.example.com'],
     ['ru.shop.example.com', 'shop.example.com'],
     ['ru.example.com.ua', 'example.com.ua'],
+    ['ru-ru.example.com', 'uk-ua.example.com'],
     ['EXAMPLE.com', 'example.com.'],
     ['localhost', 'localhost'],
     ['127.0.0.1', '127.0.0.1'],

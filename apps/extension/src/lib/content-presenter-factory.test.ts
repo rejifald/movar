@@ -106,7 +106,7 @@ describe('createContentPresenterAdapter', () => {
     expect(shadow.textContent).toContain('русский');
     expect(shadow.textContent).toContain('беларуская');
 
-    buttonNamed(shadow, 'Show hidden options').click();
+    trustedClick(buttonNamed(shadow, 'Show hidden options'));
     expect(restore).toHaveBeenCalledOnce();
 
     presenter.detachAllTooltips();

@@ -5,6 +5,7 @@ import {
   HOVER_CLOSE_DELAY_MS,
   HOVER_OPEN_DELAY_MS,
 } from './tooltip';
+import { trustedClick } from '../test/trusted-click';
 
 function getHosts(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('[data-movar-tooltip]')];
@@ -216,7 +217,7 @@ describe('attachTooltip — action button', () => {
 
     anchor.dispatchEvent(new FocusEvent('focus'));
     const button = getShadow(getHosts()[0]!).querySelector<HTMLButtonElement>('.action')!;
-    button.click();
+    trustedClick(button);
 
     expect(onClick).toHaveBeenCalledTimes(1);
     const ctx = onClick.mock.calls[0]![0];
@@ -238,7 +239,7 @@ describe('attachTooltip — action button', () => {
     });
 
     anchor.dispatchEvent(new FocusEvent('focus'));
-    getShadow(getHosts()[0]!).querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getShadow(getHosts()[0]!).querySelector<HTMLButtonElement>('.action')!);
     expect(getHosts()).toHaveLength(0);
   });
 
@@ -256,7 +257,7 @@ describe('attachTooltip — action button', () => {
     });
 
     anchor.dispatchEvent(new FocusEvent('focus'));
-    getShadow(getHosts()[0]!).querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getShadow(getHosts()[0]!).querySelector<HTMLButtonElement>('.action')!);
     expect(getHosts()).toHaveLength(1);
     expect(getHosts()[0]!.dataset['state']).toBeUndefined();
 
@@ -264,6 +265,17 @@ describe('attachTooltip — action button', () => {
     anchor.dispatchEvent(new MouseEvent('mouseenter'));
     flushTimers(HOVER_OPEN_DELAY_MS);
     expect(getHosts()[0]!.dataset['state']).toBe('open');
+  });
+
+  it('ignores a click the page dispatches on the action', () => {
+    setBody('<a id="anchor" href="#">UA</a>');
+    const anchor = document.querySelector<HTMLAnchorElement>('#anchor')!;
+    const onClick = vi.fn();
+    attachTooltip(anchor, { title: 'x', action: { label: 'Show', onClick } });
+
+    anchor.dispatchEvent(new FocusEvent('focus'));
+    getShadow(getHosts()[0]!).querySelector<HTMLButtonElement>('.action')!.click();
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('stops click propagation so site delegates do not fire', () => {
@@ -275,7 +287,7 @@ describe('attachTooltip — action button', () => {
     attachTooltip(anchor, { title: 'x', action: { label: 'Show', onClick: () => {} } });
 
     anchor.dispatchEvent(new FocusEvent('focus'));
-    getShadow(getHosts()[0]!).querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getShadow(getHosts()[0]!).querySelector<HTMLButtonElement>('.action')!);
     expect(parentHandler).not.toHaveBeenCalled();
   });
 });

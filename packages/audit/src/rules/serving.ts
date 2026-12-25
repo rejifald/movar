@@ -42,6 +42,7 @@ import {
 import { matrixLegKey, NO_PREFERENCE_KEY } from '../capability';
 import type { Classifier } from '../classifier';
 import type { Evidence, PageEvidence, ProbeEvidence, Vantage } from '../evidence';
+import { BODY_CEILING_MIB } from '../evidence';
 import { siteInventory } from '../inventory';
 import type { EvidenceRef, FindingDraft, GroundedFindingDraft, Via } from '../finding';
 import { pageRef } from '../finding';
@@ -218,18 +219,42 @@ function hybridDraft(base: HybridBase, determinations: readonly Determination[])
 /* C1 — core/serving-default-language                                         */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Why the collector holds no document for this request through its own choice,
+ * or `null` when what the response carried was read.
+ */
+function leftUnread(probe: ProbeEvidence): string | null {
+  if (probe.bodyTruncated === true) {
+    return `answered ${probe.status} with a body over the ${BODY_CEILING_MIB} MiB the collector reads, so it was not read`;
+  }
+  if (probe.refused !== undefined) {
+    return 'led to a destination the collector does not request, so no page was read';
+  }
+  return probe.redirectChainTruncated === true
+    ? 'led to a redirect chain the collector stopped following, so no page was read'
+    : null;
+}
+
+function defaultLanguageSummary({ probe, declared }: ResponseReading): string {
+  const asked = `With no Accept-Language stated, ${probe.url}`;
+  if (declared !== null) {
+    return `${asked} answered ${probe.status} and declared <html lang="${declared.tag}"> (${declared.language}) — the default every other serving finding reads against.`;
+  }
+  const unread = leftUnread(probe);
+  return unread === null
+    ? `${asked} answered ${probe.status} with a response that declares no page language, so the default cannot be read from the site's own markup.`
+    : `${asked} ${unread}: the default was not observed.`;
+}
+
 function defaultLanguageFinding(reading: ResponseReading): FindingDraft {
-  const { probe, declared } = reading;
+  const { probe } = reading;
   return {
     grounding: OBSERVED,
     verdict: INFO,
     scope: PAGE_SCOPE,
     subject: { url: probe.url },
     evidence: readingRefs([reading]),
-    summary:
-      declared === null
-        ? `With no Accept-Language stated, ${probe.url} answered ${probe.status} with a response that declares no page language, so the default cannot be read from the site's own markup.`
-        : `With no Accept-Language stated, ${probe.url} answered ${probe.status} and declared <html lang="${declared.tag}"> (${declared.language}) — the default every other serving finding reads against.`,
+    summary: defaultLanguageSummary(reading),
   };
 }
 
@@ -427,6 +452,8 @@ function neverServedLanguages(
   readings: readonly ProbeReading[],
   inventory: ReadonlySet<string>,
 ): readonly string[] {
+  // An unread response may have been in the language, so "never" cannot be said.
+  if (readings.some((r) => r.probe.bodyTruncated === true)) return [];
   const served = new Set(readings.flatMap((r) => (r.served === null ? [] : [r.served.language])));
   const asked = new Set(readings.flatMap((r) => (r.requested === null ? [] : [r.requested])));
   return [...asked].filter((language) => inventory.has(language) && !served.has(language));

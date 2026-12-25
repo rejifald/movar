@@ -390,3 +390,16 @@ describe('core/serving-header-partial', () => {
     expect(finding?.summary).toMatch(/answered in uk/);
   });
 });
+
+describe('a response the collector did not read', () => {
+  it('is not reported as declaring no page language', () => {
+    const probe = makeProbe({ acceptLanguage: null, pageId: 'none', bodyTruncated: true });
+    const [finding] = resultFor(
+      'core/serving-default-language',
+      networkEvidence([], [probe]),
+    ).findings;
+
+    expect(finding?.summary).toContain('over the 4 MiB');
+    expect(finding?.summary).not.toContain('declares no page language');
+  });
+});

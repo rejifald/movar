@@ -16,11 +16,11 @@
  * the same site, and `Evidence` is supposed to be the only thing they share.
  */
 
+import { BODY_CEILING_MIB } from '../evidence';
 import type { AlternateLink, PageEvidence, PageReach, ProbeEvidence, Vantage } from '../evidence';
 import type { DigestOptions, DigestResult } from './digest-dom';
 
 const BYTES_PER_KIB = 1024;
-const BODY_CEILING_MIB = 4;
 
 /**
  * Decoded bytes of one document a collector reads and parses. A longer one is

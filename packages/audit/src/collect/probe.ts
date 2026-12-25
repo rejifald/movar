@@ -311,6 +311,19 @@ function setCookiesOf(response: FetchLikeResponse): readonly string[] {
   return single === null ? [] : [single];
 }
 
+/** Rejects when the signal fires, and never settles otherwise. */
+async function aborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    signal.addEventListener(
+      'abort',
+      () => {
+        reject(new Error('the request timed out'));
+      },
+      { once: true },
+    );
+  });
+}
+
 function requestHeaders(acceptLanguage: string | null, cookie: string | null) {
   return {
     'user-agent': AUDIT_USER_AGENT,
@@ -661,43 +674,54 @@ export function createProber(options: ProberOptions): Prober {
     jar: CookieJar | null,
     limit: number,
   ): Promise<Exchange> {
-    // A name that will not resolve is a failed request, and is charged as one.
-    // A refused destination sends nothing, so it costs nothing.
-    const destination = await checkDestination(url).catch(() => null);
-    if (destination?.refused !== undefined) return { refused: destination.refused };
-    spend();
-    if (destination === null) return { response: null };
-    return send(url, requestHeaders(acceptLanguage, jar?.header(url) ?? null), {
-      addresses: destination.addresses,
-      jar,
-      limit,
-    });
-  }
-
-  /** The request itself, under the timeout. */
-  async function send(
-    url: string,
-    headers: Record<string, string>,
-    {
-      addresses,
-      jar,
-      limit,
-    }: {
-      readonly addresses: readonly string[] | undefined;
-      readonly jar: CookieJar | null;
-      readonly limit: number;
-    },
-  ): Promise<Exchange> {
+    // The timeout covers the name lookup too.
     const controller = new AbortController();
     const timer = setTimeout(() => {
       controller.abort();
     }, timeoutMs);
     try {
+      // A name that will not resolve is a failed request, and is charged as one.
+      // A refused destination sends nothing, so it costs nothing.
+      const destination = await Promise.race([
+        checkDestination(url),
+        aborted(controller.signal),
+      ]).catch(() => null);
+      if (destination?.refused !== undefined) return { refused: destination.refused };
+      spend();
+      if (destination === null) return { response: null };
+      return await send(url, requestHeaders(acceptLanguage, jar?.header(url) ?? null), {
+        addresses: destination.addresses,
+        signal: controller.signal,
+        jar,
+        limit,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** The request itself, under the caller's timeout. */
+  async function send(
+    url: string,
+    headers: Record<string, string>,
+    {
+      addresses,
+      signal,
+      jar,
+      limit,
+    }: {
+      readonly addresses: readonly string[] | undefined;
+      readonly signal: AbortSignal;
+      readonly jar: CookieJar | null;
+      readonly limit: number;
+    },
+  ): Promise<Exchange> {
+    try {
       const response = await doFetch(url, {
         method: 'GET',
         redirect: 'manual',
         headers,
-        signal: controller.signal,
+        signal,
         ...(addresses === undefined ? {} : { addresses }),
       });
       jar?.absorb(url, setCookiesOf(response));
@@ -710,8 +734,6 @@ export function createProber(options: ProberOptions): Prober {
       return { response, body: await bodyOf(response, limit) };
     } catch {
       return { response: null };
-    } finally {
-      clearTimeout(timer);
     }
   }
 

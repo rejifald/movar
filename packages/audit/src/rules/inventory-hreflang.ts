@@ -48,8 +48,8 @@ const WARN = 'warn' as const;
 
 const NO_ALTERNATES = 'the page declares no hreflang alternates';
 const CHAIN_NEVER_FINISHED =
-  'a declared target answered redirects the collector stopped following at a ceiling of its own, ' +
-  'so whether it resolves was never observed, or one the collector did not request or read';
+  'the collector did not request or read a declared target, or stopped following its redirects ' +
+  'at a ceiling of its own, so whether it resolves was never observed';
 const HTTP_STATUS_NOT_FOUND = 404;
 
 /**

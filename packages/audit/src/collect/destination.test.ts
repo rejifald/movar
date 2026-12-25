@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectNetwork } from './node';
+import { collectNetwork, createProber, LOCAL_VANTAGE } from './node';
 import { isNonPublicAddress } from './destination';
 import { evaluate } from '../evaluate';
 import { CORE_RULESET } from '../ruleset';
@@ -27,7 +27,11 @@ async function collectFrom(url: string, routes: Parameters<typeof routed>[0]) {
     followDeclaredTargets: true,
     ignoreRobots: true,
     fetchImpl: recording(asked, routed(routes)),
-    resolveHost: resolving({ 'inside.example': '10.0.0.7', localhost: '127.0.0.1' }),
+    resolveHost: resolving({
+      'inside.example': '10.0.0.7',
+      'uk.inside.example': '10.0.0.8',
+      localhost: '127.0.0.1',
+    }),
   });
   return { evidence, asked };
 }
@@ -47,16 +51,21 @@ describe('isNonPublicAddress', () => {
     '::ffff:a00:1',
     'fd00::1',
     'fe80::1',
+    '64:ff9b::7f00:1',
+    '64:ff9b::a9fe:a9fe',
   ])('refuses %s', (address) => {
     expect(isNonPublicAddress(address)).toBe(true);
   });
 
-  it.each(['93.184.216.34', '172.32.0.1', '::ffff:93.184.216.34', '2606:4700::1'])(
-    'allows %s',
-    (address) => {
-      expect(isNonPublicAddress(address)).toBe(false);
-    },
-  );
+  it.each([
+    '93.184.216.34',
+    '172.32.0.1',
+    '::ffff:93.184.216.34',
+    '2606:4700::1',
+    '64:ff9b::5db8:d822',
+  ])('allows %s', (address) => {
+    expect(isNonPublicAddress(address)).toBe(false);
+  });
 });
 
 describe('request destinations', () => {
@@ -121,5 +130,35 @@ describe('request destinations', () => {
 
     expect(asked).toEqual([typed, uk]);
     expect(evidence.pages).toHaveLength(2);
+  });
+
+  it.each([
+    ['http://localhost:4321/', 'http://127.0.0.1:4321/uk/'],
+    ['http://localhost:4321/', 'http://uk.localhost:4321/'],
+    ['http://localhost:4321/', 'http://localhost.:4321/uk/'],
+    ['http://inside.example/', 'http://uk.inside.example/'],
+  ])('follows from the non-public %s to %s', async (typed, location) => {
+    const { asked } = await collectFrom(typed, {
+      [typed]: { status: 302, headers: { location } },
+      [location]: { status: 200, body: 'ok' },
+    });
+
+    expect(asked).toEqual([typed, location]);
+  });
+
+  it('counts the name lookup against the timeout', async () => {
+    const prober = createProber({
+      vantage: LOCAL_VANTAGE,
+      timeoutMs: 20,
+      fetchImpl: routed({}),
+      resolveHost: async () =>
+        new Promise<readonly string[]>(() => {
+          // Never answers.
+        }),
+    });
+    const { probe } = await prober.probe({ url: HOME, acceptLanguage: null });
+
+    expect(probe.outcome).toBe('error');
+    expect(prober.spent()).toBe(1);
   });
 });

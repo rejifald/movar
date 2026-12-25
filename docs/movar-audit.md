@@ -284,6 +284,9 @@ Wording it as an absolute today would mean retracting it later in front of
 - **`robots.txt`**: ignored for the single URL the user typed (that is a page view);
   **honoured for site-scope expansion** (that is automated multi-page access);
   `--ignore-robots` for audits of a site you own.
+- **Direct connections.** The CLI connects to the address it checked, so `HTTP_PROXY`,
+  `HTTPS_PROXY` and `NODE_USE_ENV_PROXY` are not used; on a network reachable only through a
+  proxy every request fails.
 - **Cold by default**, per §4: no cookie jar unless `--warm` asks for one, and the choice
   is stamped on the evidence (`source.cookies`) as well as on every probe. A warm leg is
   collected _beside_ the cold matrix, never instead of it — a leg is

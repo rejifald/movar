@@ -2,8 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { collectNetwork, MAX_DECLARED_TARGETS, MAX_ROBOTS_BYTES } from './node';
 import { createProber, LOCAL_VANTAGE } from './node';
 import { MAX_BODY_BYTES } from './assemble';
+import { evaluate } from '../evaluate';
+import { CORE_RULESET } from '../ruleset';
 import type { FetchLike, FetchLikeResponse } from './probe';
-import { HOME, HOME_ROBOTS, networkSource, respond, routed, tick } from './node.test-utils';
+import {
+  HOME,
+  HOME_ROBOTS,
+  networkSource,
+  respond,
+  routed,
+  ruleResult,
+  tick,
+} from './node.test-utils';
 
 const CHUNK = 64 * 1024;
 
@@ -104,5 +114,28 @@ describe('collector limits', () => {
     const source = networkSource(evidence);
     expect(source.probes).toHaveLength(1 + MAX_DECLARED_TARGETS);
     expect(source.declaredTargetsCut).toEqual({ declared, considered: MAX_DECLARED_TARGETS });
+  });
+
+  it('says a declared target it cut was not read, not that it is unreachable', async () => {
+    const uk = 'https://example.com/uk/';
+    const home =
+      '<html lang="en"><head><link rel="alternate" hreflang="uk" href="/uk/"></head>' +
+      '<body><nav><a href="/">en</a><a href="/uk/">uk</a></nav></body></html>';
+    const evidence = await collectNetwork({
+      url: HOME,
+      headers: [null],
+      followDeclaredTargets: true,
+      ignoreRobots: true,
+      fetchImpl: async (url) => {
+        await tick();
+        return url === uk ? endless(200).response : respond({ status: 200, body: home });
+      },
+    });
+
+    const result = ruleResult(
+      evaluate(evidence, CORE_RULESET),
+      'core/hreflang-target-unresolvable',
+    );
+    expect(result.verdict).toBe('not-applicable');
   });
 });

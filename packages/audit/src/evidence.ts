@@ -26,6 +26,9 @@
  *    the one it was written under.
  */
 
+/** The most of one body a collector reads, in MiB; a longer one is not parsed. */
+export const BODY_CEILING_MIB = 4;
+
 /**
  * The `Evidence` wire-format version. Bump on every additive change; a stored
  * bundle carries the version it was written with and replays against it.

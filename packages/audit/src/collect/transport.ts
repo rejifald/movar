@@ -11,8 +11,14 @@ import type { IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import type { LookupFunction } from 'node:net';
-import { pipeline, Readable } from 'node:stream';
-import { constants, createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
+import { Duplex, pipeline, Readable } from 'node:stream';
+import {
+  constants,
+  createBrotliDecompress,
+  createGunzip,
+  createInflate,
+  createInflateRaw,
+} from 'node:zlib';
 import type { ResolveHost } from './destination';
 import type { FetchLike, FetchLikeResponse } from './probe';
 
@@ -33,13 +39,45 @@ function pinned(addresses: readonly string[]): LookupFunction {
 
 /** A body cut short by the server still decodes as far as it got. */
 const PARTIAL = { flush: constants.Z_SYNC_FLUSH, finishFlush: constants.Z_SYNC_FLUSH };
-
-const DECODERS = {
-  gzip: () => createGunzip(PARTIAL),
-  'x-gzip': () => createGunzip(PARTIAL),
-  deflate: () => createInflate(PARTIAL),
-  br: () => createBrotliDecompress(),
+const BROTLI_PARTIAL = {
+  flush: constants.BROTLI_OPERATION_FLUSH,
+  finishFlush: constants.BROTLI_OPERATION_FLUSH,
 };
+
+/** The low four bits of a zlib header's first byte name the method: 8, deflate. */
+const METHOD_BITS = 0x0f;
+const DEFLATE_METHOD = 8;
+
+async function* startingWith(first: Buffer, rest: AsyncIterator<Buffer>): AsyncGenerator<Buffer> {
+  yield first;
+  for (let next = await rest.next(); next.done !== true; next = await rest.next()) {
+    yield next.value;
+  }
+}
+
+/**
+ * `deflate` names a zlib stream, but some servers send it without the header.
+ * The first byte tells the two apart.
+ */
+async function* eitherInflate(source: AsyncIterable<Buffer>): AsyncGenerator<Buffer> {
+  const rest = source[Symbol.asyncIterator]();
+  const first = await rest.next();
+  if (first.done === true) return;
+  const wrapped = ((first.value[0] ?? 0) & METHOD_BITS) === DEFLATE_METHOD;
+  const decoder = wrapped ? createInflate(PARTIAL) : createInflateRaw(PARTIAL);
+  pipeline(Readable.from(startingWith(first.value, rest)), decoder, () => {
+    // As below: the reader of `decoder` gets the error.
+  });
+  yield* decoder as AsyncIterable<Buffer>;
+}
+
+/** A Map, so that a coding named like an object's own member finds nothing. */
+const DECODERS: ReadonlyMap<string, () => Duplex> = new Map([
+  ['gzip', () => createGunzip(PARTIAL)],
+  ['x-gzip', () => createGunzip(PARTIAL)],
+  ['deflate', () => Duplex.from(eitherInflate)],
+  ['br', () => createBrotliDecompress(BROTLI_PARTIAL)],
+]);
 
 /** The body with its `Content-Encoding` undone, decoded as it is read. */
 function decodedBody(message: IncomingMessage): Readable {
@@ -49,8 +87,8 @@ function decodedBody(message: IncomingMessage): Readable {
     .toReversed();
   let stream: Readable = message;
   for (const coding of codings) {
-    if (!(coding in DECODERS)) continue;
-    const decoder = DECODERS[coding as keyof typeof DECODERS]();
+    const decoder = DECODERS.get(coding)?.();
+    if (decoder === undefined) continue;
     // `pipeline` destroys both ends when either fails or is cancelled; the
     // error reaches whoever is reading the decoder.
     pipeline(stream, decoder, () => {
@@ -99,7 +137,13 @@ export const nodeTransport: FetchLike = async (url, init) => {
         ...(init.addresses === undefined ? {} : { lookup: pinned(init.addresses) }),
       },
       (message) => {
-        resolve(responseOf(message));
+        // A throw here would be uncaught: it must settle the request instead.
+        try {
+          resolve(responseOf(message));
+        } catch (error) {
+          message.destroy();
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
       },
     );
     request.on('error', reject);

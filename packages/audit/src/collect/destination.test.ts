@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { collectNetwork, createProber, LOCAL_VANTAGE } from './node';
-import { isNonPublicAddress } from './destination';
+import { isNonPublicAddress, createDestinationCheck } from './destination';
 import { evaluate } from '../evaluate';
 import { CORE_RULESET } from '../ruleset';
 import { HOME, networkSource, recording, routed, ruleResult, tick } from './node.test-utils';
@@ -160,5 +160,19 @@ describe('request destinations', () => {
 
     expect(probe.outcome).toBe('error');
     expect(prober.spent()).toBe(1);
+  });
+});
+
+describe('a typed host with a public and a non-public answer', () => {
+  it('does not open the rest of the run to non-public destinations', async () => {
+    const check = createDestinationCheck({
+      operatorUrls: ['http://mixed.test/'],
+      resolveHost: async (host) => {
+        await Promise.resolve();
+        return host === 'mixed.test' ? ['93.184.216.34', '127.0.0.1'] : ['127.0.0.1'];
+      },
+    });
+
+    expect(await check('http://other.test/')).toEqual({ refused: 'non-public-address' });
   });
 });

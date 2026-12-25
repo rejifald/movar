@@ -667,6 +667,16 @@ export function createProber(options: ProberOptions): Prober {
         readonly body: ReadBody | null;
       };
 
+  /** The response a request has had so far. */
+  interface Answered {
+    response: FetchLikeResponse | null;
+  }
+
+  /** What a request that ran out of time got: at most a status and headers. */
+  function unfinished({ response }: Answered): Exchange {
+    return response === null ? { response } : { response, body: null };
+  }
+
   /** One request. Never throws for an ordinary network failure. */
   async function once(
     url: string,
@@ -689,12 +699,19 @@ export function createProber(options: ProberOptions): Prober {
       if (destination?.refused !== undefined) return { refused: destination.refused };
       spend();
       if (destination === null) return { response: null };
-      return await send(url, requestHeaders(acceptLanguage, jar?.header(url) ?? null), {
-        addresses: destination.addresses,
-        signal: controller.signal,
-        jar,
-        limit,
-      });
+      const answered: Answered = { response: null };
+      // Where a probe is guaranteed to settle by its timeout, whatever the
+      // server or the transport does with the request or its body.
+      return await Promise.race([
+        send(url, requestHeaders(acceptLanguage, jar?.header(url) ?? null), {
+          addresses: destination.addresses,
+          signal: controller.signal,
+          jar,
+          limit,
+          answered,
+        }),
+        aborted(controller.signal),
+      ]).catch(() => unfinished(answered));
     } finally {
       clearTimeout(timer);
     }
@@ -709,11 +726,13 @@ export function createProber(options: ProberOptions): Prober {
       signal,
       jar,
       limit,
+      answered,
     }: {
       readonly addresses: readonly string[] | undefined;
       readonly signal: AbortSignal;
       readonly jar: CookieJar | null;
       readonly limit: number;
+      readonly answered: Answered;
     },
   ): Promise<Exchange> {
     try {
@@ -724,6 +743,7 @@ export function createProber(options: ProberOptions): Prober {
         signal,
         ...(addresses === undefined ? {} : { addresses }),
       });
+      answered.response = response;
       jar?.absorb(url, setCookiesOf(response));
       // A redirect's body is never the site's content: drop it, or the unread
       // transfer keeps its connection, and the process, alive.

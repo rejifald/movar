@@ -48,7 +48,7 @@ import { siteInventory } from '../inventory';
 import type { EvidenceRef, FindingDraft, GroundedFindingDraft, Via } from '../finding';
 import { pageRef } from '../finding';
 import { quoted, quotedList, quotedUrl } from '../quote';
-import type { CoreRule, RuleFamily } from '../rule';
+import type { CoreRule, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 
 const HTTP_ONLY: readonly Capability[] = ['http'];
@@ -394,6 +394,19 @@ function headerPartialFinding(
   );
 }
 
+const RESPONSE_UNREAD =
+  'the collector did not read every response of the matrix, so a language it never saw may have been served';
+
+/** Finding nothing is a `pass` only when every response of the matrix was read. */
+function matrixOutcome(
+  probes: readonly ProbeEvidence[],
+  drafts: readonly FindingDraft[],
+): RuleOutcome {
+  if (drafts.length > 0) return findings(drafts);
+  const unread = matrixLegs(probes).some((leg) => leg.some((probe) => leftUnread(probe) !== null));
+  return unread ? notApplicable(RESPONSE_UNREAD) : pass();
+}
+
 const servingHeaderPartial: CoreRule<'site'> = {
   id: 'core/serving-header-partial',
   title: 'Some declared languages honoured, others silently ignored',
@@ -422,7 +435,7 @@ const servingHeaderPartial: CoreRule<'site'> = {
         'no leg asked for two or more declared languages and got a language back, so there is no partial split to report',
       );
     }
-    return drafts.length === 0 ? pass() : findings(drafts);
+    return matrixOutcome(ctx.probes, drafts);
   },
 };
 
@@ -494,7 +507,7 @@ const servingDeclaredNeverServed: CoreRule<'site'> = {
         'no matrix leg produced a response whose language could be determined, so nothing can be said to be never served',
       );
     }
-    return drafts.length === 0 ? pass() : findings(drafts);
+    return matrixOutcome(ctx.probes, drafts);
   },
 };
 

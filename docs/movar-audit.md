@@ -314,7 +314,8 @@ Wording it as an absolute today would mean retracting it later in front of
   nothing.
 - **Public destinations only.** A redirect's `Location` and a declared target are requested
   only over `http` or `https`, and never at a loopback, private, link-local, unique-local or
-  unspecified address unless the user typed a URL on that same host. The CLI connects to the
+  unspecified address unless the user typed a URL on that same host, or typed a URL whose own
+  host is wholly non-public. The CLI connects to the
   address it checked. A refused request is recorded on the probe (`refused`), and no rule
   calls such a target unreachable.
 - **Bounded reading.** 4 MiB of decoded page, 500 KiB of `robots.txt`, 200 declared targets

@@ -26,7 +26,7 @@
 
 import type { Capability } from './capability';
 import { adjudicableProbes, deriveCapabilities, missingCapabilities } from './capability';
-import type { Evidence, PageEvidence, EvidenceSource } from './evidence';
+import type { Evidence, PageEvidence } from './evidence';
 import type { Finding, Verdict } from './finding';
 import { gradeFinding } from './grading';
 import type {
@@ -40,7 +40,7 @@ import type {
 } from './report';
 import { REPORT_SCHEMA_VERSION } from './report';
 import { cutListReason } from './list-cut';
-import { targetLeftUnread } from './response-reading';
+import { pagesReachedBehindLink, targetUnchecked } from './response-reading';
 import type { Rule, RuleContext, RuleOutcome } from './rule';
 import { notApplicable } from './rule';
 import type { Ruleset } from './ruleset';
@@ -202,15 +202,20 @@ function pageCounts(
 const TARGET_UNREAD =
   'the collector did not request or read every declared target, so not every one was checked';
 
-/** Did the collector choose not to read something one of these pages declares? */
-function leftATargetUnread(source: EvidenceSource, pages: readonly PageEvidence[]): boolean {
+/** Did the collector leave unread something one of these pages declares? */
+function leftATargetUnread(shared: SharedContext, pages: readonly PageEvidence[]): boolean {
+  const { source } = shared.evidence;
   return pages.some((page) => {
     const { alternates, picker } = page.document;
     const hrefs = [
       ...alternates.map((alternate) => alternate.href),
       ...(picker?.options.flatMap((option) => option.href ?? []) ?? []),
     ];
-    return hrefs.some((href) => targetLeftUnread(source, page, href));
+    return hrefs.some(
+      (href) =>
+        pagesReachedBehindLink(shared.pages, shared.probes, page, href).length === 0 &&
+        targetUnchecked(source, page, href),
+    );
   });
 }
 
@@ -224,7 +229,7 @@ function uncheckedPass(
   if (outcome.status !== 'pass') return outcome;
   const cut = cutListReason(pages, rule.reads ?? []);
   if (cut !== null) return notApplicable(cut);
-  const unread = rule.followsTargets === true && leftATargetUnread(shared.evidence.source, pages);
+  const unread = rule.followsTargets === true && leftATargetUnread(shared, pages);
   return unread ? notApplicable(TARGET_UNREAD) : outcome;
 }
 

@@ -79,12 +79,27 @@ const DECODERS: ReadonlyMap<string, () => Duplex> = new Map([
   ['br', () => createBrotliDecompress(BROTLI_PARTIAL)],
 ]);
 
+/** The most content codings one body is decoded through. */
+const MAX_CODINGS = 5;
+
+/** A body nobody will read: reading it fails at once. */
+function unreadBody(message: IncomingMessage): Readable {
+  message.destroy();
+  return new Readable({
+    read() {
+      this.destroy(new Error(`more than ${MAX_CODINGS} content codings`));
+    },
+  });
+}
+
 /** The body with its `Content-Encoding` undone, decoded as it is read. */
 function decodedBody(message: IncomingMessage): Readable {
   const codings = (message.headers['content-encoding'] ?? '')
     .split(',')
     .map((coding) => coding.trim().toLowerCase())
+    .filter((coding) => coding !== '')
     .toReversed();
+  if (codings.length > MAX_CODINGS) return unreadBody(message);
   let stream: Readable = message;
   for (const coding of codings) {
     const decoder = DECODERS.get(coding)?.();
@@ -147,6 +162,15 @@ export const nodeTransport: FetchLike = async (url, init) => {
       },
     );
     request.on('error', reject);
+    // A `101` hands the socket over and never calls back with a response.
+    request.on('upgrade', (_response, socket) => {
+      socket.destroy();
+      reject(new Error('the server switched protocols'));
+    });
+    // Whatever else ends the request without a response; a no-op after one.
+    request.on('close', () => {
+      reject(new Error('the request closed without a response'));
+    });
     request.end();
   });
 };

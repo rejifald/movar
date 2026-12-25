@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import type { Server } from 'node:http';
+import type { Server, ServerResponse } from 'node:http';
 import { brotliCompressSync, deflateRawSync, deflateSync, gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createProber } from './probe';
@@ -10,6 +10,15 @@ const PAGE = '<html lang="uk">привіт</html>';
 let server: Server;
 let port = 0;
 
+/** More codings than one body is decoded through. */
+const MANY_CODINGS = Array.from({ length: 6 }, () => 'gzip').join(', ');
+
+function gzippedSixTimes(text: string): Buffer {
+  let bytes = Buffer.from(text);
+  for (let pass = 0; pass < 6; pass += 1) bytes = gzipSync(bytes);
+  return bytes;
+}
+
 /** Bodies a server may send, by path: the coding it names, and the bytes. */
 const CODED: Readonly<Record<string, readonly [string, Buffer]>> = {
   '/member': ['constructor', Buffer.from(PAGE)],
@@ -19,10 +28,40 @@ const CODED: Readonly<Record<string, readonly [string, Buffer]>> = {
   '/brotli': ['br', brotliCompressSync(PAGE)],
   '/short-brotli': ['br', brotliCompressSync(PAGE).subarray(0, -1)],
   '/empty-brotli': ['br', Buffer.alloc(0)],
+  '/many-codings': [MANY_CODINGS, gzippedSixTimes(PAGE)],
+};
+
+/** Answers that never finish, by path: each must still settle the probe. */
+const UNFINISHED: Readonly<Record<string, (response: ServerResponse) => void>> = {
+  '/stalled-deflate': (response) => {
+    response.writeHead(200, { 'content-encoding': 'deflate' });
+    response.write(deflateSync(PAGE).subarray(0, 6));
+  },
+  '/cut-deflate': (response) => {
+    response.writeHead(200, { 'content-encoding': 'deflate', 'content-length': '1000' });
+    response.write(deflateSync(PAGE).subarray(0, 6), () => response.destroy());
+  },
+  '/stalled-plain': (response) => {
+    response.writeHead(200);
+    response.write('<html');
+  },
+  '/switching': (response) => {
+    response.socket?.write('HTTP/1.1 101 Switching Protocols\r\n\r\n');
+  },
+  '/upgrading': (response) => {
+    response.socket?.write(
+      'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: raw\r\n\r\n',
+    );
+  },
 };
 
 beforeAll(async () => {
   server = createServer((request, response) => {
+    const unfinished = UNFINISHED[request.url ?? ''];
+    if (unfinished !== undefined) {
+      unfinished(response);
+      return;
+    }
     const coded = CODED[request.url ?? ''];
     if (coded !== undefined) {
       response.writeHead(200, { 'content-encoding': coded[0] });
@@ -43,6 +82,7 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
+  server.closeAllConnections();
   server.close();
 });
 
@@ -79,6 +119,22 @@ describe('the default transport', () => {
 
     expect(result.probe.outcome).toBe('ok');
     expect(result.body).toContain('<html');
+  });
+
+  it.each(Object.keys(UNFINISHED))('settles the probe of %s by its timeout', async (path) => {
+    const url = `http://127.0.0.1:${port}${path}`;
+    const prober = createProber({ vantage: LOCAL_VANTAGE, operatorUrls: [url], timeoutMs: 500 });
+    const result = await prober.probe({ url, acceptLanguage: null });
+
+    // A bare `101` reads as an empty response; all the rest as no body at all.
+    expect(result.body ?? '').toBe('');
+  });
+
+  it('does not read a body under more codings than it decodes', async () => {
+    const url = `http://127.0.0.1:${port}/many-codings`;
+    const result = await probe(url, [url]);
+
+    expect(result.body).toBeNull();
   });
 
   it('counts decoded bytes against the ceiling', async () => {

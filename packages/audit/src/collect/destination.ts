@@ -83,20 +83,26 @@ function hostsOf(urls: readonly string[]): ReadonlySet<string> {
 
 interface Lookup {
   readonly nonPublic: boolean;
+  /** Is there no public answer at all? */
+  readonly wholly: boolean;
   /** The resolved addresses, when the name had to be resolved. */
   readonly addresses?: readonly string[];
 }
 
 /** Rejects when the name does not resolve, which is a transport failure. */
 async function lookUp(host: string, resolveHost: ResolveHost | undefined): Promise<Lookup> {
-  if (isIP(host) !== 0) return { nonPublic: isNonPublicAddress(host) };
+  if (isIP(host) !== 0) {
+    const inside = isNonPublicAddress(host);
+    return { nonPublic: inside, wholly: inside };
+  }
   const local = LOCAL_NAMES.some((name) => host === name || host.endsWith(`.${name}`));
-  if (resolveHost === undefined) return { nonPublic: local };
+  if (resolveHost === undefined) return { nonPublic: local, wholly: local };
   const addresses = await resolveHost(host);
   if (addresses.length === 0) throw new Error(`no address for ${host}`);
   // One non-public answer counts for the name: the connection could go to any.
   return {
     nonPublic: local || addresses.some((address) => isNonPublicAddress(address)),
+    wholly: local || addresses.every((address) => isNonPublicAddress(address)),
     addresses,
   };
 }
@@ -114,7 +120,7 @@ export function createDestinationCheck(options: {
     typedInside ??= Promise.all(
       [...typedHosts].map(async (host) => {
         const found = await lookUp(host, options.resolveHost).catch(() => null);
-        return found?.nonPublic === true;
+        return found?.wholly === true;
       }),
     ).then((inside) => inside.includes(true));
     return typedInside;

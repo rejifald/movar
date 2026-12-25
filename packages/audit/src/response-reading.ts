@@ -261,9 +261,10 @@ export function probesBehindLink(
 }
 
 /**
- * Did the collector itself choose not to read what a declared href serves? A
- * destination it refused as non-public, a body over its size ceiling, or a
- * target past its cap. None of those says the target is unreachable.
+ * Did the collector leave what a declared href serves unread? A destination it
+ * refused as non-public, a body over its size ceiling, a redirect chain it
+ * stopped following, or a target past its cap. None of those says the target is
+ * unreachable.
  */
 export function targetLeftUnread(
   source: EvidenceSource,
@@ -274,7 +275,27 @@ export function targetLeftUnread(
   const asked = probesBehindLink(source.probes, from, href);
   if (asked.length === 0) return source.declaredTargetsCut !== undefined;
   return asked.some(
-    (probe) => probe.refused === 'non-public-address' || probe.bodyTruncated === true,
+    (probe) =>
+      probe.refused === 'non-public-address' ||
+      probe.bodyTruncated === true ||
+      probe.redirectChainTruncated === true,
+  );
+}
+
+/**
+ * {@link targetLeftUnread}, or never requested by a run that set out to follow
+ * targets: one that records no `robots.txt` posture requests none by design,
+ * and a bundle that does not record its requested URLs is judged as before.
+ *
+ * For a rule about to pass, not for one about to say a target was not reached.
+ */
+export function targetUnchecked(source: EvidenceSource, from: PageEvidence, href: string): boolean {
+  if (targetLeftUnread(source, from, href)) return true;
+  if (source.kind !== 'network' || source.requestedUrls === undefined) return false;
+  const protocol = tryUrl(href, from.url)?.protocol;
+  if (protocol !== 'http:' && protocol !== 'https:') return false;
+  return (
+    source.robots !== 'not-applicable' && probesBehindLink(source.probes, from, href).length === 0
   );
 }
 

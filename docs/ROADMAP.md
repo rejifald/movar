@@ -5,15 +5,30 @@ defines the **next version** (scope + Definition of Done) and the **deferred
 lane** that is planned now but built later.
 
 - **GitHub milestones:** [v1.3.0 — Safari + Diagnostics view](https://github.com/rejifald/movar/milestone/1) (shipped) · [vNext (backlog)](https://github.com/rejifald/movar/milestone/2)
-- **Last published:** `@movar/extension` v1.9.3 (tag `extension-v1.9.3`, GitHub Release published 2026-11-12). What its run sent to each store is in "Where things stand".
+- **Last published:** `@movar/extension` v1.11.0 (tag `extension-v1.11.0`, GitHub Release published 2026-12-26). What its run sent to each store is in "Where things stand".
+- **v1.10.0 was cut but never published.** `apps/extension/package.json` was bumped to `1.10.0` ([#637](https://github.com/rejifald/movar/pull/637), merged 2026-12-03), but it was never tagged or released, so it reached no store. Its changes (the Safari app redesign, the language-gate fix) ship in v1.11.0.
 - **v1.5.1 was cut but never published.** `apps/extension/package.json` was bumped to `1.5.1` and the `extension-v1.5.1` tag pushed (commit `3575d61`), but no GitHub Release was ever published on that tag — and `.github/workflows/release.yml` triggers on `release: [published]`, not on a tag push, so no store job ran and `1.5.1` never reached a user. Its single fix (YouTube search-result video clicks) folds into v1.5.2.
 - **v1.1.0 was skipped.** `apps/extension/package.json` was bumped to `1.1.0` (commit `ef7121e`) but never tagged or released; that work folded into v1.2.0. The number `1.1.0` was never published to any store and will not be.
 
 ---
 
-## Where things stand (v1.9.3 published 2026-11-12)
+## Where things stand (v1.11.0 published 2026-12-26)
 
-- **v1.9.3 is the latest release** (GitHub Release published 2026-11-12), a patch of
+- **v1.11.0 is the latest release** (GitHub Release published 2026-12-26): the kestrel
+  logo, the popup's site-access offer in Chrome, and the fixes listed in
+  [`RELEASE-NOTES.md`](../apps/extension/store-assets/RELEASE-NOTES.md), on top of the
+  unpublished v1.10.0. [The release run](https://github.com/rejifald/movar/actions/runs/51947396518)
+  submitted to four of five stores: Firefox signed it and shows it publicly the same day,
+  the Chrome Web Store has it pending review, and both App Store platforms were submitted
+  for review through `submit-safari`. **Edge was skipped**: the repo has no `EDGE_*`
+  secret. Firefox needed a second attempt, because AMO refuses uploads until the account
+  owner accepts a changed Distribution Agreement by hand. No manifest-permission change
+  since v1.9.3.
+- **App Store uploads need the iOS 27 SDK from April 2027.** Apple's validation of the
+  v1.11.0 iOS build warned about it (code 90725): CI still builds with Xcode 26.3. The Mac
+  app's minimum macOS goes up with it
+  ([#682](https://github.com/rejifald/movar/issues/682)).
+- **v1.9.3** (2026-11-12), a patch of
   two Google fixes. A blocked language in `hl` on Google and YouTube links is swapped
   for the preferred one, so a Google Classroom page opened from a search result no
   longer loads in Russian ([#622](https://github.com/rejifald/movar/pull/622)); a
@@ -78,8 +93,7 @@ lane** that is planned now but built later.
   (iPhone 6.9″ first; iPad and Mac sets publish once their folders exist).
   **macOS and iOS/iPadOS are both live** on one listing
   ([id6779282071](https://apps.apple.com/app/id6779282071); macOS since 2026-06-30),
-  with **v1.9.2 in review** on both platforms (submitted from CI 2026-10-24) — as
-  recorded in `deployment-checklist.md`'s store table.
+  with **v1.11.0 submitted for review** on both platforms (from CI, 2026-12-26).
 - **Diagnostics lives outside the product.** Content-retaining/analysing tooling ships
   separately, never in the trust-critical MIT artifact. It lives in
   `apps/diagnostics`, a private, never-published dev extension that re-runs

@@ -170,23 +170,6 @@ function hideUselessDividers(picker: Picker): void {
 }
 /* eslint-enable sonarjs/cognitive-complexity -- re-enable after hideUselessDividers */
 
-/**
- * Trim orphan separator runs (`UA  |  `) from the text of surviving leaf
- * links whose adjacent picker-container-level sibling is hidden. Covers
- * the 001.com.ua-style picker where the active language and its visual
- * `|` separator share a single text node, so they can't be hidden by
- * element-level passes (hideElement / hideUselessDividers).
- *
- * Only touches leaves (no element children) — anything with structure
- * would need DOM surgery, which the snapshot-and-restore contract doesn't
- * cover cleanly. Only touches links whose `link.el` is a direct child of
- * the picker container — nested cases (`<li><span>UA | </span></li>`)
- * would need to walk up to find the wrapper sibling, which is deferred.
- *
- * `trimText` records what the site wrote. A site re-render that replaces our
- * trimmed text is trimmed, and recorded, again on the next pass.
- */
-// Six guard clauses + two trim branches = high cyclomatic count, but the
 // The run at each end is walked one character at a time: a `…+$` pattern
 // restarts at every position of a long run that something else follows.
 
@@ -213,6 +196,23 @@ function trimSeparatorText(text: string, prevHidden: boolean, nextHidden: boolea
   return end - start === text.length ? null : text.slice(start, end);
 }
 
+/**
+ * Trim orphan separator runs (`UA  |  `) from the text of surviving leaf
+ * links whose adjacent picker-container-level sibling is hidden. Covers
+ * the 001.com.ua-style picker where the active language and its visual
+ * `|` separator share a single text node, so they can't be hidden by
+ * element-level passes (hideElement / hideUselessDividers).
+ *
+ * Only touches leaves (no element children) — anything with structure
+ * would need DOM surgery, which the snapshot-and-restore contract doesn't
+ * cover cleanly. Only touches links whose `link.el` is a direct child of
+ * the picker container — nested cases (`<li><span>UA | </span></li>`)
+ * would need to walk up to find the wrapper sibling, which is deferred.
+ *
+ * `trimText` records what the site wrote. A site re-render that replaces our
+ * trimmed text is trimmed, and recorded, again on the next pass.
+ */
+// Six guard clauses + two trim branches = high cyclomatic count, but the
 // guards are independent preconditions (each rules out a different class
 // of input) rather than nested logic.
 // fallow-ignore-next-line complexity

@@ -583,12 +583,12 @@ jobs:
 
   release-safari:
     needs: [prepare, e2e]
-    # macOS runner is required for xcodebuild / notarytool. Pinned for a
-    # deterministic Xcode (the modern `app-store-connect` export method needs
-    # Xcode 15.3+). macOS minutes cost ~10x Linux, so — like the other store
-    # jobs — this runs only at release time; per-PR coverage is the cheap
-    # Linux `build:safari` web-ext build in ci.yml.
-    runs-on: macos-15
+    # macOS runner is required for xcodebuild / notarytool. `xcode-27` because
+    # App Store Connect takes only iOS 27 SDK builds from April 2027 (warning 90725
+    # on 1.11.0), and `macos-15` stops at Xcode 26. macOS minutes cost ~10x
+    # Linux, so — like the other store jobs — this runs only at release time;
+    # per-PR coverage is the cheap Linux `build:safari` web-ext build in ci.yml.
+    runs-on: xcode-27
     # Required-approval gate — see release-firefox. Parks as "Waiting" until a
     # human approves the `production` environment before any App Store / notarize
     # step runs.
@@ -656,45 +656,9 @@ jobs:
       - if: steps.check.outputs.skip != 'true'
         run: scripts/safari-resources.sh unpack "$RUNNER_TEMP/safari-resources.tar"
 
-      # Select Xcode by FLOOR, not exact version — keep in sync with
-      # safari-wrapper.yml / safari-signing-rehearsal.yml.
-      #
-      # This pinned `Xcode_16.4` exactly, for reproducibility. The cost showed
-      # up on 2026-08-11: App Store Connect rejected a correctly signed .ipa
-      # with `SDK version issue … must be built with the iOS 26 SDK or later`.
-      # The constraint being encoded is a moving external floor, so an exact
-      # pin silently becomes invalid the day Apple raises it — and it surfaces
-      # at the very last step of a release. Take the newest installed Xcode at
-      # or above the floor, and log the choice.
       - if: steps.check.outputs.skip != 'true'
         name: Select Xcode
-        run: |
-          set -euo pipefail
-          MIN_XCODE_MAJOR=26
-
-          echo "Xcode versions on this runner:"
-          best=""; best_version=""
-          for candidate in /Applications/Xcode*.app; do
-            [ -d "$candidate" ] || continue
-            version="$(/usr/bin/defaults read "$candidate/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo '?')"
-            echo "  $candidate → $version"
-            case "$version" in ''|'?') continue ;; esac
-            [ "${version%%.*}" -ge "$MIN_XCODE_MAJOR" ] 2>/dev/null || continue
-            # sort -V puts the higher version last, so the newest wins.
-            if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -1)" = "$version" ]; then
-              best="$candidate"; best_version="$version"
-            fi
-          done
-
-          if [ -z "$best" ]; then
-            echo "::error::No Xcode >= $MIN_XCODE_MAJOR on this runner — App Store Connect rejects anything built with an older SDK. Move to a runner image that ships one."
-            exit 1
-          fi
-
-          echo "Selected $best ($best_version)"
-          sudo xcode-select -s "$best/Contents/Developer"
-          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
-          xcodebuild -version
+        run: scripts/select-xcode.sh 27
 
       # One self-contained step: stand up a throwaway keychain, archive both
       # apps, export + upload to App Store Connect, then export + notarize +

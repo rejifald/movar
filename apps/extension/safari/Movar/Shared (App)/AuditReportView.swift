@@ -1023,8 +1023,8 @@ struct AuditDetailRow: View {
                 .foregroundColor(MovarPalette.secondaryLabel)
             if isCode {
                 // `.system(.footnote, design:)` rather than
-                // `.footnote.monospaced()`, which is macOS 12; this app's floor
-                // is 11.
+                // `.footnote.monospaced()`, which is macOS 12; the floor was
+                // macOS 11 when this was written.
                 Text(value).font(.system(.footnote, design: .monospaced))
             } else {
                 movarUnhyphenated(value).font(.footnote)

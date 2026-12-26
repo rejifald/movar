@@ -262,7 +262,7 @@ jobs:
           pattern="$pattern"'|packages/(app-shell|audit|brand|events|fonts|i18n|lang-detect|lang-pickers|logo|options-ui|settings|theme|ui)/'
           pattern="$pattern"'|apps/extension/scripts/(build-safari-app|sync-safari-resources)\.mts$'
           pattern="$pattern"'|apps/extension/wxt\.config\.ts$|apps/extension/package\.json$'
-          pattern="$pattern"'|\.github/workflows/(safari-wrapper|ci)\.yml$)'
+          pattern="$pattern"'|scripts/select-xcode\.sh$|\.github/workflows/(safari-wrapper|ci)\.yml$)'
 
           if printf '%s\n' "$files" | grep -qE "$pattern"; then
             echo "wrapper inputs changed — running the macOS archive"

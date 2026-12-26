@@ -111,11 +111,6 @@ run('xcodebuild', [
   'generic/platform=macOS',
   `MARKETING_VERSION=${version}`,
   `CURRENT_PROJECT_VERSION=${buildNumber}`,
-  // Xcode 27 refuses the project's macOS 11.0 deployment target ("supported range
-  // is 12.0 to 27.x"). This build only ever runs on the Mac that made it, so
-  // raising it HERE drops nobody; the shipped app keeps the project's own target
-  // (scripts/capture-macos-screenshots.mts does the same for the same reason).
-  'MACOSX_DEPLOYMENT_TARGET=12.0',
   // No signing overrides: the project already declares automatic signing and
   // the team, and overriding either is what broke this build (see the header).
   // `-allowProvisioningUpdates` lets Xcode create or refresh the App Group

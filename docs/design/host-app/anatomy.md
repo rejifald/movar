@@ -89,7 +89,7 @@ allowlist, content modification off. On iOS the extension's state is unknowable.
   screen.
 - **D5 · macOS reorder.** Artboard: drag handles on «Ваш порядок». → Built: rows reorder
   by drag (`onMove`) and by the existing context menu; no handle glyph. — macOS lists do
-  not draw handles; the context menu is the only reorder path on macOS 11.
+  not draw handles; the context menu is also the keyboard and VoiceOver path.
 - **D6 · Design-token guard.** Foundation board names SwiftLint. → Built: a dependency-free
   node guard `scripts/check-swift-design-tokens.mts` with a shrink-only baseline, in
   `pnpm validate`. — No SwiftLint in the repo, and CI's Xcode job only archives.

@@ -55,8 +55,7 @@ struct LanguagePriorityView: View {
         }
     }
 
-    /// The only reorder path on macOS 11, and the keyboard/VoiceOver path
-    /// everywhere. The verb stands alone: the menu is already scoped to its row.
+    /// The keyboard/VoiceOver reorder path. The verb stands alone: the menu is already scoped to its row.
     @ViewBuilder
     private func contextActions(for code: String, at index: Int) -> some View {
         Button(HostStrings.settingsMoveUp) { swap(index, index - 1) }

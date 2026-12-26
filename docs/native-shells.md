@@ -161,9 +161,9 @@ The **brand core** is what survives:
 - **The accent**, `--accent` (light `#166534`, dark `#15803d`) plus `accent-on`. It becomes
   the SwiftUI tint, the Material seed, and the WinUI accent override. This is the
   whole of the "brand color change" and it is a first-class API on all three.
-  **Caveat found in the first slice:** `.tint()` is macOS 12, and this app ships to
-  a macOS 11.0 deployment target, so Apple needs an availability branch down to
-  `accentColor`. Worth knowing before assuming a modern API is reachable — the
+  **Caveat found in the first slice:** `.tint()` is macOS 12, and this app shipped
+  to a macOS 11.0 deployment target (12.0 since Xcode 27), so Apple needed an
+  availability branch down to `accentColor`. Worth knowing before assuming a modern API is reachable — the
   Safari container's floor is older than the design language it is adopting.
 - **The mark** — wordmark and app icon, already per-platform assets.
 

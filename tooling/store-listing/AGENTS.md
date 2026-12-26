@@ -15,7 +15,7 @@ renderer. Private build tooling, never shipped in a product.
 
 **Recapture everything: `.github/workflows/store-listing.yml`.** It runs when a GitHub Release is
 published, and by hand (Actions ▸ Store listing ▸ Run workflow). It never runs on a PR, where the
-70-minute iOS capture held up merges, so **after changing this pipeline, run it by hand on your
+two-hour iOS capture held up merges, so **after changing this pipeline, run it by hand on your
 branch**: `gh workflow run store-listing.yml --ref <branch>`. It builds the
 extension and Movar.app from the checked-out commit and runs every capture unattended: `capture`
 (iPhone/iPad), `capture-desktop` (Firefox + Chrome × uk/en, artifacts

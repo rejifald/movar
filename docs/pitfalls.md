@@ -1270,3 +1270,57 @@ manifest's `icon_variants`.
   file?
 - Is a state being told apart by colour alone? What will Safari do to it?
 - Was the result looked at in Safari with its window in front?
+
+---
+
+## 18. A git hook's variables outlive the hook in a daemon it started ("hijacked index")
+
+> _Tags: git-hooks, lefthook, nx, worktree_
+
+**Signature.** After a commit or merge in a checkout (often a linked worktree), `git status`
+fails with `unable to read <sha>`, `git ls-files` shows a few hundred paths that are not in this
+repository (for example `generated/.agents/…`), or a hook fails with ENOENT on such a path. The
+index holds far fewer entries than the repository has files. It looks random: it needs a command
+in the hook to have started the Nx daemon, and Nx's config repository to have moved. Your working
+files are untouched.
+
+**Blast radius.** Every git hook command that reaches `nx`, directly or through a package.json
+script: in `lefthook.yml`, lint, typecheck, test, build and e2e. More widely, any long-lived
+process started from a hook keeps the hook's `GIT_DIR` / `GIT_INDEX_FILE`.
+
+**Root cause.** Git exports `GIT_INDEX_FILE` (and friends) to its hooks. The Nx daemon, started by
+an `nx` command inside the hook, inherits them and keeps them for its whole life. Its AI-agent
+configuration check runs `git clone` of Nx's config repository with that environment, so the
+clone writes its files into your index, during the hook or any time later (nrwl/nx#37436, fixed
+in Nx 24.0.1).
+
+**Guard.**
+
+1. Every hook command that reaches Nx sets `env: NX_DAEMON: 'false'` in `lefthook.yml`. Nx then
+   neither starts a daemon from the hook nor asks one for the check.
+2. `scripts/check-hook-nx-daemon.mts` (in `pnpm test:scripts`) follows each hook command through
+   the package.json scripts and fails one that reaches Nx without the setting. It does not follow
+   shell or TypeScript files that spawn Nx, so set it by hand for those.
+3. Once the repo is on Nx 24.0.1 or later, the setting and the guard can go.
+
+**Repair** (run in the damaged worktree):
+
+1. `pnpm exec nx daemon --stop`. A daemon already started from a hook still holds the variables
+   and can overwrite the index again; the setting does not stop it.
+2. `git read-tree HEAD`. It keeps your files and empties the staging area, so stage again. In a
+   merge, run `git status` afterwards and re-stage the resolved files before committing.
+3. If `read-tree` fails, delete the index (`rm "$(git rev-parse --git-path index)"`) and run
+   `git reset`.
+
+**Instances.**
+
+- **A merge commit in a linked worktree (2026-12-24).** The pre-commit `suppressions` command hit
+  ENOENT on a `generated/.agents/…` path, `git status` then failed, and the index held 218 entries
+  instead of 1807. Stopping the daemon, deleting the index and resetting repaired it. Not
+  reproduced on purpose.
+
+**Review checklist.**
+
+- Does a new hook command reach Nx, through any script or file?
+- Does a new hook command start a process that outlives it? Which `GIT_*` variables does that
+  process keep?

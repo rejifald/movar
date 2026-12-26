@@ -57,16 +57,50 @@ appId: com.apple.Preferences
       - extendedWaitUntil:
           visible: ${L_EXT_ROW}
           timeout: 20000
-- tapOn: ${L_EXT_ROW}
+# The row's own tap can be lost too, and every later tap then lands on this list
+# (iPhone uk, run 51981628856): go on only once the list is gone.
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            visible: ${L_EXT_ROW}
+          commands:
+            - tapOn: ${L_EXT_ROW}
+      - extendedWaitUntil:
+          notVisible: ${L_EXT_ROW}
+          timeout: 20000
 # The switch is a UISwitch right of its label: a tap on the label text does not
-# flip it, so tap the control's own position.
+# flip it, so tap the control's own position. The tap can report success and
+# leave the switch off (iPhone en, run 51964918202): tap again, but only while the
+# access row is missing, or the second tap would switch the extension off.
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${L_ALL_SITES_ROW}
+          commands:
+            - tapOn:
+                point: ${P_EXT_SWITCH}
+      - extendedWaitUntil:
+          visible: ${L_ALL_SITES_ROW}
+          timeout: 30000
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${L_ALLOW}
+          commands:
+            - tapOn: ${L_ALL_SITES_ROW}
+      - extendedWaitUntil:
+          visible: ${L_ALLOW}
+          timeout: 20000
+# Choosing "Allow" twice is harmless, so this one may simply be repeated.
 - tapOn:
-    point: ${P_EXT_SWITCH}
-- extendedWaitUntil:
-    visible: ${L_ALL_SITES_ROW}
-    timeout: 60000
-- tapOn: ${L_ALL_SITES_ROW}
-- tapOn: ${L_ALLOW}
+    text: ${L_ALLOW}
+    retryTapIfNoChange: true
 # The list stays open with a checkmark on the chosen row.
 - extendedWaitUntil:
     visible: checkmark

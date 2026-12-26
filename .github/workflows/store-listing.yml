@@ -32,10 +32,9 @@ concurrency:
 
 jobs:
   capture:
-    # macos-15 ships Xcode 26 (iOS 26 SDK + simulator runtime, iPhone 17 Pro Max
-    # device type) and is what the repo's other Safari jobs already use. The run
-    # needs the iOS 26 Settings layout, so the Xcode floor below is 26.
-    runs-on: macos-15
+    # The same image and SDK the release builds with, so the shots show the app that
+    # ships: a build linked against an older SDK keeps that SDK's look.
+    runs-on: xcode-27
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -47,26 +46,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Same floor-not-pin selection as release.yml / safari-wrapper.yml.
       - name: Select Xcode
         run: |
-          set -euo pipefail
-          MIN_XCODE_MAJOR=26
-          best=""; best_version=""
-          for candidate in /Applications/Xcode*.app; do
-            [ -d "$candidate" ] || continue
-            version="$(/usr/bin/defaults read "$candidate/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo '?')"
-            echo "  $candidate → $version"
-            case "$version" in ''|'?') continue ;; esac
-            [ "${version%%.*}" -ge "$MIN_XCODE_MAJOR" ] 2>/dev/null || continue
-            if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -1)" = "$version" ]; then
-              best="$candidate"; best_version="$version"
-            fi
-          done
-          [ -n "$best" ] || { echo "::error::No Xcode >= $MIN_XCODE_MAJOR on this runner"; exit 1; }
-          sudo xcode-select -s "$best/Contents/Developer"
-          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
-          xcodebuild -version
+          scripts/select-xcode.sh 27
           xcrun simctl list runtimes available
 
       # Maestro hard-pinned to its official release zip, checked by sha256 (the
@@ -283,7 +265,7 @@ jobs:
   # a release.
   build-mac:
     needs: safari-resources
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 45
     environment: production
     steps:
@@ -301,24 +283,8 @@ jobs:
         run: scripts/build-digest.sh check "$RUNNER_TEMP/safari-resources.tar" "$DIGEST"
       - run: scripts/safari-resources.sh unpack "$RUNNER_TEMP/safari-resources.tar"
 
-      # Same floor-not-pin selection as release.yml / safari-wrapper.yml.
       - name: Select Xcode
-        run: |
-          set -euo pipefail
-          MIN_XCODE_MAJOR=26
-          best=""; best_version=""
-          for candidate in /Applications/Xcode*.app; do
-            [ -d "$candidate" ] || continue
-            version="$(/usr/bin/defaults read "$candidate/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo '?')"
-            case "$version" in ''|'?') continue ;; esac
-            [ "${version%%.*}" -ge "$MIN_XCODE_MAJOR" ] 2>/dev/null || continue
-            if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -1)" = "$version" ]; then
-              best="$candidate"; best_version="$version"
-            fi
-          done
-          [ -n "$best" ] || { echo "::error::No Xcode >= $MIN_XCODE_MAJOR on this runner"; exit 1; }
-          sudo xcode-select -s "$best/Contents/Developer"
-          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+        run: scripts/select-xcode.sh 27
 
       - id: signing
         name: Signing secrets available?
@@ -426,24 +392,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # Same floor-not-pin selection as release.yml / safari-wrapper.yml.
+      # Only for `swiftc`: this job builds no app, so it needs no iOS 27 SDK.
       - name: Select Xcode
-        run: |
-          set -euo pipefail
-          MIN_XCODE_MAJOR=26
-          best=""; best_version=""
-          for candidate in /Applications/Xcode*.app; do
-            [ -d "$candidate" ] || continue
-            version="$(/usr/bin/defaults read "$candidate/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo '?')"
-            case "$version" in ''|'?') continue ;; esac
-            [ "${version%%.*}" -ge "$MIN_XCODE_MAJOR" ] 2>/dev/null || continue
-            if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -1)" = "$version" ]; then
-              best="$candidate"; best_version="$version"
-            fi
-          done
-          [ -n "$best" ] || { echo "::error::No Xcode >= $MIN_XCODE_MAJOR on this runner"; exit 1; }
-          sudo xcode-select -s "$best/Contents/Developer"
-          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
+        run: scripts/select-xcode.sh 26
 
       # The runner boots at 1024x768; run.ts switches it to 1920x1080.
       - name: displayplacer

@@ -26,10 +26,10 @@ loop) see [apps/extension/wxt.config.ts](../apps/extension/wxt.config.ts) and th
   | `Movar Extension (iOS)`   | app-extension | `fyi.movar.safari.extension` |
   | `Movar Extension (macOS)` | app-extension | `fyi.movar.safari.extension` |
 
-  Deployment targets: iOS 15.4, macOS 11.0 — the floor where an MV3 Safari Web
-  Extension actually loads (iOS 15.4 is the first with MV3; macOS 11 can run
-  Safari ≥ 15.4). Below that the app would install but the extension couldn't
-  run. iPadOS runs the iOS binary.
+  Deployment targets: iOS 15.4, macOS 12.0. iOS 15.4 is the first with MV3: below
+  it the app would install but the extension couldn't run. macOS 12.0 is the
+  lowest target Xcode 27 builds for (it was 11.0 up to 1.11.0). iPadOS runs the
+  iOS binary.
 
 - Shared schemes `Movar (iOS)` / `Movar (macOS)` committed under
   `Movar.xcodeproj/xcshareddata/xcschemes/` so headless `xcodebuild -scheme …` is
@@ -173,13 +173,19 @@ automatic signing exactly as before.
 Per-PR CI builds the Safari **web extension** on Linux (cheap) on every PR. The
 macOS **native** wrapper is archived unsigned by `safari-wrapper.yml` only when
 wrapper files change; the full signed + notarized native build runs only here at
-release time. All three macOS workflows select Xcode by a **floor**
-(`MIN_XCODE_MAJOR` in the `Select Xcode` step), not an exact pin. They used to
-pin `Xcode_16.4` exactly, for reproducibility — until App Store Connect rejected
-a correctly signed `.ipa` with `SDK version issue … must be built with the iOS
-26 SDK or later`. Apple's minimum SDK is a moving external floor, so an exact
-pin silently goes stale and fails at the last step of a release. Raise
-`MIN_XCODE_MAJOR` in all three files together when Apple raises the minimum.
+release time.
+
+Every job that builds the app runs on GitHub's `xcode-27` image and selects Xcode
+by a **floor**, not an exact pin:
+[`scripts/select-xcode.sh 27`](../scripts/select-xcode.sh) takes the newest
+released Xcode at or above 27, never a beta or a Release Candidate. The floor is 27
+because App Store Connect accepts only iOS 27 SDK builds from April 2027 (its
+warning 90725 on 1.11.0). The jobs used to pin `Xcode_16.4` exactly, for
+reproducibility — until App Store Connect rejected a correctly signed `.ipa` with
+`SDK version issue … must be built with the iOS 26 SDK or later`. Apple's minimum
+SDK is a moving external floor, so an exact pin silently goes stale and fails at
+the last step of a release. When Apple raises the minimum, raise the number in
+every workflow that passes 27, and the runner image with it.
 
 ## Submitting for review
 

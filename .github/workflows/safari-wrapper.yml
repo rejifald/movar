@@ -57,7 +57,7 @@ jobs:
   # "safari-archive / archive"; it used to surface as a bare "build", colliding
   # with the `build` job in ci.yml and making a red X unattributable at a glance.
   archive:
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
@@ -88,37 +88,9 @@ jobs:
       # constraints"), so this step is compliance, not convenience.
       - run: pnpm --filter @movar/audit-engine build
 
-      # Same Xcode floor release-safari uses — keep in sync with release.yml /
-      # safari-signing-rehearsal.yml. A floor rather than an exact pin because
-      # Apple's minimum SDK moves; see the note in release.yml.
+      # The same image and floor as release-safari, so this compiles what ships.
       - name: Select Xcode
-        run: |
-          set -euo pipefail
-          MIN_XCODE_MAJOR=26
-
-          echo "Xcode versions on this runner:"
-          best=""; best_version=""
-          for candidate in /Applications/Xcode*.app; do
-            [ -d "$candidate" ] || continue
-            version="$(/usr/bin/defaults read "$candidate/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo '?')"
-            echo "  $candidate → $version"
-            case "$version" in ''|'?') continue ;; esac
-            [ "${version%%.*}" -ge "$MIN_XCODE_MAJOR" ] 2>/dev/null || continue
-            # sort -V puts the higher version last, so the newest wins.
-            if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$best_version" "$version" | sort -V | tail -1)" = "$version" ]; then
-              best="$candidate"; best_version="$version"
-            fi
-          done
-
-          if [ -z "$best" ]; then
-            echo "::error::No Xcode >= $MIN_XCODE_MAJOR on this runner — App Store Connect rejects anything built with an older SDK. Move to a runner image that ships one."
-            exit 1
-          fi
-
-          echo "Selected $best ($best_version)"
-          sudo xcode-select -s "$best/Contents/Developer"
-          echo "DEVELOPER_DIR=$best/Contents/Developer" >> "$GITHUB_ENV"
-          xcodebuild -version
+        run: scripts/select-xcode.sh 27
 
       # Unsigned ARCHIVE of both schemes — not just `build`. Archiving runs the
       # install/packaging and product-validation phases a plain build skips, so
@@ -134,6 +106,14 @@ jobs:
             echo "::group::xcodebuild archive $scheme ($dest)"
             xcodebuild -project "$PROJECT" -scheme "$scheme" -configuration Release \
               -destination "$dest" -archivePath "$RUNNER_TEMP/${scheme// /_}.xcarchive" \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive \
+              | tee "$RUNNER_TEMP/archive.log"
             echo "::endgroup::"
+            # The compiler only warns when a view needs a newer OS than the app
+            # supports, and such an app opens fine on the newest one: the iOS 27
+            # SDK did this to a sheet for every user below iOS 26.
+            if grep -E 'warning: .*(is only available in|may crash on earlier versions)' "$RUNNER_TEMP/archive.log"; then
+              echo "::error::$scheme uses an API newer than its deployment target (warnings above)"
+              exit 1
+            fi
           done

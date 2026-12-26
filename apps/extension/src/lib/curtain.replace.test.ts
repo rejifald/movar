@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { attachCurtain, defaultHiddenIcon, detachAllCurtains } from './curtain';
 import type { ActionContext } from './curtain';
 import { setBody, getHost, getShadow } from './dom.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 // Global setup in test-setup.ts clears body/head/lang before each test and
 // invokes detachAllCurtains in afterEach when a [data-movar-curtain] host
@@ -157,7 +158,7 @@ describe('actions', () => {
     const hostAtAttach = handle.host;
 
     const button = getShadow(hostAtAttach).querySelector('button')!;
-    button.click();
+    trustedClick(button);
 
     expect(onClick).toHaveBeenCalledTimes(1);
     const ctx = onClick.mock.calls[0]![0];
@@ -202,7 +203,7 @@ describe('actions', () => {
       actions: [{ label: 'Restore', onClick: vi.fn() }],
     });
     const button = getShadow(getHost()!).querySelector('button')!;
-    button.click();
+    trustedClick(button);
 
     expect(parentHandler).not.toHaveBeenCalled();
   });
@@ -315,5 +316,22 @@ describe('entrance state', () => {
     attachCurtain(target, { mode: 'replace', title: 'x', actions: [] });
 
     expect(getHost()!.dataset['state']).toBe('ready');
+  });
+});
+
+describe('a click the page dispatched', () => {
+  it.each(['pill', 'chip'] as const)('does not run the %s action', (skin) => {
+    setBody('<div id="parent"><span id="t">x</span></div>');
+    const onClick = vi.fn();
+    attachCurtain(document.querySelector<HTMLElement>('#t')!, {
+      mode: 'replace',
+      skin,
+      title: 'x',
+      actions: [{ label: 'Restore', onClick }],
+    });
+
+    getShadow(getHost()!).querySelector('button')!.click();
+
+    expect(onClick).not.toHaveBeenCalled();
   });
 });

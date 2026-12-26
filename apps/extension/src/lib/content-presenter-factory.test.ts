@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setContentLocale } from './i18n/content';
 import { createContentPresenterAdapter } from './content-presenter-factory';
 import { getHost, getShadow, setBody } from './dom.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 const RealDisplayNames = Intl.DisplayNames;
 
@@ -52,7 +53,7 @@ describe('createContentPresenterAdapter', () => {
     expect(showButton.className).toContain('pill__action--primary');
     expect(buttonNamed(shadow, 'Hide all').className).toContain('pill__action--ghost');
 
-    showButton.click();
+    trustedClick(showButton);
     expect(reveal).toHaveBeenCalledOnce();
     expect(getHost()).toBeNull();
 
@@ -62,7 +63,7 @@ describe('createContentPresenterAdapter', () => {
       reveal,
       hideAll,
     });
-    buttonNamed(getShadow(getHost()!), 'Hide all').click();
+    trustedClick(buttonNamed(getShadow(getHost()!), 'Hide all'));
     expect(hideAll).toHaveBeenCalledOnce();
   });
 
@@ -83,7 +84,7 @@ describe('createContentPresenterAdapter', () => {
     const host = getHost()!;
     expect(host.dataset['mode']).toBe('replace');
     expect(host.title).toContain('русский');
-    getShadow(host).querySelector('button')!.click();
+    trustedClick(getShadow(host).querySelector('button')!);
     expect(calls).toEqual(['detach', 'restore']);
   });
 
@@ -105,7 +106,7 @@ describe('createContentPresenterAdapter', () => {
     expect(shadow.textContent).toContain('русский');
     expect(shadow.textContent).toContain('беларуская');
 
-    buttonNamed(shadow, 'Show hidden options').click();
+    trustedClick(buttonNamed(shadow, 'Show hidden options'));
     expect(restore).toHaveBeenCalledOnce();
 
     presenter.detachAllTooltips();

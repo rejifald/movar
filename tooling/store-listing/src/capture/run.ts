@@ -191,11 +191,30 @@ function assertProxyAlive(proxy: MockProxy | null, when: string): void {
 
 const APP_GROUP = 'group.fyi.movar.safari';
 
+/** Safari can give up on a page load on a slow runner and never retries it by itself. */
+const SHOT_ATTEMPTS = 2;
+
 /** Diagnostic only: what the host app last wrote for the extension to adopt. */
 function logHostSettings(device: sim.ThrowawaySim, when: string): void {
   log(
     `▸ host settings ${when}: ${hostSettingsSummary(sim.readAppGroupDefaults(device, BUNDLE_ID, APP_GROUP))}`,
   );
+}
+
+/** Load the shot's page in a fresh Safari and run its flow; true when the wanted state was reached. */
+function openAndCheck(
+  device: sim.ThrowawaySim,
+  shot: PlannedShot,
+  proxy: MockProxy | null,
+  attempt: string,
+): boolean {
+  sim.terminate(device, SAFARI);
+  sim.closeSafariTabs(device);
+  sim.openUrl(device, shot.url);
+  const reached = runFlow(device.udid, shot.flow, shot.env, debugDir);
+  assertProxyAlive(proxy, `during shot "${shot.id}"`);
+  if (!reached) logHostSettings(device, `at the failed shot "${shot.id}" (${attempt})`);
+  return reached;
 }
 
 async function captureShot(
@@ -205,13 +224,11 @@ async function captureShot(
 ): Promise<Captured> {
   log(`▸ shot ${shot.id}`);
   assertProxyAlive(proxy, `before shot "${shot.id}"`);
-  sim.terminate(device, SAFARI);
-  sim.closeSafariTabs(device);
-  sim.openUrl(device, shot.url);
-  const reached = runFlow(device.udid, shot.flow, shot.env, debugDir);
-  assertProxyAlive(proxy, `during shot "${shot.id}"`);
+  let reached = false;
+  for (let attempt = 1; !reached && attempt <= SHOT_ATTEMPTS; attempt += 1) {
+    reached = openAndCheck(device, shot, proxy, `attempt ${attempt} of ${SHOT_ATTEMPTS}`);
+  }
   if (!reached) {
-    logHostSettings(device, `at the failed shot "${shot.id}"`);
     throw new Error(`shot "${shot.id}": expected state not reached (wrong state)`);
   }
   const file = path.join(runDir, `${shot.id}.png`);

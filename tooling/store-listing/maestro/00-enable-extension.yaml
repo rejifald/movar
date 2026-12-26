@@ -59,12 +59,21 @@ appId: com.apple.Preferences
           timeout: 20000
 - tapOn: ${L_EXT_ROW}
 # The switch is a UISwitch right of its label: a tap on the label text does not
-# flip it, so tap the control's own position.
-- tapOn:
-    point: ${P_EXT_SWITCH}
-- extendedWaitUntil:
-    visible: ${L_ALL_SITES_ROW}
-    timeout: 60000
+# flip it, so tap the control's own position. The tap can report success and
+# leave the switch off (iPhone en, run 51964918202): tap again, but only while the
+# access row is missing, or the second tap would switch the extension off.
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${L_ALL_SITES_ROW}
+          commands:
+            - tapOn:
+                point: ${P_EXT_SWITCH}
+      - extendedWaitUntil:
+          visible: ${L_ALL_SITES_ROW}
+          timeout: 30000
 - tapOn: ${L_ALL_SITES_ROW}
 - tapOn: ${L_ALLOW}
 # The list stays open with a checkmark on the chosen row.

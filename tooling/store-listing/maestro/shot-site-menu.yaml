@@ -1,14 +1,15 @@
 # "site-menu": the redirected Ukrainian page with its language menu open and the
-# Russian entry gone. TODO(owner): align the button label with the mock page's
-# `#lang-menu-button` accessibility label (src/mock) if it differs.
+# Russian entry gone. The button is found by the mock page's own label, «Мова: …»
+# or «Language: …». Keep the colon: a bare «Мова» also matches Movar's toolbar
+# button, «Мовар», and the tap then opens its popup (iPad uk, run 51964918202).
 appId: com.apple.mobilesafari
 ---
 - extendedWaitUntil:
-    visible: '.*(закладок|Bookmarks|Мова|Language|Українська).*'
+    visible: '.*(закладок|Bookmarks|Мова:|Language:).*'
     timeout: 60000
 - runFlow: _dismiss-tips.yaml
 - extendedWaitUntil:
-    visible: '.*(Мова|Language|Українська).*'
+    visible: '.*(Мова|Language):.*'
     timeout: 60000
 - runFlow: _dismiss-tips.yaml
 # A tap can report success and leave the menu shut (CI run 16): confirm the
@@ -18,7 +19,7 @@ appId: com.apple.mobilesafari
     maxRetries: 3
     commands:
       - tapOn:
-          text: '.*(Мова|Language).*'
+          text: '.*(Мова|Language):.*'
           retryTapIfNoChange: true
       - extendedWaitUntil:
           visible: '.*English.*'

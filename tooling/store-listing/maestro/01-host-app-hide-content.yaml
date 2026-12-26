@@ -18,8 +18,16 @@ appId: fyi.movar.safari
 - extendedWaitUntil:
     visible: ${L_TOGGLE_LABEL}
     timeout: 60000
-- tapOn:
-    point: ${P_HOST_TOGGLE}
-- extendedWaitUntil:
-    visible: ${L_CONCEAL_HOW}
-    timeout: 60000
+# Tapped again only while its result is missing, as in 00-enable-extension.yaml.
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${L_CONCEAL_HOW}
+          commands:
+            - tapOn:
+                point: ${P_HOST_TOGGLE}
+      - extendedWaitUntil:
+          visible: ${L_CONCEAL_HOW}
+          timeout: 30000

@@ -57,7 +57,7 @@ _Той самий домен, без жодного кліку по перем�
 [дивиться на видимий текст](https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites).
 Але часто українські тільки меню й кнопки, а описи й відгуки — російські. Мову
 такої сторінки Google
-[може не визначити взагалі](https://support.google.com/websearch/answer/13511324?hl=uk),
+[може не визначити взагалі](https://support.google.com/websearch/answer/13511324),
 і тоді мовний фільтр на неї не діє. Ви фільтруєте видачу за українською — і
 однаково отримуєте російське.
 

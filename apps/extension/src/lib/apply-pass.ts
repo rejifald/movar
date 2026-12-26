@@ -28,9 +28,10 @@ export interface ApplyPass {
    *  standing down. */
   run(settings: MovarSettings): Promise<boolean>;
   /** The page or the settings moved on: whatever is running is out of date, and
-   *  a new pass follows it. Pass the new settings when they are what changed.
-   *  Starts nothing when no pass is running. */
-  supersede(latest?: MovarSettings): void;
+   *  a new pass follows it. Pass the new settings when they are what changed, or
+   *  null when they leave nothing to do, so that nothing follows. Starts nothing
+   *  when no pass is running. */
+  supersede(latest?: MovarSettings | null): void;
   /** Stop: whatever is running is out of date, and nothing runs until
    *  {@link resume}. Returns false when already standing down. */
   standDown(): boolean;
@@ -70,7 +71,8 @@ export function createApplyPass(body: ApplyPassBody): ApplyPass {
     run,
     supersede(latest) {
       epoch += 1;
-      if (running) followUp = latest ?? followUp ?? running;
+      if (latest === null) followUp = null;
+      else if (running) followUp = latest ?? followUp ?? running;
     },
     standDown() {
       if (isStandingDown) return false;

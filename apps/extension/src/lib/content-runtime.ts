@@ -36,6 +36,7 @@ import { clearAttempt, getAttemptedUrls, isAttemptedUrl, markAttempt } from './l
 import { clearPickerChoice, getPickerChoice, recordPickerChoice } from './session-choice';
 import { createSettingsWriter, onSettingsChange } from './settings';
 import {
+  isOffBySettings,
   LIVE_REASONS,
   onStandDownChange,
   readStandDown,
@@ -552,10 +553,22 @@ const TIER7_TIMEOUT_MS = 150;
  *  the franc-free barrel plus the messaging bridge. */
 const TIER7_ENGINES = [chromeAiEngine, backgroundFrancEngine];
 
+/** How often WXT looks at the address where the browser has no Navigation API
+ *  (Firefox before 147, Safari before 26.2). Mirrors its location watcher. */
+const ADDRESS_POLL_MS = 1000;
+
 /** Every pass over this page, one at a time. Whether a pass may start, waits, is
  *  out of date or runs again is decided in `lib/apply-pass.ts`; the listeners
  *  below only tell it what happened. */
-const applyPass = createApplyPass(async (settings, isCurrent) => {
+const applyPass = createApplyPass(async (settings, isLatest) => {
+  // Compare the address too, not only wait to be told of a change: a poll can
+  // report it long after detection has answered.
+  const startHref = location.href;
+  const address = { hasMoved: false };
+  const isCurrent: IsCurrent = () => {
+    if (location.href !== startHref) address.hasMoved = true;
+    return isLatest() && !address.hasMoved;
+  };
   currentDetectionEngine = null;
   try {
     return await applyOnceInner(settings, isCurrent);
@@ -564,6 +577,14 @@ const applyPass = createApplyPass(async (settings, isCurrent) => {
     // Concealment for this tick has settled — push the current summary so the
     // toolbar icon tracks it (deduped; a no-op when unchanged).
     notifyHiddenChanged();
+    // Dropped because the address moved: the poll that reports the move brings the
+    // next pass. It reports nothing when the address is back by then, and this page
+    // would be left without one.
+    if (address.hasMoved && isLatest()) {
+      setTimeout(() => {
+        if (isLatest()) void applyPass.run(settings);
+      }, ADDRESS_POLL_MS);
+    }
   }
 });
 
@@ -640,7 +661,9 @@ async function applyContentCapabilities(
   // Announce a rolled-up "Movar hid content here" to assistive tech when this
   // pass concealed something new. Debounced in live-region.ts so an
   // infinite-scroll feed's burst of conceal passes collapses to one message.
-  if (corrections.length > 0) announce(getContentMessages().liveRegion.concealed);
+  // Not from an overtaken pass: it would talk over "Show everything", or bring the
+  // region back after a pause.
+  if (corrections.length > 0 && isCurrent()) announce(getContentMessages().liveRegion.concealed);
   revokePresenterWhenUnneeded(needs);
 }
 
@@ -863,7 +886,9 @@ function installSettingsListener(live: LiveSettings): void {
   onSettingsChange((next) => {
     // Also when the reaction below asks for no new pass: the one this overtakes,
     // if any, is dropped and has to be followed by one with the new settings.
-    applyPass.supersede(next);
+    // Unless those settings turn Movar off here: then nothing follows.
+    const isOff = isOffBySettings(next, location.hostname);
+    applyPass.supersede(isOff ? null : next);
     const previous = live.current;
     live.current = next;
 
@@ -876,7 +901,10 @@ function installSettingsListener(live: LiveSettings): void {
     } else if (localeChanged && activePresenter) {
       void activePresenter.setLocale(resolveLocale(next.uiLanguage, browserUiLang));
     }
-    if (reaction.apply) void applyOnce(next);
+    // The supersede above also silenced a retry the last pass left armed, and only
+    // another pass can arm it again.
+    const isRetryArmed = emptyRetryDeps.pending.href === location.href;
+    if (!isOff && (reaction.apply || isRetryArmed)) void applyOnce(next);
   });
 }
 

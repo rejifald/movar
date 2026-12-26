@@ -1306,17 +1306,20 @@ posts a message and resolves at once (entry 11).
 1. One owner decides whether a pass may start, waits, is out of date or runs again:
    `lib/apply-pass.ts`. Listeners report what happened (`run`, `supersede`, `standDown`,
    `resume`). It always follows a superseded pass with a new one, on the latest settings it
-   was given, unless Movar stands down. "Show everything" needs no exception: the pass that
+   was given, unless Movar stands down or those settings turn it off here. "Show everything" needs no exception: the pass that
    follows sees the override and does nothing.
 2. A pass gets `isCurrent`. Ask it after every wait and before the first effect. One check
-   covers everything up to the next real wait.
+   covers everything up to the next real wait. It also compares the address with the one the
+   pass started on, because the event that reports a change can be late: where the browser has
+   no Navigation API, WXT looks at the address only once a second.
 3. Put the wait before the bookkeeping. The retry waits for the worker, checks, and only
    then marks the loop guard and navigates; a mark left by a retry that never navigated
    would block it for the rest of the tab's life.
 4. When an outdated pass cleans up, it undoes only what it made itself. What an earlier pass
    left on the page is still in use.
 5. In tests, hold the reply, let the event land, then release the reply. Assert both halves:
-   the old pass did nothing, and the page ends up right without another event.
+   the old pass did nothing, and the page ends up right without another event. For a route
+   change, also move the address without delivering the event.
 
 **Instances.**
 

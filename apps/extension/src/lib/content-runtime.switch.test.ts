@@ -383,6 +383,78 @@ describe('a pass overtaken during text detection', () => {
     expect(getAttemptedUrls()).toEqual([]);
   });
 
+  // Without the Navigation API, WXT polls the address once a second, so the
+  // event can land long after the detection that ran across the change.
+  it.each(['ru', 'uk'])(
+    'does nothing to an address that changed before anyone said so (verdict: %s)',
+    async (verdict) => {
+      const loc = stubLocation(page);
+      const earlier = 'https://shop.example/ru/catalog';
+      markAttempt(earlier);
+      const detection = holdDetection();
+
+      const pass = h.runtime.applyOnce(ukFirst);
+      await detection.asked(1);
+      const next = 'https://shop.example/about';
+      loc.href = next;
+      loc.pathname = '/about';
+      detection.answer(verdict);
+
+      expect(await pass).toBe(false);
+      expect(loc.replace).not.toHaveBeenCalled();
+      expect(getAttemptedUrls()).toEqual([earlier]);
+      expect(h.runtime.getHiddenSummary().pageLang).toBeNull();
+
+      // The poll catches up, and the new address gets a pass of its own.
+      h.runtime.handleLocationChange({ current: ukFirst }, new URL(next), new URL(page));
+      await detection.asked(2);
+      detection.answer('ru');
+      await vi.waitFor(() => {
+        expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://shop.example/uk/catalog');
+      });
+    },
+  );
+
+  it('judges the page again when the address was away only between two looks', async () => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    loc.href = 'https://shop.example/about';
+    detection.answer('ru');
+    expect(await pass).toBe(false);
+    // Back before the poll: it sees the address it knew and reports nothing.
+    loc.href = page;
+
+    await vi.waitFor(async () => detection.asked(2), { timeout: 3000 });
+    detection.answer('ru');
+    await vi.waitFor(() => {
+      expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://shop.example/uk/catalog');
+    });
+  });
+
+  it.each([
+    ['turn Movar off', { enabled: false }],
+    ['exempt this site', { allowlist: ['shop.example'] }],
+  ])('is followed by nothing when the new settings %s', async (_what, change) => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+    h.runtime.installSettingsListener({ current: ukFirst });
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    // The new priority would ask for a pass by itself, hiding being switched on.
+    const next = { ...ukFirst, contentModification: true, priority: ['en'], ...change };
+    void fakeBrowser.storage.onChanged.trigger({ settings: { newValue: next } }, 'sync');
+    detection.answer('ru');
+
+    expect(await pass).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await detection.asked(1);
+    expect(loc.replace).not.toHaveBeenCalled();
+  });
+
   it('switches to the new first language when the priority changes, with hiding off', async () => {
     const loc = stubLocation(page);
     const detection = holdDetection();
@@ -402,5 +474,51 @@ describe('a pass overtaken during text detection', () => {
     await vi.waitFor(() => {
       expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://shop.example/en/catalog');
     });
+  });
+});
+
+describe('a pass overtaken while it hides content', () => {
+  it('leaves the last word to "Show everything" for screen readers', async () => {
+    document.documentElement.lang = 'uk';
+    const conceal = installConceal();
+    // The picker entries were hidden before the wait, so they are still reported.
+    conceal.applyContentModification.mockImplementation(async () => {
+      await vi.waitFor(() => {
+        expect(h.runtime.getHiddenSummary().userOverride).toBe(true);
+      });
+      return [{ fromLang: 'ru', toLang: 'uk' }];
+    });
+
+    const pass = h.runtime.applyOnce({ ...ukFirst, contentModification: true });
+    await vi.waitFor(() => {
+      expect(conceal.applyContentModification).toHaveBeenCalledOnce();
+    });
+    const announce = vi.spyOn(await import('./live-region'), 'announce');
+    h.runtime.restoreAll();
+    await pass;
+
+    expect(announce.mock.calls).toHaveLength(1);
+  });
+});
+
+describe('an armed empty-results retry', () => {
+  it('survives a settings change that asks for nothing else', async () => {
+    const pinned = 'https://www.google.com/search?q=a&hl=uk&lr=lang_uk';
+    const loc = stubLocation(pinned);
+    document.documentElement.lang = 'uk';
+    document.body.innerHTML = '<div id="search"><div id="rso"></div></div>';
+    recordBackgroundMessages((msg) => correctionSink(msg));
+    h.runtime.installSettingsListener({ current: ukFirst });
+    vi.useFakeTimers();
+
+    expect(await h.runtime.applyOnce(ukFirst)).toBe(false);
+    // An "always skip" entry for another site.
+    void fakeBrowser.storage.onChanged.trigger(
+      { settings: { newValue: { ...ukFirst, allowlist: ['other.example'] } } },
+      'sync',
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://www.google.com/search?q=a&hl=uk');
   });
 });

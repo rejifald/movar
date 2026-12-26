@@ -137,6 +137,19 @@ describe('supersede', () => {
     expect(settingsOf(started)).toEqual([first, second, third]);
   });
 
+  it('follows with nothing when the new settings leave nothing to do', async () => {
+    const { passes, started } = harness();
+    const result = passes.run(first);
+    void passes.run(second);
+    passes.supersede(null);
+    expect(started[0]!.isCurrent()).toBe(false);
+
+    started[0]!.finish();
+    await result;
+
+    expect(settingsOf(started)).toEqual([first]);
+  });
+
   it('starts nothing on an idle page, but puts what a finished pass left behind out of date', async () => {
     const { passes, started } = harness();
     const result = passes.run(first);

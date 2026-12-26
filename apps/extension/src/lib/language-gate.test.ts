@@ -18,6 +18,7 @@ type MockedDeps = {
 
 function makeDeps(over: Partial<MockedDeps> = {}): MockedDeps {
   return {
+    currentUrl: vi.fn(() => location.href),
     hasUserInteracted: vi.fn(() => false),
     isSatisfied: vi.fn(() => false),
     markSatisfied: vi.fn(() => true),
@@ -88,6 +89,18 @@ describe('trySatisfyLanguageGate', () => {
 
     expect(await trySatisfyLanguageGate(deps, pickers, settings)).toBe(true);
     expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not click an option that leads to another site', async () => {
+    const { pickers, uk } = setupGate();
+    uk.href = 'https://other.example/?lang=uk';
+    const clicked = vi.fn();
+    uk.addEventListener('click', clicked);
+    const deps = makeDeps();
+
+    expect(await trySatisfyLanguageGate(deps, pickers, settings)).toBe(false);
+    expect(clicked).not.toHaveBeenCalled();
+    expect(deps.markSatisfied).not.toHaveBeenCalled();
   });
 
   it('logs the correction as blocked → preferred', async () => {
@@ -306,7 +319,9 @@ describe('trySatisfyLanguageGate — tradeport.ua capture (movar#354)', () => {
     // has to tell them apart.
     expect(pickers).toHaveLength(2);
 
-    expect(await trySatisfyLanguageGate(makeDeps(), pickers, settings)).toBe(true);
+    // The capture keeps the live site's absolute links.
+    const deps = makeDeps({ currentUrl: vi.fn(() => 'https://tradeport.ua/') });
+    expect(await trySatisfyLanguageGate(deps, pickers, settings)).toBe(true);
     expect(clicks).toEqual(['Українська']);
   });
 

@@ -273,6 +273,30 @@ describe('tryPickerRedirect', () => {
     }
   });
 
+  it('refuses an anchor that leads to another site', async () => {
+    const deps = makeDeps();
+    expect(
+      await tryPickerRedirect(
+        deps,
+        [picker(anchor('https://other.example/?lang=uk'), 'uk')],
+        'ru',
+        ['uk'],
+      ),
+    ).toBe(false);
+    expect(deps.location.replace).not.toHaveBeenCalled();
+    expect(deps.markAttempt).not.toHaveBeenCalled();
+  });
+
+  it('follows an anchor to the language subdomain of the same site', async () => {
+    const deps = makeDeps();
+    expect(
+      await tryPickerRedirect(deps, [picker(anchor('https://ua.example.com/'), 'uk')], 'ru', [
+        'uk',
+      ]),
+    ).toBe(true);
+    expect(deps.location.replace).toHaveBeenCalledWith('https://ua.example.com/');
+  });
+
   it('still follows a plain http:// anchor picker', async () => {
     const deps = makeDeps();
     expect(

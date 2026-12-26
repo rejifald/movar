@@ -191,6 +191,22 @@ describe('logCorrections send path (content → background)', () => {
     expect(send).toHaveBeenCalledWith({ type: 'movar:logCorrections', events: [e] });
   });
 
+  it('does not send from a private window', async () => {
+    const send = vi.spyOn(browser.runtime, 'sendMessage');
+    const original = Object.getOwnPropertyDescriptor(browser, 'extension');
+    Object.defineProperty(browser, 'extension', {
+      configurable: true,
+      value: { inIncognitoContext: true },
+    });
+    try {
+      await logCorrection(event(Date.now()));
+    } finally {
+      if (original) Object.defineProperty(browser, 'extension', original);
+      else Reflect.deleteProperty(browser, 'extension');
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('does not send for an empty batch', async () => {
     const send = vi.spyOn(browser.runtime, 'sendMessage');
     await logCorrections([]);

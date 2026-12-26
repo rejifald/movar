@@ -1270,3 +1270,70 @@ manifest's `icon_variants`.
   file?
 - Is a state being told apart by colour alone? What will Safari do to it?
 - Was the result looked at in Safari with its window in front?
+
+---
+
+## 17. A result that arrived after a wait is acted on without asking whether it still counts ("overtaken pass")
+
+> _Tags: redirects, language-switch, content-filter, empty-serp, pause, spa_
+
+**Signature.** Movar does something the user has just called off, or does it to the wrong
+page: the tab navigates right after a pause, a snooze or "Show everything", or a page
+reached inside a single-page app is switched by the language of the page before it. The
+quiet twin is the opposite: after a settings change, blocked content stays visible until
+the page itself changes. Both need an event to land inside a wait of 150 ms to a few
+seconds, so they are rare, look random, and pass every test in which nothing happens during
+the wait.
+
+**Blast radius.** Every `await` in the apply pass that lets other events in, followed by a
+navigation, a click, a loop-guard change or a hide: text detection, chunk loading and
+presenter set-up in `lib/content-runtime.ts`, the classifier's round trip in
+`lib/content-conceal.ts`, and the empty-results retry (`lib/empty-results-retry.ts`), which
+runs on a timer after its pass has returned. Awaiting `record(...)` is not such a wait: it
+posts a message and resolves at once (entry 11).
+
+**Root cause.** Two halves, and fixing one exposes the other.
+
+- A check made before a wait says nothing about the moment after it. Meanwhile the user can
+  pause, the settings can change, and the address can become another page's.
+- Dropping the outdated pass is only right if another one follows. Whoever changed the
+  settings may have no reason of its own to ask for a pass (the change concerns another
+  site, or hiding is off), so "drop it" alone turns "acts with the old settings" into "does
+  not act at all" on a page that never changes again.
+
+**Guard.**
+
+1. One owner decides whether a pass may start, waits, is out of date or runs again:
+   `lib/apply-pass.ts`. Listeners report what happened (`run`, `supersede`, `standDown`,
+   `resume`). It always follows a superseded pass with a new one, on the latest settings it
+   was given, unless Movar stands down. "Show everything" needs no exception: the pass that
+   follows sees the override and does nothing.
+2. A pass gets `isCurrent`. Ask it after every wait and before the first effect. One check
+   covers everything up to the next real wait.
+3. Put the wait before the bookkeeping. The retry waits for the worker, checks, and only
+   then marks the loop guard and navigates; a mark left by a retry that never navigated
+   would block it for the rest of the tab's life.
+4. When an outdated pass cleans up, it undoes only what it made itself. What an earlier pass
+   left on the page is still in use.
+5. In tests, hold the reply, let the event land, then release the reply. Assert both halves:
+   the old pass did nothing, and the page ends up right without another event.
+
+**Instances.**
+
+- **A switch after a pause (#669).** `applyOnceInner` waited for text detection and went
+  straight into the switch ladder. The content pass and the retry had their checks; the
+  ladder had none.
+- **The empty-results retry (#669).** It checked, marked both URLs, waited for
+  `movar:suspendGoogleRedirect`, then navigated without looking again.
+- **Content left visible (#669).** An "always skip" entry for another site, saved while the
+  chunks loaded, dropped the pass, and the settings reaction asked for no new one.
+  #288 was the same loss for a language change.
+
+**Review checklist.**
+
+- Does this change add an `await` to the pass? What can land during it, and is `isCurrent`
+  asked before the next effect?
+- Does a timer or a callback outlive the pass that set it? Does it ask too?
+- Where a pass is dropped, what runs instead, and with which settings?
+- Is anything written (a mark, a flag, a latch) before a wait that the action after the wait
+  was supposed to justify?

@@ -9,6 +9,7 @@ import { fakeBrowser } from 'wxt/testing';
 import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import type { CapabilityChunk } from './capabilities';
+import { getAttemptedUrls, markAttempt } from './loop-guard';
 import {
   fakeConcealModule,
   installChunkLoader,
@@ -80,6 +81,39 @@ describe('snooze listener', () => {
       expect(mod.teardownContentModification).toHaveBeenCalledOnce();
     });
 
+    expect(mod.applyContentModification).not.toHaveBeenCalled();
+  });
+});
+
+describe('what a pause or a snooze leaves alone', () => {
+  it.each([
+    ['pause', { 'movar:pausedIndefinitely': true }, { 'movar:pausedIndefinitely': false }],
+    [
+      'snooze',
+      { 'movar:snoozedHosts': { [location.hostname]: Date.now() + 3_600_000 } },
+      { 'movar:snoozedHosts': {} },
+    ],
+  ])('keeps "Show everything" and the loop guard through a %s and its end', async (_, on, off) => {
+    const mod = installConceal();
+    h.runtime.installStandDownListener({ current: hide });
+    await h.runtime.applyOnce(hide);
+    h.runtime.restoreAll();
+    markAttempt('https://example.com/ru/page');
+    mod.applyContentModification.mockClear();
+
+    await fakeBrowser.storage.local.set(on);
+    await vi.waitFor(() => {
+      expect(mod.teardownContentModification).toHaveBeenCalledOnce();
+    });
+    await fakeBrowser.storage.local.set(off);
+    // Starting again tears down only if the end in between was handled.
+    await fakeBrowser.storage.local.set(on);
+    await vi.waitFor(() => {
+      expect(mod.teardownContentModification).toHaveBeenCalledTimes(2);
+    });
+
+    expect(h.runtime.getHiddenSummary().userOverride).toBe(true);
+    expect(getAttemptedUrls()).toEqual(['https://example.com/ru/page']);
     expect(mod.applyContentModification).not.toHaveBeenCalled();
   });
 });

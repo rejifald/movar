@@ -5,7 +5,8 @@
  * ladder's own decisions are unit-tested in language-switch.test.ts; these pin
  * the runtime's bindings to page state.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing';
 import { browser } from 'wxt/browser';
 import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
@@ -13,6 +14,7 @@ import type { CorrectionEvent } from '@movar/events';
 import { getAttemptedUrls, markAttempt } from './loop-guard';
 import { getPickerChoice, recordPickerChoice } from './session-choice';
 import { getCorrectionEvents } from './events';
+import { readStandDown } from './stand-down';
 import {
   correctionSink,
   fakeConcealModule,
@@ -222,5 +224,183 @@ describe('switch side effects', () => {
     } finally {
       document.removeEventListener('click', forward, { capture: true });
     }
+  });
+});
+
+describe('a pass overtaken during text detection', () => {
+  const page = 'https://shop.example/catalog';
+
+  /** Holds every `movar:detectText` reply until the test answers it. */
+  interface HeldDetection {
+    /** Resolves once the runtime has asked `count` times. */
+    asked(count: number): Promise<void>;
+    answer(language: string): void;
+  }
+
+  function holdDetection(): HeldDetection {
+    const waiting: ((language: string) => void)[] = [];
+    let askedCount = 0;
+    recordBackgroundMessages((msg) => {
+      if (msg.type !== 'movar:detectText') return correctionSink(msg);
+      askedCount += 1;
+      return new Promise((resolve) => {
+        waiting.push((language) => {
+          resolve({ language, confidence: 0.9, engine: 'franc' });
+        });
+      });
+    });
+    return {
+      asked: async (count) =>
+        vi.waitFor(() => {
+          expect(askedCount).toBe(count);
+        }),
+      answer: (language) => {
+        waiting.shift()?.(language);
+      },
+    };
+  }
+
+  beforeEach(() => {
+    // The 150 ms budget is a real timer that fake timers don't control. Without
+    // it, a slow machine can't time the detection out before the test answers.
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(new AbortController().signal);
+    // No declared language, so the verdict has to come from the text.
+    pageText.sample.mockReturnValue('Текст сторінки без жодних мовних позначок');
+    document.head.innerHTML = `
+      <link rel="alternate" hreflang="uk" href="https://shop.example/uk/catalog">
+      <link rel="alternate" hreflang="en" href="https://shop.example/en/catalog">`;
+  });
+
+  afterEach(() => {
+    document.head.innerHTML = '';
+  });
+
+  it('switches when nothing overtakes it', async () => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    detection.answer('ru');
+
+    expect(await pass).toBe(true);
+    expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://shop.example/uk/catalog');
+  });
+
+  it.each([
+    ['a pause', { 'movar:pausedIndefinitely': true }],
+    ['a snooze', { 'movar:snoozedHosts': { 'shop.example': Date.now() + 3_600_000 } }],
+  ])('does not switch after %s', async (_what, stored) => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+    h.runtime.installStandDownListener({ current: ukFirst });
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    await fakeBrowser.storage.local.set(stored);
+    // The listener started the same read first, so it has finished by now.
+    await readStandDown();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    detection.answer('ru');
+
+    expect(await pass).toBe(false);
+    expect(loc.replace).not.toHaveBeenCalled();
+    expect(getAttemptedUrls()).toEqual([]);
+  });
+
+  it('does not switch, or detect again, after "Show everything"', async () => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    h.runtime.restoreAll();
+    detection.answer('ru');
+
+    expect(await pass).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await detection.asked(1);
+    expect(loc.replace).not.toHaveBeenCalled();
+    expect(getAttemptedUrls()).toEqual([]);
+  });
+
+  it('does not click a language button after "Show everything"', async () => {
+    // No entry is marked active, so the switcher doesn't give the language away.
+    stubLocation(page);
+    document.head.innerHTML = '';
+    document.body.innerHTML = `
+      <form class="language">
+        <button type="button" name="lang" value="ru">RU</button>
+        <button type="button" name="lang" value="uk" id="uk">UA</button>
+      </form>`;
+    const onClick = vi.fn();
+    document.querySelector('#uk')?.addEventListener('click', onClick);
+    const detection = holdDetection();
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    h.runtime.restoreAll();
+    detection.answer('ru');
+
+    expect(await pass).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('leaves the loop guard armed even when the page turns out to be fine', async () => {
+    stubLocation(page);
+    markAttempt('https://shop.example/ru/catalog');
+    const detection = holdDetection();
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    h.runtime.restoreAll();
+    detection.answer('uk');
+    await pass;
+
+    expect(getAttemptedUrls()).toEqual(['https://shop.example/ru/catalog']);
+  });
+
+  it('judges the new address by its own language after a route change', async () => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    // The site's router lands on another page, and that one is in Ukrainian.
+    const next = 'https://shop.example/about';
+    loc.href = next;
+    loc.pathname = '/about';
+    h.runtime.handleLocationChange({ current: ukFirst }, new URL(next), new URL(page));
+    detection.answer('ru');
+
+    expect(await pass).toBe(false);
+    await detection.asked(2);
+    detection.answer('uk');
+    await vi.waitFor(() => {
+      expect(h.runtime.getHiddenSummary().pageLang).toBe('uk');
+    });
+    expect(loc.replace).not.toHaveBeenCalled();
+    expect(getAttemptedUrls()).toEqual([]);
+  });
+
+  it('switches to the new first language when the priority changes, with hiding off', async () => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+    h.runtime.installSettingsListener({ current: ukFirst });
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    void fakeBrowser.storage.onChanged.trigger(
+      { settings: { newValue: { ...ukFirst, priority: ['en', 'uk'] } } },
+      'sync',
+    );
+    detection.answer('ru');
+
+    expect(await pass).toBe(false);
+    await detection.asked(2);
+    detection.answer('ru');
+    await vi.waitFor(() => {
+      expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://shop.example/en/catalog');
+    });
   });
 });

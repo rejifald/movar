@@ -5,7 +5,8 @@
  *
  * The page shows all its steps at once, and this harness always resolves to the
  * Chromium flow with host access granted (see `fixtures/onboarding.ts`), so the
- * two UI languages are every variant it can reach.
+ * two UI languages are every variant it can reach. The flows phones really show,
+ * Firefox's and Safari's, are fixed at build time and are not checked here (#701).
  */
 import { expect, test } from '../fixtures/extension';
 import { expectNoHorizontalScroll, PHONE_WIDTHS } from '../fixtures/horizontal-scroll';

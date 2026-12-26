@@ -29,6 +29,7 @@ import {
   targetPages,
   tryUrl,
 } from './locator';
+import { quotedUrl } from './quote';
 import { dominantSampleLanguage } from './text-samples';
 import { normalizeBCP47 } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
@@ -375,7 +376,7 @@ export function throughRedirect<Draft extends FindingDraft>(
   return {
     ...draft,
     evidence: [...draft.evidence, { kind: 'redirect-chain', probeId: probe.id }],
-    summary: `${draft.summary} The declared address ${href} redirects to ${locatorText(target) ?? 'that page'}.`,
+    summary: `${draft.summary} The declared address ${quotedUrl(href)} redirects to ${quotedUrl(locatorText(target) ?? 'that page')}.`,
   };
 }
 

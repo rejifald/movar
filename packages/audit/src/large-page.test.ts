@@ -62,6 +62,35 @@ describe('values quoted in a summary', () => {
     for (const finding of findings) expect(finding.summary.length).toBeLessThan(3000);
   });
 
+  it('are truncated in the note about a redirected target', () => {
+    const declared = `https://example.com.ua/${'a'.repeat(20_000)}`;
+    const source = makePage({
+      id: 'source',
+      document: makeDocument({
+        htmlLang: 'uk',
+        alternates: [{ hreflang: 'en', href: declared, source: 'link' }],
+      }),
+    });
+    const target = makePage({
+      id: 'target',
+      url: 'https://example.com.ua/de/',
+      reach: 'declared-target',
+      document: makeDocument({ htmlLang: 'de' }),
+    });
+    const probe = makeProbe({
+      pageId: target.id,
+      url: declared,
+      acceptLanguage: null,
+    });
+    const report = evaluate(networkEvidence([source, target], [probe]), CORE_RULESET);
+    const findings = report.findings.filter(
+      (finding) => finding.rule === 'core/hreflang-target-wrong-language',
+    );
+
+    expect(findings.length).toBeGreaterThan(0);
+    for (const finding of findings) expect(finding.summary.length).toBeLessThan(5000);
+  });
+
   it('are never cut inside a surrogate pair', () => {
     const value = `${'a'.repeat(MAX_QUOTED_CHARS - 1)}😀tail`;
     expect(quoted(value)).toBe(`${'a'.repeat(MAX_QUOTED_CHARS - 1)}…`);

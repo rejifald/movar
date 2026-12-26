@@ -43,6 +43,20 @@ describe('maestro flows', () => {
     }
   });
 
+  // Any tap can report success and change nothing, and every step after it then runs
+  // on the wrong screen. In the setup flows a tap is confirmed inside a `retry`, or
+  // is one that may simply be repeated.
+  for (const file of ['00-enable-extension.yaml', '01-host-app-hide-content.yaml']) {
+    it(`${file}: no tap is made once and trusted`, () => {
+      const trusted = readFlow(file)
+        .split(/^(?=- )/mu)
+        .filter(
+          (step) => step.startsWith('- tapOn:') && !step.includes('retryTapIfNoChange: true'),
+        );
+      expect(trusted).toEqual([]);
+    });
+  }
+
   // A tap on a switch by position can report success and change nothing, and a
   // second one after it did work would switch it back off.
   for (const file of ['00-enable-extension.yaml', '01-host-app-hide-content.yaml']) {

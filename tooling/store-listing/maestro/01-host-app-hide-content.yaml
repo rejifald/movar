@@ -12,12 +12,17 @@ appId: fyi.movar.safari
     centerElement: true
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn:
-    text: ${L_HIDE_CONTENT}
-    retryTapIfNoChange: true
-- extendedWaitUntil:
-    visible: ${L_TOGGLE_LABEL}
-    timeout: 60000
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${L_TOGGLE_LABEL}
+          commands:
+            - tapOn: ${L_HIDE_CONTENT}
+      - extendedWaitUntil:
+          visible: ${L_TOGGLE_LABEL}
+          timeout: 30000
 # Tapped again only while its result is missing, as in 00-enable-extension.yaml.
 - retry:
     maxRetries: 3

@@ -105,9 +105,10 @@ apps/e2e/
                                 #   (popup/popup-crash/options/onboarding/curtain/tooltip/
                                 #   picker/safari-host-app/safari-host-app.sticky-nav/
                                 #   diagnostics/action-icon visuals + structural/behavior)
-    marketing/                  # CI-gated marketing-site specs: full-page visual baselines
-                                #   (pages.ts is the shared page matrix) + a11y-focus,
-                                #   contrast, blog, guide and install-cta behaviour
+    marketing/                  # marketing-site specs. On every PR: a11y-focus, contrast,
+                                #   blog, guide and install-cta behaviour. Before a site
+                                #   deploy only: full-page visual baselines (pages.ts is
+                                #   the shared page matrix)
     live/
       sites/                    # 7 site fixture modules + index.ts + types.ts
       sites.spec.ts             # live four-part contract runner
@@ -135,7 +136,8 @@ nx run e2e:test:fast             # popup.spec.ts popup.behavior.spec.ts options.
 nx run e2e:test:fg               # headed (same specs)
 nx run e2e:test:ui               # Playwright UI mode
 nx run e2e:test:update           # regenerate offline visual baselines
-nx run e2e:test:marketing        # marketing full-page visual suite (builds site + astro preview)
+nx run e2e:test:marketing        # marketing behaviour, focus and contrast (builds site + astro preview)
+nx run e2e:test:marketing:screenshots # marketing full-page visual suite; gates the site deploy, not PRs
 nx run e2e:test:marketing:update # regenerate marketing baselines
 ```
 

@@ -103,7 +103,9 @@ import {
   servingConditions,
 } from '../response-reading';
 import type { PackRule, RuleContext, RuleFamily } from '../rule';
+import { cutListReason, listWasCut } from '../list-cut';
 import { declaredLocator, locatorOf, locatorText, resolveTargetPage } from '../locator';
+import { quoted, quotedList, quotedUrl, quotedUrlList } from '../quote';
 import { findings, notApplicable, pass } from '../rule';
 import { normalizeLanguageCode } from '@movar/lang-detect';
 
@@ -250,15 +252,21 @@ interface UkrainianDeclaration {
 function ukrainianDeclarations(doc: DocumentEvidence): readonly UkrainianDeclaration[] {
   const alternates = doc.alternates
     .filter((alt) => declaredLanguageOf(alt.hreflang) === UK)
-    .map((alt) => ({ href: alt.href, label: `an hreflang="${alt.hreflang}" ${alt.source} entry` }));
+    .map((alt) => ({
+      href: alt.href,
+      label: `an hreflang="${quoted(alt.hreflang)}" ${alt.source} entry`,
+    }));
   const links = doc.links
     .filter((link) => link.hreflang !== undefined && declaredLanguageOf(link.hreflang) === UK)
-    .map((link) => ({ href: link.href, label: `the link at ${link.nodePath}` }));
+    .map((link) => ({ href: link.href, label: `the link at ${quoted(link.nodePath)}` }));
   const options = (doc.picker?.options ?? [])
     .filter((option) => normalizeLanguageCode(option.label) === UK)
     .map((option) => ({ href: option.href, label: `the picker entry "${snippet(option.label)}"` }));
   return [...alternates, ...links, ...options];
 }
+
+/** The lists {@link ukrainianDeclarations} reads. */
+const UKRAINIAN_CARRIERS = ['alternates', 'links', 'pickerOptions'] as const;
 
 /** A declaration as a report names it: its target, or the entry when it has none. */
 function declarationName(page: PageEvidence, { href, label }: UkrainianDeclaration): string {
@@ -281,7 +289,7 @@ function uncheckedDeclarationInfo(
     evidence: [pageRef(page)],
     summary:
       'This page declares a Ukrainian version that this run did not collect, so it was not ' +
-      `checked. Credited on the declaration alone: ${[...names].join(', ')}.`,
+      `checked. Credited on the declaration alone: ${quotedUrlList(names)}.`,
   };
 }
 
@@ -303,10 +311,7 @@ function isDigitsOfLength(token: string, length: number): boolean {
 
 /** A short, report-safe excerpt of a text node — never the whole sampled string. */
 function snippet(text: string): string {
-  const trimmed = text.trim();
-  return trimmed.length > SIGNAL_DETAIL_MAX_LENGTH
-    ? `${trimmed.slice(0, SIGNAL_DETAIL_MAX_LENGTH)}…`
-    : trimmed;
+  return quoted(text.trim(), SIGNAL_DETAIL_MAX_LENGTH);
 }
 
 // --- market determination ----------------------------------------------------
@@ -462,7 +467,7 @@ const SIGNAL_LABEL: Readonly<Record<MarketSignalKind, string>> = {
 const ALL_SIGNAL_LABELS = Object.values(SIGNAL_LABEL).join(', ');
 
 function describeSignal(signal: MarketSignal): string {
-  return `${SIGNAL_LABEL[signal.kind]} ("${signal.detail}")`;
+  return `${SIGNAL_LABEL[signal.kind]} ("${quotedUrl(signal.detail)}")`;
 }
 
 function marketDeterminationSummary(signals: readonly MarketSignal[]): string {
@@ -484,13 +489,15 @@ const marketDetermination: PackRule<'page'> = {
     const nodeEvidence = signals
       .filter(hasNodePath)
       .map((signal) => nodeRef(ctx.page, signal.nodePath));
-    return findings({
-      grounding: DECLARED,
-      verdict: INFO,
-      subject: subjectOf(ctx.page),
-      evidence: [pageRef(ctx.page), ...nodeEvidence],
-      summary: marketDeterminationSummary(signals),
-    });
+    return findings([
+      {
+        grounding: DECLARED,
+        verdict: INFO,
+        subject: subjectOf(ctx.page),
+        evidence: [pageRef(ctx.page), ...nodeEvidence],
+        summary: marketDeterminationSummary(signals),
+      },
+    ]);
   },
 };
 
@@ -513,9 +520,14 @@ const stateLanguageAbsent: PackRule<'page'> = {
         ({ href }) =>
           href !== null && ukrainianTarget(ctx.pages, ctx.probes, ctx.page, href) !== null,
       );
-      return collected ? pass() : findings(uncheckedDeclarationInfo(ctx.page, declarations));
+      return collected ? pass() : findings([uncheckedDeclarationInfo(ctx.page, declarations)]);
     }
-    return findings(
+    if (UKRAINIAN_CARRIERS.some((list) => listWasCut(ctx.page, list))) {
+      return notApplicable(
+        "the collector kept only part of this page's links, alternates or picker entries, so no Ukrainian version can be called undeclared",
+      );
+    }
+    return findings([
       notDefaultUkrainianFail(
         ctx.page,
         ctx.probes,
@@ -523,7 +535,7 @@ const stateLanguageAbsent: PackRule<'page'> = {
           `alternate, picker option, or link target — and the page itself does not serve Ukrainian by ` +
           `default. ${UA_DEFAULT_LOADING_CLAUSE}.`,
       ),
-    );
+    ]);
   },
 };
 
@@ -540,31 +552,35 @@ const stateLanguageNotDefault: PackRule<'page'> = {
   run(ctx) {
     const inapplicable = defaultLoadingInapplicable(ctx);
     if (inapplicable !== null) return notApplicable(inapplicable);
-    if (ukrainianDeclarations(ctx.page.document).length === 0) return notApplicable(NO_UK_DECLARED);
+    if (ukrainianDeclarations(ctx.page.document).length === 0) {
+      return notApplicable(cutListReason([ctx.page], UKRAINIAN_CARRIERS) ?? NO_UK_DECLARED);
+    }
 
     const served = servedLanguage(ctx.page, ctx.classify);
     if (served === null) return notApplicable(NO_DEFAULT_LANGUAGE_DETERMINABLE);
     if (served.language === UK) return pass();
     if (served.via === DECLARED) {
-      return findings(
+      return findings([
         notDefaultUkrainianFail(
           ctx.page,
           ctx.probes,
-          `The page declares a Ukrainian version, but <html lang="${served.tag}"> is what loads by default. ${UA_DEFAULT_LOADING_CLAUSE}.`,
+          `The page declares a Ukrainian version, but <html lang="${quoted(served.tag)}"> is what loads by default. ${UA_DEFAULT_LOADING_CLAUSE}.`,
         ),
-      );
+      ]);
     }
-    return findings({
-      grounding: DECLARED,
-      verdict: FAIL,
-      via: served.via,
-      denominator: served.denominator,
-      subject: subjectOf(ctx.page),
-      evidence: [pageRef(ctx.page)],
-      summary:
-        `The page declares a Ukrainian version, but its default text classifies as ${served.language} ` +
-        `(${served.denominator.matched} of ${served.denominator.examined} text nodes) rather than Ukrainian. ${UA_DEFAULT_LOADING_CLAUSE}.`,
-    });
+    return findings([
+      {
+        grounding: DECLARED,
+        verdict: FAIL,
+        via: served.via,
+        denominator: served.denominator,
+        subject: subjectOf(ctx.page),
+        evidence: [pageRef(ctx.page)],
+        summary:
+          `The page declares a Ukrainian version, but its default text classifies as ${quoted(served.language)} ` +
+          `(${served.denominator.matched} of ${served.denominator.examined} text nodes) rather than Ukrainian. ${UA_DEFAULT_LOADING_CLAUSE}.`,
+      },
+    ]);
   },
 };
 
@@ -604,7 +620,7 @@ function vantageLabel(vantage: Vantage): string {
 function describeVantageSplit(readings: readonly DeclaredReading[]): string {
   const parts = readings.map(
     ({ probe, declared }) =>
-      `${vantageLabel(probe.vantage)} received a page declaring ${declared.language} by default`,
+      `${vantageLabel(probe.vantage)} received a page declaring ${quoted(declared.language)} by default`,
   );
   return `${parts.join('; ')}. ${UA_DEFAULT_LOADING_CLAUSE}.`;
 }
@@ -649,7 +665,7 @@ const stateLanguageNotDefaultByIp: PackRule<'site'> = {
     const drafts = comparable.flatMap(
       ([url, readings]) => vantageSplitFinding(url, readings) ?? [],
     );
-    return drafts.length > 0 ? findings(...drafts) : pass();
+    return drafts.length > 0 ? findings(drafts) : pass();
   },
 };
 
@@ -933,10 +949,27 @@ function creditedCoverageInfo(
     evidence: coverage.creditedPages.map((page) => pageRef(page)),
     summary:
       `This run did not collect the Ukrainian version that ${coverage.credited} page(s) declare, ` +
-      `so it was not checked. The version count against ${languages.join(', ')} passes only by ` +
-      `crediting these declared targets: ${coverage.creditedHrefs.join(', ')}.`,
+      `so it was not checked. The version count against ${quotedList(languages)} passes only by ` +
+      `crediting these declared targets: ${quotedUrlList(coverage.creditedHrefs)}.`,
   };
 }
+
+/** The count half's `info` when it could not be measured at all. */
+function countNotMeasuredInfo(cutPages: readonly PageEvidence[]): FindingDraft {
+  return {
+    grounding: DECLARED,
+    verdict: INFO,
+    subject: {},
+    evidence: cutPages.slice(0, MAX_CITED_CUT_PAGES).map((page) => pageRef(page)),
+    summary:
+      `Version counts were not measured: the collector kept only part of the hreflang alternates ` +
+      `on ${cutPages.length} page(s), so versions could not be told apart. ` +
+      `${UA_VOLUME_PARITY_CLAUSE}; the site was not assessed against that requirement by count.`,
+  };
+}
+
+/** Evidence bound for {@link countNotMeasuredInfo}; its count stays exact. */
+const MAX_CITED_CUT_PAGES = 5;
 
 /** Sitewide: does the state-language version cover fewer of the collected versions than some other language? */
 function versionCountFindings(
@@ -948,6 +981,10 @@ function versionCountFindings(
   const coverage = ukrainianCoverage(pages, probes);
   const drafts: FindingDraft[] = [];
   const passedOnCredit: string[] = [];
+  // A cut alternates list merges and credits less than the page declares, which
+  // would overstate every other language: no count is compared then.
+  const cutPages = pages.filter((page) => listWasCut(page, 'alternates'));
+  if (cutPages.length > 0) return [countNotMeasuredInfo(cutPages)];
   for (const [language, count] of counts) {
     if (coverage.total >= count) {
       if (coverage.served < count) passedOnCredit.push(language);
@@ -964,7 +1001,7 @@ function versionCountFindings(
         })
         .map((page) => pageRef(page)),
       summary:
-        `The ${pages.length} collected pages resolve to ${count} version(s) declaring ${language} — pages ` +
+        `The ${pages.length} collected pages resolve to ${count} version(s) declaring ${quoted(language)} — pages ` +
         `joined by an hreflang alternate, or sharing one location, counted once — against ` +
         `${describeUkrainianCoverage(coverage)}. ${UA_VOLUME_PARITY_CLAUSE}.`,
     });
@@ -1045,8 +1082,8 @@ function volumeFindingForPair(
   counterpart: PageEvidence,
   otherLanguage: string,
 ): FindingDraft | null {
-  const ukLocator = locatorText(ukPage) ?? 'the Ukrainian page';
-  const otherLocator = locatorText(counterpart) ?? 'its counterpart';
+  const ukLocator = quotedUrl(locatorText(ukPage) ?? 'the Ukrainian page');
+  const otherLocator = quotedUrl(locatorText(counterpart) ?? 'its counterpart');
 
   // The sampling cap first: two sampled sums are only each other's units when
   // neither sample was truncated. A truncated pair is silently comparable in
@@ -1066,7 +1103,7 @@ function volumeFindingForPair(
       subject: subjectOf(ukPage),
       evidence: [pageRef(ukPage), pageRef(counterpart)],
       summary:
-        `Content volume was not measured between ${ukLocator} and its ${otherLanguage} counterpart ` +
+        `Content volume was not measured between ${ukLocator} and its ${quoted(otherLanguage)} counterpart ` +
         `at ${otherLocator}: the collector's text-sampling cap truncated ${truncated.join(' and ')}, ` +
         `so comparing their sampled character counts would measure that cap rather than these pages. ` +
         `${UA_VOLUME_PARITY_CLAUSE}; this pair was not assessed against that requirement.`,
@@ -1086,7 +1123,7 @@ function volumeFindingForPair(
     evidence: [pageRef(ukPage), pageRef(counterpart)],
     summary:
       `${ukLocator} carries ${ukVolume} sampled content characters against ${otherVolume} for its ` +
-      `${otherLanguage} counterpart at ${otherLocator} (${percent}% less). ${UA_VOLUME_PARITY_CLAUSE}.`,
+      `${quoted(otherLanguage)} counterpart at ${otherLocator} (${percent}% less). ${UA_VOLUME_PARITY_CLAUSE}.`,
   };
 }
 
@@ -1121,7 +1158,7 @@ const stateLanguageVersionLesser: PackRule<'site'> = {
       ...versionCountFindings(ctx.pages, ctx.probes),
       ...volumePairFindings(ctx.pages, ctx.probes),
     ];
-    return drafts.length > 0 ? findings(...drafts) : pass();
+    return drafts.length > 0 ? findings(drafts) : pass();
   },
 };
 
@@ -1187,11 +1224,11 @@ const stateLanguageInterfaceElements: PackRule<'page'> = {
       subject: subjectOf(ctx.page, node.nodePath),
       evidence: [nodeRef(ctx.page, node.nodePath)],
       summary:
-        `The page declares Ukrainian (<html lang="${declared.tag}">), but its ${node.region ?? 'interface chrome'} ` +
-        `explicitly declares lang="${rawLang}" — the interface chrome does not match the page's own ` +
+        `The page declares Ukrainian (<html lang="${quoted(declared.tag)}">), but its ${node.region ?? 'interface chrome'} ` +
+        `explicitly declares lang="${quoted(rawLang)}" — the interface chrome does not match the page's own ` +
         `Ukrainian declaration (${UA_SERVICE_OBLIGATION_CLAUSE}).`,
     }));
-    return findings(...drafts);
+    return findings(drafts);
   },
 };
 

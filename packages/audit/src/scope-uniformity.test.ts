@@ -369,7 +369,7 @@ describe('finding scope uniformity', () => {
       grounding: 'declared',
       scope: 'site',
       run: () =>
-        findings(
+        findings([
           {
             grounding: 'declared',
             verdict: 'fail',
@@ -385,7 +385,7 @@ describe('finding scope uniformity', () => {
             evidence: [],
             summary: 'and this one names the site.',
           },
-        ),
+        ]),
     };
     const ruleset = createRuleset({
       id: 'mixed',

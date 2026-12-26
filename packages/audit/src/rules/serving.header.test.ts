@@ -390,3 +390,54 @@ describe('core/serving-header-partial', () => {
     expect(finding?.summary).toMatch(/answered in uk/);
   });
 });
+
+describe('a response the collector did not read', () => {
+  it('is not reported as declaring no page language', () => {
+    const probe = makeProbe({ acceptLanguage: null, pageId: 'none', bodyTruncated: true });
+    const [finding] = resultFor(
+      'core/serving-default-language',
+      networkEvidence([], [probe]),
+    ).findings;
+
+    expect(finding?.summary).toContain('over the 4 MiB');
+    expect(finding?.summary).not.toContain('declares no page language');
+  });
+
+  it('is reported as a destination that was not requested, when it was refused', () => {
+    const probe = makeProbe({
+      acceptLanguage: null,
+      pageId: 'none',
+      refused: 'non-public-address',
+    });
+    const [finding] = resultFor(
+      'core/serving-default-language',
+      networkEvidence([], [probe]),
+    ).findings;
+
+    expect(finding?.summary).toContain('a destination the collector does not request');
+  });
+});
+
+describe('core/serving-declared-never-served with an unread response in the leg', () => {
+  const RULE = 'core/serving-declared-never-served';
+  const ruAnsweredInUk = probeFor('probe-ru', 'ru', 'page-ru');
+
+  it('fails when the no-preference response was read', () => {
+    const evidence = networkEvidence(
+      [response('page-default', 'uk'), response('page-ru', 'uk')],
+      [probeFor('probe-default', null, 'page-default'), ruAnsweredInUk],
+    );
+    expect(resultFor(RULE, evidence).verdict).toBe('fail');
+  });
+
+  it.each([
+    ['its redirect chain was abandoned', { redirectChainTruncated: true }],
+    ['it was refused', { refused: 'non-public-address' }],
+  ] as const)('cannot say "never" when %s', (_case, overrides) => {
+    const evidence = networkEvidence(
+      [response('page-ru', 'uk')],
+      [probeFor('probe-default', null, 'page-missing', overrides), ruAnsweredInUk],
+    );
+    expect(resultFor(RULE, evidence).verdict).toBe('not-applicable');
+  });
+});

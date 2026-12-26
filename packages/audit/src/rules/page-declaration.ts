@@ -33,6 +33,7 @@ import {
 import type { FindingDraft, GroundedFindingDraft } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import { locatorText } from '../locator';
+import { quoted, quotedList } from '../quote';
 import type { CoreRule, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import { urlLanguageMarker } from '../url-language';
@@ -82,16 +83,18 @@ const langMissing: CoreRule<'page'> = {
   run(ctx) {
     const { htmlLang } = ctx.page.document;
     if (presentLang(htmlLang) !== null) return pass();
-    return findings({
-      grounding: DECLARED,
-      verdict: FAIL,
-      subject: subjectOf(ctx.page),
-      evidence: [pageRef(ctx.page)],
-      summary:
-        htmlLang === null
-          ? 'The <html> element carries no lang attribute, so nothing declares the page language (WCAG 2.1 SC 3.1.1).'
-          : 'The <html> element carries an empty lang attribute, so nothing declares the page language (WCAG 2.1 SC 3.1.1).',
-    });
+    return findings([
+      {
+        grounding: DECLARED,
+        verdict: FAIL,
+        subject: subjectOf(ctx.page),
+        evidence: [pageRef(ctx.page)],
+        summary:
+          htmlLang === null
+            ? 'The <html> element carries no lang attribute, so nothing declares the page language (WCAG 2.1 SC 3.1.1).'
+            : 'The <html> element carries an empty lang attribute, so nothing declares the page language (WCAG 2.1 SC 3.1.1).',
+      },
+    ]);
   },
 };
 
@@ -105,13 +108,15 @@ const langMalformed: CoreRule<'page'> = {
     const tag = presentLang(ctx.page.document.htmlLang);
     if (tag === null) return notApplicable(NO_LANG);
     if (isWellFormedBCP47(tag)) return pass();
-    return findings({
-      grounding: DECLARED,
-      verdict: FAIL,
-      subject: subjectOf(ctx.page),
-      evidence: [pageRef(ctx.page)],
-      summary: `<html lang="${tag}"> is not a well-formed BCP-47 language tag, so user agents cannot resolve the page language (WCAG 2.1 SC 3.1.1).`,
-    });
+    return findings([
+      {
+        grounding: DECLARED,
+        verdict: FAIL,
+        subject: subjectOf(ctx.page),
+        evidence: [pageRef(ctx.page)],
+        summary: `<html lang="${quoted(tag)}"> is not a well-formed BCP-47 language tag, so user agents cannot resolve the page language (WCAG 2.1 SC 3.1.1).`,
+      },
+    ]);
   },
 };
 
@@ -131,13 +136,15 @@ const langContradictsUrl: CoreRule<'page'> = {
     if (marker === null) return notApplicable('the URL carries no language marker');
     const declared = declaredLanguageOf(tag);
     if (declared === marker.language) return pass();
-    return findings({
-      grounding: DECLARED,
-      verdict: FAIL,
-      subject: subjectOf(ctx.page),
-      evidence: [pageRef(ctx.page)],
-      summary: `The ${marker.source} marker "${marker.token}" declares ${marker.language}, but <html lang="${tag}"> declares ${declared}. The page contradicts its own URL.`,
-    });
+    return findings([
+      {
+        grounding: DECLARED,
+        verdict: FAIL,
+        subject: subjectOf(ctx.page),
+        evidence: [pageRef(ctx.page)],
+        summary: `The ${marker.source} marker "${marker.token}" declares ${marker.language}, but <html lang="${quoted(tag)}"> declares ${quoted(declared)}. The page contradicts its own URL.`,
+      },
+    ]);
   },
 };
 
@@ -160,18 +167,20 @@ const langContradictsPicker: CoreRule<'page'> = {
     const active = normalizeLanguageCode(label);
     if (active === null) {
       return notApplicable(
-        `the picker's active entry ("${label}") is not a language Movar recognises`,
+        `the picker's active entry ("${quoted(label)}") is not a language Movar recognises`,
       );
     }
     const declared = declaredLanguageOf(tag);
     if (declared === active) return pass();
-    return findings({
-      grounding: DECLARED,
-      verdict: FAIL,
-      subject: subjectOf(ctx.page, picker.nodePath),
-      evidence: [pageRef(ctx.page), nodeRef(ctx.page, picker.nodePath)],
-      summary: `The language picker marks "${label}" (${active}) as the active entry, but <html lang="${tag}"> declares ${declared}. The page contradicts its own switcher.`,
-    });
+    return findings([
+      {
+        grounding: DECLARED,
+        verdict: FAIL,
+        subject: subjectOf(ctx.page, picker.nodePath),
+        evidence: [pageRef(ctx.page), nodeRef(ctx.page, picker.nodePath)],
+        summary: `The language picker marks "${quoted(label)}" (${active}) as the active entry, but <html lang="${quoted(tag)}"> declares ${quoted(declared)}. The page contradicts its own switcher.`,
+      },
+    ]);
   },
 };
 
@@ -209,6 +218,7 @@ function headContradictionRule(
     title,
     capabilities: STATIC_ONLY,
     grounding: DECLARED,
+    reads: ['headDeclarations'],
     scope: PAGE,
     run(ctx) {
       const guard = declaredTag(ctx.page);
@@ -229,10 +239,10 @@ function headContradictionRule(
             evidence: [pageRef(ctx.page), ...headEvidenceRefs(ctx.page, declaration)],
             // `contradicts` already established a non-empty language list, so
             // the join always names at least one.
-            summary: `${headCarrierLabel(declaration)} declares ${headDeclarationLanguages(declaration).join(', ')} ("${declaration.value.trim()}"), but <html lang="${tag}"> declares ${declared}. The page contradicts its own head.`,
+            summary: `${headCarrierLabel(declaration)} declares ${quotedList(headDeclarationLanguages(declaration))} ("${quoted(declaration.value.trim())}"), but <html lang="${quoted(tag)}"> declares ${quoted(declared)}. The page contradicts its own head.`,
           }),
         );
-      return drafts.length === 0 ? pass() : findings(...drafts);
+      return drafts.length === 0 ? pass() : findings(drafts);
     },
   };
 }
@@ -281,6 +291,7 @@ const ogLocaleMalformed: CoreRule<'page'> = {
   title: 'og:locale is not a well-formed ll_CC Open Graph locale',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['headDeclarations'],
   scope: PAGE,
   run(ctx) {
     if (ctx.page.document.head === undefined) return notApplicable(NO_HEAD);
@@ -299,9 +310,9 @@ const ogLocaleMalformed: CoreRule<'page'> = {
       verdict: WARN,
       subject: subjectOf(ctx.page, declaration.nodePath),
       evidence: [pageRef(ctx.page), ...headEvidenceRefs(ctx.page, declaration)],
-      summary: `${headCarrierLabel(declaration)} carries "${declaration.value.trim()}", which is not Open Graph's language_TERRITORY form (e.g. uk_UA), so a scraper that cannot parse it falls back to its own default locale.`,
+      summary: `${headCarrierLabel(declaration)} carries "${quoted(declaration.value.trim())}", which is not Open Graph's language_TERRITORY form (e.g. uk_UA), so a scraper that cannot parse it falls back to its own default locale.`,
     }));
-    return findings(...drafts);
+    return findings(drafts);
   },
 };
 
@@ -405,7 +416,7 @@ function unmarkedPartDraft(
     verdict: unmarkedPartVerdict(passage),
     subject: subjectOf(page, nodePath),
     evidence: [pageRef(page), nodeRef(page, nodePath)],
-    summary: `This passage classified ${passage.sample.verdict.language} while the language declared for it is ${passage.declared}, so the passage's own language is not declared (WCAG 2.1 SC 3.1.2); ${denominator.matched} of ${denominator.examined} text nodes on this page classified against the language declared for them.`,
+    summary: `This passage classified ${passage.sample.verdict.language} while the language declared for it is ${quoted(passage.declared)}, so the passage's own language is not declared (WCAG 2.1 SC 3.1.2); ${denominator.matched} of ${denominator.examined} text nodes on this page classified against the language declared for them.`,
     denominator,
   };
 }
@@ -437,7 +448,7 @@ const langPartUnmarked: CoreRule<'page'> = {
     const { tag } = guard;
     if (classifiablePageLanguage(tag) === null) {
       return notApplicable(
-        `Movar ships no detection profile for the declared language "${tag}", so a passage cannot be classified against it`,
+        `Movar ships no detection profile for the declared language "${quoted(tag)}", so a passage cannot be classified against it`,
       );
     }
     const classified = classifySamples(ctx.classify, ctx.page.document.textNodes);
@@ -450,7 +461,7 @@ const langPartUnmarked: CoreRule<'page'> = {
     const drafts = [...decisive, ...rest]
       .slice(0, MAX_CITED_PASSAGES)
       .map((passage) => unmarkedPartDraft(ctx.page, passage, unmarked.length));
-    return findings(...drafts);
+    return findings(drafts);
   },
 };
 
@@ -470,6 +481,7 @@ const langPartMalformed: CoreRule<'page'> = {
   title: "An element's lang is not a well-formed BCP-47 tag",
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['langAttributes'],
   scope: PAGE,
   run(ctx) {
     const malformed = malformedLangAttributes(ctx.page.document.langAttributes);
@@ -479,9 +491,9 @@ const langPartMalformed: CoreRule<'page'> = {
       verdict: FAIL,
       subject: subjectOf(ctx.page, attribute.nodePath),
       evidence: [nodeRef(ctx.page, attribute.nodePath)],
-      summary: `lang="${attribute.value}" is not a well-formed BCP-47 language tag, so the passage's language cannot be resolved (WCAG 2.1 SC 3.1.2).`,
+      summary: `lang="${quoted(attribute.value)}" is not a well-formed BCP-47 language tag, so the passage's language cannot be resolved (WCAG 2.1 SC 3.1.2).`,
     }));
-    return findings(...drafts);
+    return findings(drafts);
   },
 };
 

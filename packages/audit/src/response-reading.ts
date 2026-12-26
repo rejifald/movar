@@ -29,6 +29,7 @@ import {
   targetPages,
   tryUrl,
 } from './locator';
+import { quotedUrl } from './quote';
 import { dominantSampleLanguage } from './text-samples';
 import { normalizeBCP47 } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
@@ -277,6 +278,45 @@ export function probesBehindLink(
 }
 
 /**
+ * Did the collector leave what a declared href serves unread? A destination it
+ * refused as non-public, a body over its size ceiling, a redirect chain it
+ * stopped following, or a target past its cap. None of those says the target is
+ * unreachable.
+ */
+export function targetLeftUnread(
+  source: EvidenceSource,
+  from: PageEvidence,
+  href: string,
+): boolean {
+  if (source.kind !== 'network') return false;
+  const asked = probesBehindLink(source.probes, from, href);
+  if (asked.length === 0) return source.declaredTargetsCut !== undefined;
+  return asked.some(
+    (probe) =>
+      probe.refused === 'non-public-address' ||
+      probe.bodyTruncated === true ||
+      probe.redirectChainTruncated === true,
+  );
+}
+
+/**
+ * {@link targetLeftUnread}, or never requested by a run that set out to follow
+ * targets: one that records no `robots.txt` posture requests none by design,
+ * and a bundle that does not record its requested URLs is judged as before.
+ *
+ * For a rule about to pass, not for one about to say a target was not reached.
+ */
+export function targetUnchecked(source: EvidenceSource, from: PageEvidence, href: string): boolean {
+  if (targetLeftUnread(source, from, href)) return true;
+  if (source.kind !== 'network' || source.requestedUrls === undefined) return false;
+  const protocol = tryUrl(href, from.url)?.protocol;
+  if (protocol !== 'http:' && protocol !== 'https:') return false;
+  return (
+    source.robots !== 'not-applicable' && probesBehindLink(source.probes, from, href).length === 0
+  );
+}
+
+/**
  * The collected pages at a declared href, or, when it redirected, the pages its
  * requests ended on; empty when the run holds neither. A collected page is named
  * by its final URL, so a target that moved is found only through its probe.
@@ -336,7 +376,7 @@ export function throughRedirect<Draft extends FindingDraft>(
   return {
     ...draft,
     evidence: [...draft.evidence, { kind: 'redirect-chain', probeId: probe.id }],
-    summary: `${draft.summary} The declared address ${href} redirects to ${locatorText(target) ?? 'that page'}.`,
+    summary: `${draft.summary} The declared address ${quotedUrl(href)} redirects to ${quotedUrl(locatorText(target) ?? 'that page')}.`,
   };
 }
 

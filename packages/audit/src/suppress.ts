@@ -86,6 +86,8 @@ export interface SuppressionViolation {
  */
 export interface SuppressionOutcome {
   readonly suppressed: readonly SuppressedFinding[];
+  /** How many findings the entries silenced, those the report only counts included. */
+  readonly suppressedCount: number;
   /** The `fail` findings no entry silenced — the broken promises that stand. */
   readonly remaining: readonly Finding[];
   /** Entries that matched nothing in this run. The graveyard detector. */
@@ -202,12 +204,23 @@ function keyOf(suppression: Suppression): string {
 }
 
 /** Does this entry silence this finding? Exact rule, exact subject. */
-function matches(suppression: Suppression, finding: Finding): boolean {
+function matches(suppression: Suppression, finding: Pick<Finding, 'rule' | 'subject'>): boolean {
   if (finding.rule !== suppression.rule) return false;
   if (suppression.subject === undefined) return true;
   return (
     finding.subject.path === suppression.subject || finding.subject.url === suppression.subject
   );
+}
+
+/** The silenced `fail` findings a report counts without listing. */
+function unlistedSuppressed(report: Report, valid: readonly Suppression[]): number {
+  let total = 0;
+  for (const { rule, unlistedFailures = [] } of report.results) {
+    for (const { subject, count } of unlistedFailures) {
+      if (valid.some((entry) => matches(entry, { rule, subject }))) total += count;
+    }
+  }
+  return total;
 }
 
 /**
@@ -252,7 +265,8 @@ export function applySuppressions(report: Report, policy: SuppressionPolicy): Su
   // was fixed, or the rule stopped firing. Both mean delete the line.
   const stale = valid.filter((entry) => !suppressed.some((match) => match.suppression === entry));
 
-  return { suppressed, remaining, stale, violations };
+  const suppressedCount = suppressed.length + unlistedSuppressed(report, valid);
+  return { suppressed, suppressedCount, remaining, stale, violations };
 }
 
 /** A non-negative integer, the only shape a budget can take. */

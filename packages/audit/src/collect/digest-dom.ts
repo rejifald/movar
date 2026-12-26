@@ -33,6 +33,7 @@ import {
 import type { ClassifiedLink, Picker } from '@movar/lang-pickers';
 import type {
   AlternateLink,
+  CappedList,
   DocumentEvidence,
   HeadLanguageDeclaration,
   HeadTextField,
@@ -55,6 +56,17 @@ import type {
 export const MAX_TEXT_NODE_SAMPLES = 1500;
 /** Per-node text ceiling. Long enough for a paragraph, short enough to bound size. */
 export const MAX_TEXT_NODE_CHARS = 2000;
+/**
+ * List ceilings, each far above what a real page declares — large sites list a
+ * few hundred alternates and a few thousand links. A list that reaches one is
+ * reported in {@link DocumentEvidence.listSampling}.
+ */
+export const MAX_LINKS = 10_000;
+export const MAX_LANG_ATTRIBUTES = 5000;
+export const MAX_ALTERNATES = 2000;
+export const MAX_PICKER_OPTIONS = 1000;
+/** For the head's declarations and for its texts, each. */
+export const MAX_HEAD_ENTRIES = 1000;
 /** Text shorter than this is not worth sampling at all. */
 const MIN_SAMPLED_CHARS = 2;
 /** `NodeFilter.SHOW_TEXT` — named so the walker does not carry a bare `4`. */
@@ -149,55 +161,45 @@ export function nodePathOf(element: Element, cache: NodePathCache = new WeakMap(
   const cached = cache.get(element);
   if (cached !== undefined) return cached;
   const parent = element.parentElement;
-  const path =
-    parent === null ? stepOf(element) : `${nodePathOf(parent, cache)} > ${stepOf(element)}`;
-  cache.set(element, path);
-  return path;
+  if (parent === null) {
+    const root = element.tagName.toLowerCase();
+    cache.set(element, root);
+    return root;
+  }
+  cacheChildPaths(parent, nodePathOf(parent, cache), cache);
+  return cache.get(element) ?? '';
 }
 
 /**
  * Memoises paths per element for one digest.
  *
- * Without it every sampled text node re-walks its whole ancestor chain, and the
- * per-level sibling scan makes that quadratic: a perfectly ordinary 1500-node
- * page took over a minute before this existed. Ancestors are shared by
- * construction, so caching them makes the walk effectively linear.
+ * Without it every sampled text node re-walks its whole ancestor chain: a
+ * perfectly ordinary 1500-node page took over a minute before this existed.
+ * Ancestors are shared by construction, and a parent's children are numbered
+ * together, so the walk stays linear however many siblings an element has.
  */
 export type NodePathCache = WeakMap<Element, NodePath>;
 
 /**
- * One step of the path: the tag, plus `:nth-of-type(n)` when the element has a
- * same-tag sibling.
+ * Cache the path of every child of `parent`: the tag, plus `:nth-of-type(n)`
+ * when the child has a same-tag sibling.
  *
- * Counted by walking siblings rather than materialising `parent.children`:
- * spreading a live jsdom collection once per node is the other half of what
- * made this quadratic.
+ * Walked rather than materialising `parent.children`: spreading a live jsdom
+ * collection is itself a quadratic cost.
  */
-function stepOf(element: Element): string {
-  const tag = element.tagName.toLowerCase();
-  if (element.parentElement === null) return tag;
-
-  let index = 1;
-  let hasSameTagSibling = false;
-  for (
-    let node = element.previousElementSibling;
-    node !== null;
-    node = node.previousElementSibling
-  ) {
-    if (node.tagName === element.tagName) {
-      index += 1;
-      hasSameTagSibling = true;
-    }
+function cacheChildPaths(parent: Element, parentPath: NodePath, cache: NodePathCache): void {
+  const totals = new Map<string, number>();
+  for (let child = parent.firstElementChild; child !== null; child = child.nextElementSibling) {
+    totals.set(child.tagName, (totals.get(child.tagName) ?? 0) + 1);
   }
-  if (!hasSameTagSibling) {
-    for (let node = element.nextElementSibling; node !== null; node = node.nextElementSibling) {
-      if (node.tagName === element.tagName) {
-        hasSameTagSibling = true;
-        break;
-      }
-    }
+  const seen = new Map<string, number>();
+  for (let child = parent.firstElementChild; child !== null; child = child.nextElementSibling) {
+    const index = (seen.get(child.tagName) ?? 0) + 1;
+    seen.set(child.tagName, index);
+    const tag = child.tagName.toLowerCase();
+    const step = (totals.get(child.tagName) ?? 0) > 1 ? `${tag}:nth-of-type(${index})` : tag;
+    cache.set(child, `${parentPath} > ${step}`);
   }
-  return hasSameTagSibling ? `${tag}:nth-of-type(${index})` : tag;
 }
 
 /**
@@ -286,17 +288,28 @@ function htmlLangOf(doc: Document): string | null {
   return root.getAttribute('lang') ?? '';
 }
 
+/** One list as the bundle carries it, and the cut to record when there was one. */
+interface Capped<T> {
+  readonly kept: readonly T[];
+  readonly cut?: TextSampling;
+}
+
+/** Keep the first `cap` entries; only those are then mapped, paths and all. */
+function capped<S, T>(found: readonly S[], cap: number, toEntry: (item: S) => T): Capped<T> {
+  const kept = found.slice(0, cap).map(toEntry);
+  if (found.length <= cap) return { kept };
+  return { kept, cut: { examined: found.length, sampled: cap, cappedAt: cap } };
+}
+
 /** Every *other* element carrying `lang`. Excludes `<html>` by construction. */
-function langAttributesOf(doc: Document, cache: NodePathCache): readonly LangAttribute[] {
-  const found: LangAttribute[] = [];
-  for (const element of doc.querySelectorAll('[lang]')) {
-    if (element === doc.documentElement) continue;
-    found.push({
-      nodePath: nodePathOf(element, cache),
-      value: element.getAttribute('lang') ?? '',
-    });
-  }
-  return found;
+function langAttributesOf(doc: Document, cache: NodePathCache): Capped<LangAttribute> {
+  const found = [...doc.querySelectorAll('[lang]')].filter(
+    (element) => element !== doc.documentElement,
+  );
+  return capped(found, MAX_LANG_ATTRIBUTES, (element) => ({
+    nodePath: nodePathOf(element, cache),
+    value: element.getAttribute('lang') ?? '',
+  }));
 }
 
 /** `<link rel="alternate" hreflang>`, values verbatim, merged with header ones. */
@@ -304,32 +317,31 @@ function alternatesOf(
   doc: Document,
   headerAlternates: readonly AlternateLink[],
   cache: NodePathCache,
-): readonly AlternateLink[] {
-  const found: AlternateLink[] = [...headerAlternates];
-  for (const link of doc.querySelectorAll('link[rel~="alternate"][hreflang]')) {
-    found.push({
-      hreflang: link.getAttribute('hreflang') ?? '',
-      href: link.getAttribute('href') ?? '',
-      source: 'link',
-      nodePath: nodePathOf(link, cache),
-    });
-  }
-  return found;
+): Capped<AlternateLink> {
+  const found = [...headerAlternates, ...doc.querySelectorAll('link[rel~="alternate"][hreflang]')];
+  return capped(found, MAX_ALTERNATES, (link) =>
+    'tagName' in link
+      ? {
+          hreflang: link.getAttribute('hreflang') ?? '',
+          href: link.getAttribute('href') ?? '',
+          source: 'link',
+          nodePath: nodePathOf(link, cache),
+        }
+      : link,
+  );
 }
 
-function linksOf(doc: Document, cache: NodePathCache): readonly LinkTarget[] {
-  const found: LinkTarget[] = [];
-  for (const anchor of doc.querySelectorAll('a[href]')) {
+function linksOf(doc: Document, cache: NodePathCache): Capped<LinkTarget> {
+  return capped([...doc.querySelectorAll('a[href]')], MAX_LINKS, (anchor) => {
     const rel = anchor.getAttribute('rel');
     const hreflang = anchor.getAttribute('hreflang');
-    found.push({
+    return {
       href: anchor.getAttribute('href') ?? '',
       nodePath: nodePathOf(anchor, cache),
       ...(rel === null || rel === '' ? {} : { rel }),
       ...(hreflang === null || hreflang === '' ? {} : { hreflang }),
-    });
-  }
-  return found;
+    };
+  });
 }
 
 /**
@@ -369,15 +381,21 @@ function optionsOf(
   picker: Picker,
   currentHref: string | undefined,
   cache: NodePathCache,
-): readonly PickerOption[] {
+): { readonly options: Capped<PickerOption>; readonly activeLabel: string | null } {
   const entries: readonly ClassifiedLink[] = picker.allLinks ?? picker.links;
   const active = activeLanguageFromPicker(picker, currentHref);
-  return entries.map((entry) => ({
-    label: optionLabel(entry.el),
-    href: optionHref(entry.el),
-    active: active !== null && entry.language === active,
-    nodePath: nodePathOf(entry.el, cache),
-  }));
+  const isActive = (entry: ClassifiedLink): boolean => active !== null && entry.language === active;
+  // Read from every entry, so a cut list cannot lose the site's own marker.
+  const activeEntry = entries.find((entry) => isActive(entry));
+  return {
+    options: capped(entries, MAX_PICKER_OPTIONS, (entry) => ({
+      label: optionLabel(entry.el),
+      href: optionHref(entry.el),
+      active: isActive(entry),
+      nodePath: nodePathOf(entry.el, cache),
+    })),
+    activeLabel: activeEntry === undefined ? null : optionLabel(activeEntry.el),
+  };
 }
 
 /**
@@ -390,20 +408,22 @@ function pickerOf(
   doc: Document,
   currentHref: string | undefined,
   cache: NodePathCache,
-): PickerEvidence | null {
+): { readonly evidence: PickerEvidence; readonly cut?: TextSampling } | null {
   const pickers = findLanguagePickers(doc);
   if (pickers.length === 0) return null;
   const model = buildPickerModel(pickers, currentHref);
   const [first] = model.pickers;
   if (first === undefined) return null;
 
-  const options = optionsOf(first, currentHref, cache);
-  const activeOption = options.find((option) => option.active);
+  const { options, activeLabel } = optionsOf(first, currentHref, cache);
   return {
-    nodePath: nodePathOf(first.container, cache),
-    kind: model.extractor,
-    activeLabel: activeOption?.label ?? null,
-    options,
+    evidence: {
+      nodePath: nodePathOf(first.container, cache),
+      kind: model.extractor,
+      activeLabel,
+      options: options.kept,
+    },
+    ...(options.cut === undefined ? {} : { cut: options.cut }),
   };
 }
 
@@ -507,7 +527,7 @@ function headDeclarationsOf(
   doc: Document,
   contentLanguageHeader: string | undefined,
   cache: NodePathCache,
-): readonly HeadLanguageDeclaration[] {
+): Capped<HeadLanguageDeclaration> {
   const found: HeadLanguageDeclaration[] = [];
   const header = contentLanguageHeader?.trim() ?? '';
   if (header !== '') {
@@ -520,7 +540,7 @@ function headDeclarationsOf(
     if (value === '') continue;
     found.push({ kind, value, source: 'meta', nodePath: nodePathOf(element, cache) });
   }
-  return found;
+  return capped(found, MAX_HEAD_ENTRIES, (declaration) => declaration);
 }
 
 /**
@@ -530,7 +550,7 @@ function headDeclarationsOf(
  * as their own samples against their own denominator, and pooling them with
  * body text would bury a wholly-untranslated title in a thousand-node vote.
  */
-function headTextsOf(doc: Document, cache: NodePathCache): readonly HeadTextSample[] {
+function headTextsOf(doc: Document, cache: NodePathCache): Capped<HeadTextSample> {
   const found: HeadTextSample[] = [];
   const title = htmlTitleOf(doc);
   const titleText = (title?.textContent ?? '').replace(/\s+/gu, ' ').trim();
@@ -552,7 +572,17 @@ function headTextsOf(doc: Document, cache: NodePathCache): readonly HeadTextSamp
       nodePath: nodePathOf(element, cache),
     });
   }
-  return found;
+  return capped(found, MAX_HEAD_ENTRIES, (sample) => sample);
+}
+
+/** The cuts, keyed by list — absent altogether when every list was kept whole. */
+function listSamplingOf(
+  lists: Readonly<Record<CappedList, { readonly cut?: TextSampling } | null>>,
+): Pick<DocumentEvidence, 'listSampling'> {
+  const cuts = Object.entries(lists).flatMap(([name, list]) =>
+    list?.cut === undefined ? [] : [[name, list.cut] as const],
+  );
+  return cuts.length === 0 ? {} : { listSampling: Object.fromEntries(cuts) };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -678,20 +708,30 @@ export function digestFromDocument(doc: Document, options: DigestOptions = {}): 
   // possible — see `DigestOptions.withDom`.
   const runWithDom = options.withDom ?? ((run) => run());
   const picker = runWithDom(() => pickerOf(doc, options.url, cache));
+  const langAttributes = langAttributesOf(doc, cache);
+  const alternates = alternatesOf(doc, options.headerAlternates ?? [], cache);
+  const links = linksOf(doc, cache);
+  const declarations = headDeclarationsOf(doc, options.contentLanguageHeader, cache);
+  const texts = headTextsOf(doc, cache);
 
   return {
     document: {
       htmlLang: htmlLangOf(doc),
-      langAttributes: langAttributesOf(doc, cache),
-      alternates: alternatesOf(doc, options.headerAlternates ?? [], cache),
-      picker,
-      links: linksOf(doc, cache),
+      langAttributes: langAttributes.kept,
+      alternates: alternates.kept,
+      picker: picker?.evidence ?? null,
+      links: links.kept,
       textNodes: samples,
       textSampling: report,
-      head: {
-        declarations: headDeclarationsOf(doc, options.contentLanguageHeader, cache),
-        texts: headTextsOf(doc, cache),
-      },
+      ...listSamplingOf({
+        links,
+        langAttributes,
+        alternates,
+        pickerOptions: picker,
+        headDeclarations: declarations,
+        headTexts: texts,
+      }),
+      head: { declarations: declarations.kept, texts: texts.kept },
     },
     sampling: report,
   };

@@ -26,6 +26,9 @@
  *    the one it was written under.
  */
 
+/** The most of one body a collector reads, in MiB; a longer one is not parsed. */
+export const BODY_CEILING_MIB = 4;
+
 /**
  * The `Evidence` wire-format version. Bump on every additive change; a stored
  * bundle carries the version it was written with and replays against it.
@@ -68,6 +71,10 @@
  *   never "it was asked for nothing": a pre-v7 bundle cannot say which of its
  *   pages it reached only by following a declared link, so the rules about what
  *   loads by default judge every default response in it, as they did before.
+ * - **v8** added {@link DocumentEvidence.listSampling}, {@link ProbeEvidence.refused},
+ *   {@link ProbeEvidence.bodyTruncated} and {@link NetworkSource.declaredTargetsCut}:
+ *   what a collector chose not to keep, request or read. All optional, and absent
+ *   means nothing was recorded.
  *
  *   Note the rules that read these fields fork on the field being `undefined`,
  *   not on this number — nothing in the package branches on `schemaVersion`.
@@ -79,7 +86,7 @@
  * report has exactly one producer and its fields are already their own
  * provenance. See that constant for the full argument.
  */
-export const EVIDENCE_SCHEMA_VERSION = 7;
+export const EVIDENCE_SCHEMA_VERSION = 8;
 
 /**
  * A stable pointer to one place inside a collected page (a CSS-ish path).
@@ -188,6 +195,12 @@ export interface NetworkSource {
    * Added in `schemaVersion` 7. Absent means this collector did not record them.
    */
   readonly requestedUrls?: readonly string[];
+  /**
+   * Present only when the markup declared more targets than the run considers:
+   * how many it declared, and how many were considered. Added in
+   * `schemaVersion` 8.
+   */
+  readonly declaredTargetsCut?: { readonly declared: number; readonly considered: number };
 }
 
 /** A built `dist/` read off disk. A filesystem has no network location. */
@@ -229,6 +242,9 @@ export interface RedirectHop {
  * `<html lang>` as a version of the page that was asked for.
  */
 export type ProbeOutcome = 'ok' | 'blocked' | 'error';
+
+/** Why a collector would not request a URL. */
+export type ProbeRefusal = 'non-public-address' | 'unsupported-scheme';
 
 /** One response observation: the unit the response matrix is built from. */
 export interface ProbeEvidence {
@@ -327,6 +343,16 @@ export interface ProbeEvidence {
    * collector read it.
    */
   readonly bodyHash?: string;
+  /**
+   * The collector would not request this probe's URL, or the next one of its
+   * redirect chain — then the last hop's `location`. Added in `schemaVersion` 8.
+   */
+  readonly refused?: ProbeRefusal;
+  /**
+   * The body was longer than the collector reads, so it produced no page and no
+   * hash. Added in `schemaVersion` 8.
+   */
+  readonly bodyTruncated?: boolean;
   /** Attachment id for the stored body, when payload capture was on. */
   readonly bodyAttachmentId?: string;
   readonly certificateChain?: readonly string[];
@@ -485,6 +511,15 @@ export interface TextSampling {
   readonly cappedAt?: number;
 }
 
+/** The lists of a {@link DocumentEvidence} a collector caps. */
+export type CappedList =
+  | 'links'
+  | 'langAttributes'
+  | 'alternates'
+  | 'pickerOptions'
+  | 'headDeclarations'
+  | 'headTexts';
+
 /** The structural digest of one document. Never the document. */
 export interface DocumentEvidence {
   /**
@@ -508,6 +543,13 @@ export interface DocumentEvidence {
    * 1 and 2 bundles. See {@link TextSampling}.
    */
   readonly textSampling?: TextSampling;
+  /**
+   * The lists a collector kept only in part, with the counts as
+   * {@link TextSampling} states them for text; a list kept whole has no entry.
+   * Optional: absent when nothing was cut, and on bundles older than
+   * `schemaVersion` 8.
+   */
+  readonly listSampling?: Readonly<Partial<Record<CappedList, TextSampling>>>;
   /** Optional: absent on `schemaVersion` 1 bundles. See {@link HeadEvidence}. */
   readonly head?: HeadEvidence;
 }

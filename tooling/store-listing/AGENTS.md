@@ -13,14 +13,17 @@ renderer. Private build tooling, never shipped in a product.
 | Capture (desktop) | `src/capture/desktop/` | Linux (Firefox, Chrome for Testing) / macOS CI (Safari) | real browser windows 1200×750 CSS px (Linux at 1.5×: 1800×1125 px) + `<id>.json` `{chromeTop}` |
 | Frame             | `src/render/`          | anywhere (CI: Linux)                                    | framed listing PNGs, contact sheet, measurements                                               |
 
-**Recapture everything from the current source: one `workflow_dispatch` of
-`.github/workflows/store-listing.yml`** (Actions ▸ Store listing ▸ Run workflow). It builds the
+**Recapture everything: `.github/workflows/store-listing.yml`.** It runs when a GitHub Release is
+published, and by hand (Actions ▸ Store listing ▸ Run workflow). It never runs on a PR, where the
+70-minute iOS capture held up merges, so **after changing this pipeline, run it by hand on your
+branch**: `gh workflow run store-listing.yml --ref <branch>`. It builds the
 extension and Movar.app from the checked-out commit and runs every capture unattended: `capture`
 (iPhone/iPad), `capture-desktop` (Firefox + Chrome × uk/en, artifacts
 `store-listing-desktop-<browser>-<locale>`), `capture-mac` (Safari, uk + en, artifact
-`store-listing-desktop-safari`). No manual step anywhere; a run that cannot assert a shot's state
-fails instead of writing it. `frame` and `frame-desktop` frame what was captured, then `propose`
-(dispatch only) places every framed set with `src/publish/place.ts`, pushes a
+`store-listing-desktop-safari`). One manual step: `build-mac`, which signs Movar.app, waits for the
+`production` approval, and `capture-mac` waits for it. A run that cannot assert a shot's state
+fails instead of writing it. `frame` and `frame-desktop` frame what was captured, then `place`
+places every framed set with `src/publish/place.ts`, and `propose` pushes a
 `listing/refresh-<run id>` branch and links a pre-filled PR from the run summary:
 `app-store/{iphone-6.9,ipad-13,mac}/<locale>` (the Mac host-app shots 05–07 stay),
 `firefox/<locale>` (AMO), `chrome/<locale>` (the Chrome bundle), and the movar.fyi drum WebPs. Review

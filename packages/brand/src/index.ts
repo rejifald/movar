@@ -36,7 +36,7 @@ export const SITE_URL = 'https://movar.fyi';
  * `curl -s https://discord.com/api/v10/invites/<code>` and confirm the response
  * carries `"expires_at": null` before changing it.
  */
-export const DISCORD_URL = 'https://discord.gg/tRfbndt6C';
+export const DISCORD_URL = 'https://discord.gg/JDxn7adNSh';
 
 /** Movar on Instagram. */
 export const INSTAGRAM_URL = 'https://www.instagram.com/movar.fyi/';

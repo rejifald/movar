@@ -215,7 +215,7 @@
 "audit.about.point3" = "Звіт несе дані, на яких його ухвалено, тож будь-хто може повторити аудит і отримати ту саму відповідь — ваша команда чи компанія, якій ви його надішлете.";
 
 "audit.privacy.title" = "Як проходить аудит";
-"audit.privacy.item1" = "Запити йдуть лише на вказаний сайт із вашого пристрою — сервера Мовара немає.";
+"audit.privacy.item1" = "Запити йдуть із вашого пристрою лише на вказаний сайт і туди, куди ведуть його редиректи, — сервера Мовара немає.";
 "audit.privacy.item2" = "Без куків, з обмеженим числом запитів, і Мовар завжди називає себе.";
 "audit.privacy.item3" = "Сайт, який просить Мовар довести, що він не робот, лишається неперевіреним, а не засудженим.";
 
@@ -420,6 +420,8 @@
 
 /* --- Audit report (draft copy, host-app one-list redesign) --- */
 
+/* NEW: stands for the findings a card does not draw */
+"audit.report.andMore" = "І ще %d";
 /* NEW: dashed badge beside the coverage line */
 "audit.report.notChecked" = "%d не перевірено";
 /* NEW: row at the end of each findings family; scrolls to all rules filtered to passed */

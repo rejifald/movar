@@ -46,8 +46,15 @@ import CryptoKit
 ///   as "covered everything". A budget reached **mid-redirect-chain** is not a
 ///   quiet stop either — the walk ends there and says so on the evidence
 ///   (`redirectChainTruncated`), exactly as the hop ceiling does.
+/// - **Bounded answers.** A body is read up to `maxBodyBytes` (decompressed) and
+///   a leg past that is `error`; `timeout` bounds each request as a whole, not
+///   only its quiet spells; a redirect's body is not read at all.
+/// - **A public site does not lead inside.** Every redirect target passes the
+///   first URL's scheme and host check, and a chain that began at a public host
+///   stops, marked truncated, before a loopback, private, link-local,
+///   unique-local, unspecified or `.local` destination.
 /// - **No crawling.** This fetches a URL it is handed and never discovers one.
-enum AuditProbeLimits {
+nonisolated enum AuditProbeLimits {
     /// Identifies the tool and links to what it does (ADR §6).
     ///
     /// Hand-synced with `AUDIT_USER_AGENT` in
@@ -64,8 +71,13 @@ enum AuditProbeLimits {
     static let defaultRequestBudget = 40
     /// Matches `DEFAULT_MAX_HOPS` — hops beyond this are a pathological chain.
     static let maxHops = 10
-    /// Matches `DEFAULT_TIMEOUT_MS`.
+    /// Matches `DEFAULT_TIMEOUT_MS`. The whole of one request, body included.
     static let timeout: TimeInterval = 15
+    /// The most of one response body that is held, counted after decompression.
+    static let maxBodyBytes = 4 * 1024 * 1024
+
+    /// How long a walk waits to learn where a host name points.
+    static let lookupTimeout: TimeInterval = 5
 
     /// RFC 9110 redirect statuses that carry a `Location`.
     static let redirectStatuses: Set<Int> = [301, 302, 303, 307, 308]
@@ -104,7 +116,7 @@ enum AuditProbeLimits {
 /// facts, plus the body the digest tier needs. The web layer adds the `id`,
 /// the `vantage` and the `acceptLanguage` it asked for — this side reports only
 /// what the network did.
-private struct ProbeObservation {
+private nonisolated struct ProbeObservation {
     var status = 0
     var outcome = "error"
     /// The **first** response's headers — see `AuditProber.walk`.
@@ -143,8 +155,115 @@ private struct ProbeObservation {
     }
 }
 
+/// What one request came back with.
+private nonisolated enum FetchResult {
+    /// The body is empty for a redirect, which is not read.
+    case response(HTTPURLResponse, Data)
+    /// The body passed `maxBodyBytes`; none of it is kept.
+    case tooLarge(HTTPURLResponse)
+    case failed
+}
+
+/// The delegate of one probe's session: reads one response at a time, up to
+/// the byte ceiling, and follows no redirect.
+///
+/// Unchecked: its state is written before a task is resumed and then only from
+/// the session's serial delegate queue.
+private nonisolated final class BoundedFetch: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+
+    private var response: HTTPURLResponse?
+    private var body = Data()
+    /// Set when this delegate ended the task itself, so the cancellation that
+    /// follows is not read as a failed request.
+    private var decided: FetchResult?
+    private var completion: ((FetchResult) -> Void)?
+
+    /// Take the next request. Call before resuming its task; requests on one
+    /// session are strictly sequential.
+    func expect(_ completion: @escaping (FetchResult) -> Void) {
+        response = nil
+        body = Data()
+        decided = nil
+        self.completion = completion
+    }
+
+    /// Refuse every automatic redirect: the walk needs the 3xx itself, to record
+    /// the hop before deciding whether to follow it. The task ends here, so the
+    /// redirect's body is never read.
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        if isWalked(response) {
+            decided = .response(response, Data())
+            task.cancel()
+        }
+        completionHandler(nil)
+    }
+
+    /// A redirect the walk records and, perhaps, follows.
+    private func isWalked(_ response: HTTPURLResponse) -> Bool {
+        AuditProbeLimits.redirectStatuses.contains(response.statusCode)
+            && response.value(forHTTPHeaderField: "Location") != nil
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        guard let http = response as? HTTPURLResponse else {
+            completionHandler(.cancel)
+            return
+        }
+        self.response = http
+        if isWalked(http) {
+            decided = .response(http, Data())
+            completionHandler(.cancel)
+            return
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard decided == nil, let response else { return }
+        guard body.count + data.count <= AuditProbeLimits.maxBodyBytes else {
+            decided = .tooLarge(response)
+            body = Data()
+            dataTask.cancel()
+            return
+        }
+        body.append(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let result: FetchResult
+        if let decided {
+            result = decided
+        } else if error == nil, let response {
+            result = .response(response, body)
+        } else {
+            result = .failed
+        }
+        let done = completion
+        completion = nil
+        body = Data()
+        done?(result)
+    }
+}
+
+/// Carries a name lookup's answer back from the thread that made it. Read only
+/// after that thread has signalled.
+private nonisolated final class LookupAnswer: @unchecked Sendable {
+    var isLocal = false
+}
+
 /// Performs one probe at a time, against a per-run request budget.
-final class AuditProber: NSObject, URLSessionTaskDelegate {
+nonisolated final class AuditProber: NSObject {
 
     /// The run the current budget belongs to. The web layer mints one id per
     /// audit; a new id starts a fresh budget.
@@ -159,6 +278,11 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
     private var spent = 0
     private var budget = AuditProbeLimits.defaultRequestBudget
     private var inFlight = false
+    /// Numbers the walks, so one a newer run has claimed over changes nothing.
+    private var walk = 0
+    /// The request on the wire, and the runs `stopRun` has ended.
+    private var current: URLSessionTask?
+    private var stoppedRuns: Set<String> = []
 
     /// Guards the counters above. Requests are strictly sequential — never
     /// concurrent — so a second probe arriving mid-flight is refused rather
@@ -167,7 +291,8 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
 
     // MARK: - Entry point
 
-    /// Handle one `probe` message. `completion` is always called exactly once.
+    /// Handle one `probe` message. `completion` is always called exactly once,
+    /// on the main thread.
     func handle(payload: Any?, completion: @escaping ([String: Any]) -> Void) {
         guard let request = payload as? [String: Any],
             let rawURL = request["url"] as? String,
@@ -187,10 +312,13 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
         switch claim(runId: request["runId"] as? String, budget: asked) {
         case .refused(let reason):
             completion(Self.refusal(reason))
-        case .granted:
-            walkChain(url: url, acceptLanguage: acceptLanguage, warm: warm) { [weak self] result in
-                self?.release()
-                completion(result)
+        case .granted(let walk):
+            let run = request["runId"] as? String
+            walkChain(url: url, acceptLanguage: acceptLanguage, warm: warm, run: run, walk: walk) {
+                [weak self] result in
+                self?.release(walk)
+                // The walk ends on the session's queue; the caller is UI code.
+                DispatchQueue.main.async { completion(result) }
             }
         }
     }
@@ -198,14 +326,19 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
     // MARK: - Budget
 
     private enum Claim {
-        case granted
+        case granted(walk: Int)
         case refused(String)
     }
 
-    /// Reserve the right to start a walk: not already probing, and budget left.
+    /// Reserve the right to start a walk: nothing probing for a run still
+    /// wanted, and budget left.
     private func claim(runId incoming: String?, budget asked: Int?) -> Claim {
         state.sync {
-            if inFlight { return .refused("probe-in-flight") }
+            if let incoming, stoppedRuns.contains(incoming) { return .refused("run-stopped") }
+            // A stopped run's walk may still be winding down; it holds nobody up.
+            if inFlight, !(runId.map(stoppedRuns.contains) ?? false) {
+                return .refused("probe-in-flight")
+            }
             if incoming != runId {
                 runId = incoming
                 spent = 0
@@ -214,19 +347,43 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
             }
             if spent >= budget { return .refused("budget-exhausted") }
             inFlight = true
-            return .granted
+            walk += 1
+            return .granted(walk: walk)
         }
     }
 
-    private func release() {
-        state.sync { inFlight = false }
+    private func release(_ finished: Int) {
+        state.sync {
+            guard finished == walk else { return }
+            inFlight = false
+            current = nil
+        }
+    }
+
+    /// End the run now probing: cancel its request and refuse its later probes.
+    /// The engine cannot be stopped, so this is what stops its traffic.
+    func stopRun() {
+        state.sync {
+            if let runId { stoppedRuns.insert(runId) }
+            current?.cancel()
+        }
+    }
+
+    /// Resume `task`, unless its run has been stopped.
+    private func start(_ task: URLSessionTask, run: String?) -> Bool {
+        state.sync {
+            if let run, stoppedRuns.contains(run) { return false }
+            current = task
+            task.resume()
+            return true
+        }
     }
 
     /// Spend one request against the budget. `false` means the walk must stop —
     /// loudly, as a refusal the report can state, never as a quiet short walk.
-    private func spendOne() -> Bool {
+    private func spendOne(_ spender: Int) -> Bool {
         state.sync {
-            if spent >= budget { return false }
+            if spender != walk || spent >= budget { return false }
             spent += 1
             return true
         }
@@ -240,6 +397,8 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
         url: URL,
         acceptLanguage: String?,
         warm: Bool,
+        run: String?,
+        walk: Int,
         completion: @escaping ([String: Any]) -> Void
     ) {
         // A fresh session per probe. For a cold probe cookies are off entirely;
@@ -248,6 +407,8 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
         // the per-probe jar in `probe.ts`.
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = AuditProbeLimits.timeout
+        // The one above restarts with every byte; this one does not.
+        configuration.timeoutIntervalForResource = AuditProbeLimits.timeout
         configuration.httpShouldSetCookies = warm
         configuration.httpCookieAcceptPolicy = warm ? .onlyFromMainDocumentDomain : .never
         if !warm { configuration.httpCookieStorage = nil }
@@ -255,7 +416,8 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
         // device happens to hold.
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
 
-        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+        let fetch = BoundedFetch()
+        let session = URLSession(configuration: configuration, delegate: fetch, delegateQueue: nil)
         var observation = ProbeObservation(finalURL: url.absoluteString)
         // The last redirect response's headers. `probe.ts` keeps the whole
         // response as `lastResponse` for the same one use: the hop ceiling
@@ -264,8 +426,8 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
         var lastRedirectHeaders: [String: String] = [:]
 
         func finish(_ result: ProbeObservation) {
-            // URLSession retains its delegate until invalidated; without this the
-            // prober leaks a session per probe.
+            // URLSession retains its delegate until invalidated; without this
+            // every probe leaks a session.
             session.finishTasksAndInvalidate()
             completion(result.asReply(cookieState: warm ? "warm" : "cold"))
         }
@@ -329,7 +491,7 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
             // `hops.length > 0`. Node's throw maps to this side's
             // `.refused("budget-exhausted")` in `claim()`, which the web layer
             // still states as a refusal.
-            guard spendOne() else {
+            guard spendOne(walk) else {
                 observation.redirectChainTruncated = true
                 observation.finalURL = current.absoluteString
                 observation.outcome =
@@ -346,8 +508,15 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
                 request.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language")
             }
 
-            session.dataTask(with: request) { data, response, _ in
-                guard let http = response as? HTTPURLResponse else {
+            fetch.expect { result in
+                let http: HTTPURLResponse
+                let data: Data?
+                switch result {
+                case .response(let response, let received):
+                    (http, data) = (response, received)
+                case .tooLarge(let response):
+                    (http, data) = (response, nil)
+                case .failed:
                     // An ordinary network failure — DNS, TLS, timeout, or App
                     // Transport Security refusing a plain-http hop. Recorded as
                     // `error` with the chain so far; never thrown away.
@@ -383,8 +552,11 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
                     observation.status = http.statusCode
                     observation.finalURL = current.absoluteString
                     let body = data.map { Self.decode($0, response: http) }
+                    // No body here means it passed the ceiling: a leg with
+                    // nothing to adjudicate, not a page that was read.
                     observation.outcome =
-                        Self.isChallenge(headers: headers, body: body) ? "blocked" : "ok"
+                        Self.isChallenge(headers: headers, body: body)
+                        ? "blocked" : body == nil ? "error" : "ok"
                     if let body {
                         observation.bodyHash = Self.sha256Hex(body)
                         observation.body = body
@@ -419,28 +591,39 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
                     return
                 }
 
+                // Only what the first URL could have been is followed.
+                guard Self.auditableURL(from: next.absoluteString) != nil else {
+                    observation.outcome =
+                        Self.isChallenge(headers: headers, body: nil) ? "blocked" : "ok"
+                    observation.finalURL = current.absoluteString
+                    finish(observation)
+                    return
+                }
+                // A host this walk will not go to: the chain has an end nobody
+                // fetched, which is what `redirectChainTruncated` says.
+                // A target nobody can place in time is not gone to either.
+                if Self.isLocalDestination(next.host ?? "", ifUnanswered: true),
+                    !Self.isLocalDestination(url.host ?? "")
+                {
+                    observation.redirectChainTruncated = true
+                    observation.outcome =
+                        Self.isChallenge(headers: headers, body: nil) ? "blocked" : "ok"
+                    observation.finalURL = next.absoluteString
+                    finish(observation)
+                    return
+                }
+
                 var walked = seen
                 walked.insert(current.absoluteString)
                 hop(next, seen: walked, depth: depth + 1)
-            }.resume()
+            }
+            guard start(session.dataTask(with: request), run: run) else {
+                finish(ProbeObservation(finalURL: current.absoluteString))
+                return
+            }
         }
 
         hop(url, seen: [], depth: 0)
-    }
-
-    // MARK: - URLSessionTaskDelegate
-
-    /// Refuse every automatic redirect. Answering `nil` completes the task with
-    /// the 3xx response itself, which is exactly what the walk above needs to
-    /// record the hop before deciding whether to follow it.
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        completionHandler(nil)
     }
 
     // MARK: - Helpers
@@ -461,6 +644,76 @@ final class AuditProber: NSObject, URLSessionTaskDelegate {
             let host = url.host, !host.isEmpty
         else { return nil }
         return url
+    }
+
+    /// Whether `host` names, or resolves to, a loopback, private, link-local,
+    /// unique-local or unspecified address, or a `.local` name.
+    ///
+    /// Blocks on name resolution for up to `lookupTimeout`, then answers
+    /// `ifUnanswered`, so never call it on the main thread.
+    static func isLocalDestination(_ host: String, ifUnanswered: Bool = false) -> Bool {
+        var name = host.lowercased()
+        while name.hasSuffix(".") { name.removeLast() }
+        for suffix in ["localhost", "local"] where name == suffix || name.hasSuffix("." + suffix) {
+            return true
+        }
+        // `getaddrinfo` takes no timeout, so another thread waits on it.
+        let answer = LookupAnswer()
+        let answered = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async { [name] in
+            answer.isLocal = resolvesLocally(name)
+            answered.signal()
+        }
+        guard answered.wait(timeout: .now() + AuditProbeLimits.lookupTimeout) == .success else {
+            return ifUnanswered
+        }
+        return answer.isLocal
+    }
+
+    private static func resolvesLocally(_ name: String) -> Bool {
+        var hints = addrinfo()
+        hints.ai_socktype = SOCK_STREAM
+        var list: UnsafeMutablePointer<addrinfo>?
+        // `getaddrinfo` also reads every numeric spelling of an address.
+        guard getaddrinfo(name, nil, &hints, &list) == 0 else { return false }
+        defer { freeaddrinfo(list) }
+        var entry = list
+        while let info = entry?.pointee {
+            if info.ai_family == AF_INET {
+                let address = info.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) {
+                    $0.pointee.sin_addr
+                }
+                if isLocalIPv4(withUnsafeBytes(of: address) { Array($0) }) { return true }
+            } else if info.ai_family == AF_INET6 {
+                let address = info.ai_addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) {
+                    $0.pointee.sin6_addr
+                }
+                if isLocalIPv6(withUnsafeBytes(of: address) { Array($0) }) { return true }
+            }
+            entry = info.ai_next
+        }
+        return false
+    }
+
+    private static func isLocalIPv4(_ byte: [UInt8]) -> Bool {
+        switch (byte[0], byte[1]) {
+        case (0, _), (10, _), (127, _), (169, 254), (172, 16...31), (192, 168): return true
+        case (100, 64...127): return true  // carrier and VPN networks
+        default: return false
+        }
+    }
+
+    private static func isLocalIPv6(_ byte: [UInt8]) -> Bool {
+        // An IPv4 address carried in IPv6: mapped, or behind NAT64.
+        let mapped: [UInt8] = Array(repeating: 0, count: 10) + [0xFF, 0xFF]
+        let nat64: [UInt8] = [0, 0x64, 0xFF, 0x9B] + Array(repeating: 0, count: 8)
+        if byte.starts(with: mapped) || byte.starts(with: nat64) {
+            return isLocalIPv4(Array(byte.suffix(4)))
+        }
+        // `::` and `::1`.
+        if byte.dropLast().allSatisfy({ $0 == 0 }), byte[15] <= 1 { return true }
+        // fc00::/7 and fe80::/10.
+        return byte[0] & 0xFE == 0xFC || (byte[0] == 0xFE && byte[1] & 0xC0 == 0x80)
     }
 
     /// A refusal the web layer can state in the report. Never a silent no-op:

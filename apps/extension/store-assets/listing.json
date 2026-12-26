@@ -10,7 +10,7 @@
     },
     "name": {
       "en-US": "Movar",
-      "uk": "Movar"
+      "uk": "Мовар"
     },
     "$categories": "AMO category slugs for Firefox extensions (GET /api/v5/addons/categories/). Max 2 recommended by Mozilla, live listing has 3.",
     "categories": ["search-tools", "appearance", "language-support"],
@@ -46,7 +46,7 @@
     "defaultLanguage": "en",
     "name": {
       "en": "Movar",
-      "uk": "Movar"
+      "uk": "Мовар"
     },
     "category": "Productivity",
     "homepageUrl": "https://movar.fyi",

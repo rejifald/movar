@@ -70,9 +70,10 @@ in the Developer Dashboard.
 ## Before you start
 
 1. Open https://chrome.google.com/webstore/devconsole and pick **Movar**.
-2. Upload the package first (or confirm the version) — the **Store listing** tab is separate
-   from the package.
-3. Open **Store listing** in the left menu.
+2. Open **Store listing** in the left menu.
+3. Changing the listing together with a release? Do it **before** publishing the GitHub
+   Release, and stop at **Save draft**: \`release.yml\` uploads the package and submits the
+   item. Don't upload a package by hand.
 
 ## Default language: ${c.defaultLanguage}${flag('defaultLanguage')}
 
@@ -86,14 +87,18 @@ language with the **Language** selector at the top of the Store listing tab
 | Dashboard field | File |
 | --- | --- |
 | Name (from package; shown for reference) | \`<locale>/name.txt\` |
-| **Summary** (short description, max ${SUMMARY_MAX} chars) | \`<locale>/summary.txt\` |
+| Summary (from package; shown for reference) | \`<locale>/summary.txt\` |
 | **Description** | \`<locale>/description.txt\` — paste as plain text |
 | **Screenshots** (1280x800, up to ${c.maxScreenshots}) | \`<locale>/screenshots/NN-*.png\` |
 
 ${locales.map((l) => shotLine(l)).join('\n')}
 
-The name comes from the extension package (\`manifest.json\` / \`_locales\`), so changing it
-means a new package, not a dashboard edit. \`name.txt\` is what the package should say.
+The name and the short summary come from the extension package (\`extName\` and
+\`extDescription\` in \`_locales\`), so changing them means a new package, not a dashboard
+edit. If the live summary differs from \`summary.txt\`, the package is what the store shows.
+
+The new screenshots replace all the old ones in that language. The limit is ${c.maxScreenshots}, so remove old
+ones as you need the room; nothing is public until the item is submitted and approved.
 
 ## Shared assets (same for every language)
 
@@ -112,14 +117,18 @@ See \`listing.txt\`:
 
 ## Privacy tab
 
-Do not retype it. Copy each answer (single purpose, permission justifications, data usage
+Skip it when neither the permissions nor \`PRIVACY-FORM.md\` changed since the last
+release. Otherwise do not retype it: copy each answer (single purpose, permission justifications, data usage
 certifications) from \`apps/extension/store-assets/chrome/PRIVACY-FORM.md\`; the privacy
 policy URL is ${c.privacyPolicyUrl}.
 
 ## Finish
 
 1. Click **Save draft** on each tab; fix anything the dashboard flags.
-2. **Submit for review** (or **Publish**) from the dashboard's **Status** area.
+2. With a release: publish the GitHub Release and let \`release-chrome\` submit the item. Then
+   reopen the dashboard: if the listing still shows unsubmitted changes, submit them once the
+   review is over. Google's docs don't say whether an API submission carries listing drafts.
+   Without a release: click **Submit for review**.
 3. After it is live, open the public listing in each language and check the text, the
    screenshot order and the icon.
 `;

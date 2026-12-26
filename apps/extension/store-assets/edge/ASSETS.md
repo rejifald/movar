@@ -165,7 +165,7 @@ Per-language required fields after the zip is parsed:
 
 Read-only on the Details page, sourced from manifest:
 
-- **Extension name** — `__MSG_extensionName__` → `Movar` in both locales.
+- **Extension name** — `__MSG_extName__` → `Movar` (en), «Мовар» (uk).
 - **Short description** — `__MSG_extensionDescription__` → the 122-char
   line from [`../copy/summary.{en,uk}.md`](../copy/) "CWS"/"Edge"
   section (the manifest description field has a ~132-char ceiling and

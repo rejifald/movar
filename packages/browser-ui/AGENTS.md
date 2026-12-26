@@ -57,9 +57,8 @@ position: a `highlight` of `'remove'` or `'top'` always acts on the list's
 last row, a fixed convention rather than a guess at which entry is Russian or
 Ukrainian. See the comment on `languageRows` in `mockups.ts`.
 
-**The extension is named `Movar` in every locale.** `_locales/uk` sets
-`extName` to the Latin form, so a Ukrainian mockup must not transliterate it —
-that's a name no visitor's browser displays.
+**The extension's name follows the locale:** `Movar` in English, «Мовар» in
+Ukrainian, as `extName` in `_locales` sets it.
 
 ## Public API / entry points
 
@@ -68,7 +67,7 @@ that's a name no visitor's browser displays.
 | `renderBrowserUi(m, opts)` | Mockup → HTML string. `opts` = `{ locale, iconSrc, highlight?, languages? }` |
 | `mockupFor(flow, kind)`    | The install-walkthrough routing table: which mockup a step gets, or `null`   |
 | `labelsFor(locale)`        | The browser strings, for tests and assertions                                |
-| `EXTENSION_NAME`           | `'Movar'` — locale-independent, see above                                    |
+| `EXTENSION_NAME`           | `{ en: 'Movar', uk: 'Мовар' }`, see above                                    |
 | `EXAMPLE_HOST`             | The host drawn in mockup address bars                                        |
 | `browser-ui.css`           | `@import '@movar/browser-ui/browser-ui.css'` — required to render            |
 

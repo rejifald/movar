@@ -131,6 +131,7 @@ src/
     options/              — React options page (App, AllowlistSection, …)
   lib/
     content-runtime.ts      — content-script orchestrator and two-layer pipeline
+    apply-pass.ts           — createApplyPass: one pass at a time; when a pass is out of date and what follows it (run / supersede / standDown / resume)
     content-modification.ts — settings-free facade for the hiding feature; imported by the features/conceal dynamic capability chunk
     capabilities.ts         — resolveNeeds(host, settings): which dynamic chunks this page needs
     capability-loader.ts    — provisionCapabilities(needs): loads the chunks via runtime.getURL

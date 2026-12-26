@@ -25,9 +25,10 @@
  * and confirms on its own timer after the document settles, because a
  * DOMContentLoaded-time count can read a healthy SERP as empty (results not
  * rendered yet) and an SPA transition can pass through an emptied container.
- * Every condition is re-checked at confirm time; a settings change, SPA
- * navigation, or pause between schedule and confirm makes the confirm a no-op,
- * and the next applyOnce tick re-arms it if the state still calls for a retry.
+ * Every condition is re-checked at confirm time, and again once the worker has
+ * answered; a settings change, SPA navigation, or pause before the navigation
+ * makes the confirm a no-op that leaves no loop-guard mark, and the next
+ * applyOnce tick re-arms it if the state still calls for a retry.
  */
 import type { CorrectionEvent } from '@movar/events';
 import type { LanguageCode } from '@movar/lang-detect';
@@ -67,8 +68,9 @@ export interface EmptyResultsRetryDeps {
   /** URL of the pending confirm, so mutation-tick bursts on the same page arm a
    *  single timer. Purely an optimization — a duplicate confirm would bail on
    *  the loop-guard marker anyway. The caller owns one slot per page (the
-   *  content runtime holds it for the page's lifetime). */
-  readonly pending: { href: string | null };
+   *  content runtime holds it for the page's lifetime). `isActive` is the armed
+   *  confirm's own: one that has been superseded holds the slot for nobody. */
+  readonly pending: { href: string | null; isActive?: () => boolean };
 }
 
 /** `href` with the filter param dropped, or null when the param isn't present
@@ -96,6 +98,16 @@ function isSuperseded(deps: EmptyResultsRetryDeps, href: string): boolean {
   return !deps.isActive() || deps.location.href !== href || deps.recentlyAttemptedHere(href);
 }
 
+/** Whether this page still calls for the retry: asked at confirm time and again
+ *  after the worker call, which can take seconds on a cold worker. */
+function isRetryWanted(
+  retry: EmptyResultsRetry,
+  deps: EmptyResultsRetryDeps,
+  href: string,
+): boolean {
+  return !isSuperseded(deps, href) && isConfirmedEmpty(retry, deps);
+}
+
 async function confirmAndRetry(
   retry: EmptyResultsRetry,
   target: LanguageCode,
@@ -104,10 +116,16 @@ async function confirmAndRetry(
 ): Promise<void> {
   // Unconditional: whatever happens below, the next tick may re-arm freely.
   deps.pending.href = null;
-  if (isSuperseded(deps, href)) return;
-  if (!isConfirmedEmpty(retry, deps)) return;
+  if (!isRetryWanted(retry, deps, href)) return;
   const retryHref = retryTargetUrl(href, retry.dropParam);
   if (retryHref == null) return;
+  // Drop the network-layer redirect rule for this navigation: it would re-add
+  // the filter param we're deliberately removing (it can't see the loop-guard
+  // marks below) and bounce us back to the pinned URL. See the dep's contract.
+  await deps.suspendRedirect();
+  // Waiting for the worker comes before the marks, not after: a retry cancelled
+  // meanwhile must not leave marks, or it could never run again in this tab.
+  if (!isRetryWanted(retry, deps, href)) return;
   // Mark BOTH sides before navigating (same order as tryStrategySwitch:
   // mark → record → navigate). The FROM mark makes this page once-only; the
   // target mark makes the enforce rewrite bail on the retried page instead of
@@ -115,10 +133,6 @@ async function confirmAndRetry(
   deps.markAttempt(href);
   deps.markAttempt(retryHref);
   await deps.record('search-retry', target, target);
-  // Drop the network-layer redirect rule for this navigation: it would re-add
-  // the filter param we're deliberately removing (it can't see the loop-guard
-  // marks above) and bounce us back to the pinned URL. See the dep's contract.
-  await deps.suspendRedirect();
   deps.location.replace(retryHref);
 }
 
@@ -140,12 +154,14 @@ export function maybeScheduleEmptyResultsRetry(
   deps: EmptyResultsRetryDeps,
 ): void {
   const href = deps.location.href;
-  if (deps.pending.href === href || deps.recentlyAttemptedHere(href)) return;
+  if (deps.pending.href === href && deps.pending.isActive?.() === true) return;
+  if (deps.recentlyAttemptedHere(href)) return;
   if (retryTargetUrl(href, retry.dropParam) == null) return;
   // Results already visible — the common healthy-SERP case. Skip without
   // arming a timer; a later mutation tick re-enters if the page empties.
   if (deps.countMatches(retry.resultsSelector) > 0) return;
   deps.pending.href = href;
+  deps.pending.isActive = () => deps.isActive();
   deps.whenSettled(() => {
     setTimeout(() => void confirmAndRetry(retry, target, deps, href), RETRY_SETTLE_DELAY_MS);
   });

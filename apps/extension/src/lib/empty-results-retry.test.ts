@@ -38,10 +38,10 @@ function makeDeps(
     href?: string;
     counts?: Record<string, number>;
     settled?: boolean;
-    active?: boolean;
+    isActive?: () => boolean;
   } = {},
 ): StubDeps {
-  const { href = EMPTY_SERP_URL, settled = true, active = true } = options;
+  const { href = EMPTY_SERP_URL, settled = true, isActive = () => true } = options;
   const counts = options.counts ?? { [RETRY.containerSelector]: 1, [RETRY.resultsSelector]: 0 };
   const attempted = new Set<string>();
   const settleCallbacks: (() => void)[] = [];
@@ -67,7 +67,7 @@ function makeDeps(
     markAttempt: (h) => attempted.add(h),
     record: vi.fn(async () => {}),
     suspendRedirect: vi.fn(async () => {}),
-    isActive: () => active,
+    isActive,
     pending: { href: null },
   };
   return deps;
@@ -225,7 +225,7 @@ describe('maybeScheduleEmptyResultsRetry', () => {
   });
 
   it('bails when superseded (pause/snooze/settings change) before the confirm', async () => {
-    const deps = makeDeps({ active: false });
+    const deps = makeDeps({ isActive: () => false });
     maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
     await vi.runAllTimersAsync();
 
@@ -262,6 +262,93 @@ describe('maybeScheduleEmptyResultsRetry', () => {
     deps.counts[RETRY.resultsSelector] = 0;
     maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
     await elapseSettleDelay();
+    expect(deps.replace).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** A retry whose first worker call hangs until `answer()`. `pause()` puts its
+ *  pass out of date; `resume()` returns the deps of the pass that follows,
+ *  on the same page and with the same pending slot. */
+function makeWaitingRetry(): {
+  deps: StubDeps;
+  answer: () => void;
+  pause: () => void;
+  resume: () => EmptyResultsRetryDeps;
+} {
+  let isCurrent = true;
+  let release: (() => void) | undefined;
+  const deps = makeDeps({ isActive: () => isCurrent });
+  deps.suspendRedirect.mockImplementationOnce(
+    async () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+  );
+  return {
+    deps,
+    answer: () => release?.(),
+    pause: () => {
+      isCurrent = false;
+    },
+    resume: () => ({ ...deps, isActive: () => true }),
+  };
+}
+
+describe('a retry overtaken while it waits', () => {
+  it('does not navigate after a pause during the worker call, and can retry after the resume', async () => {
+    const { deps, answer, pause, resume } = makeWaitingRetry();
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
+    await elapseSettleDelay();
+    expect(deps.suspendRedirect).toHaveBeenCalledOnce();
+
+    pause();
+    answer();
+    await vi.runAllTimersAsync();
+    expect(deps.replace).not.toHaveBeenCalled();
+    expect(deps.record).not.toHaveBeenCalled();
+    // A mark left by a retry that never navigated would block the next one.
+    expect(deps.attempted.size).toBe(0);
+
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', resume());
+    await elapseSettleDelay();
+    expect(deps.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries after a pause and a resume that both land before the confirm', async () => {
+    let isCurrent = true;
+    const deps = makeDeps({ isActive: () => isCurrent });
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
+
+    isCurrent = false;
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', { ...deps, isActive: () => true });
+    await elapseSettleDelay();
+
+    expect(deps.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload a page whose results arrived during the worker call', async () => {
+    const { deps, answer } = makeWaitingRetry();
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
+    await elapseSettleDelay();
+
+    deps.counts[RETRY.resultsSelector] = 7;
+    answer();
+    await vi.runAllTimersAsync();
+
+    expect(deps.replace).not.toHaveBeenCalled();
+    expect(deps.attempted.size).toBe(0);
+  });
+
+  it('navigates once when a second confirm runs while the first waits', async () => {
+    const { deps, answer } = makeWaitingRetry();
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
+    await elapseSettleDelay();
+    // A page mutation during the worker call arms another confirm.
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
+    await elapseSettleDelay();
+    answer();
+    await vi.runAllTimersAsync();
+
     expect(deps.replace).toHaveBeenCalledTimes(1);
   });
 });

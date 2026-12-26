@@ -12,12 +12,16 @@
  * Which state shows is invisible to a screenshot of any one browser and a wrong
  * one is pixel-plausible, so each is driven here through a pinned user agent, in
  * both locales. Pixels are `marketing.visual.spec.ts`'s job, not this file's.
+ * Every panel the page can show is also held to no sideways scroll at phone
+ * width.
  *
  * Runs against the same `astro preview` server as the visual suite — see
  * `playwright.marketing.config.ts`.
  */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+
+import { expectNoHorizontalScroll, PHONE_WIDTHS } from '../fixtures/horizontal-scroll';
 
 const UA = {
   chrome:
@@ -45,6 +49,35 @@ const LOCALES = [
     unknown: 'Мовар можна встановити в цих браузерах:',
     other: 'Де ще працює Мовар',
   },
+] as const;
+
+/** One user agent per panel the page can show, with the element that proves it did. */
+const PANELS = [
+  { name: 'Chromium steps', userAgent: UA.chrome, shows: '[data-flow="chromium"]' },
+  {
+    name: 'Edge steps',
+    userAgent: `${UA.chrome} Edg/131.0.0.0`,
+    shows: '[data-edge-note]',
+  },
+  {
+    name: 'Firefox steps',
+    userAgent: 'Mozilla/5.0 (Android 14; Mobile; rv:142.0) Gecko/142.0 Firefox/142.0',
+    shows: '[data-flow="firefox"]',
+  },
+  {
+    name: 'Safari steps',
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    shows: '[data-flow="safari"]',
+  },
+  {
+    name: 'iOS Safari steps',
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    shows: '[data-flow="safariIos"]',
+  },
+  { name: 'unsupported', userAgent: UA.androidChrome, shows: '[data-state="unsupported"]' },
+  { name: 'unknown', userAgent: UA.unknown, shows: '[data-state="unknown"]' },
 ] as const;
 
 const STEPS = '[data-flow]:not([hidden]) ol > li';
@@ -113,4 +146,21 @@ for (const L of LOCALES) {
       await expect(list.locator('svg').first()).not.toHaveClass(/text-ink-faint/);
     });
   });
+}
+
+for (const L of LOCALES) {
+  for (const panel of PANELS) {
+    test.describe(`install page (${L.name}) — ${panel.name} at phone width`, () => {
+      test.use({ userAgent: panel.userAgent, locale: L.locale });
+
+      test('does not scroll sideways', async ({ page }) => {
+        for (const width of PHONE_WIDTHS) {
+          await page.setViewportSize({ width, height: 800 });
+          await openInstall(page, L.path);
+          await expect(page.locator(panel.shows)).toBeVisible();
+          await expectNoHorizontalScroll(page);
+        }
+      });
+    });
+  }
 }

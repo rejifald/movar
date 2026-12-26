@@ -6,7 +6,7 @@ name: Store listing
 # `frame` job turns the raw captures into framed store images + a contact sheet.
 #
 # Runs when a GitHub Release is published, and by hand. Never on a PR: the iOS
-# capture takes about 70 minutes of a Mac, and a PR waited for it. To try a change
+# capture takes about two hours of a Mac, and a PR waited for it. To try a change
 # to the pipeline before it merges, run the workflow by hand on that branch.
 #
 # A release's own run is too late for that release's App Store listing, which takes
@@ -35,7 +35,9 @@ jobs:
     # The same image and SDK the release builds with, so the shots show the app that
     # ships: a build linked against an older SDK keeps that SDK's look.
     runs-on: xcode-27
-    timeout-minutes: 100
+    # On this image the first two of the four captures took 53 minutes (30 on
+    # macos-15), so the whole job needs about two hours.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8

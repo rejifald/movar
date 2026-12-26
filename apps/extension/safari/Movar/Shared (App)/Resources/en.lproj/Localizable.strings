@@ -231,7 +231,7 @@
 "audit.about.point3" = "A report carries the evidence it was decided from, so anyone can re-run it and get the same answer — your team, or the company you send it to.";
 
 "audit.privacy.title" = "How an audit runs";
-"audit.privacy.item1" = "Requests go only to the site you name, from this device — there is no Movar server.";
+"audit.privacy.item1" = "Requests go only to the site you name and wherever it redirects, from this device — there is no Movar server.";
 "audit.privacy.item2" = "No cookies, a fixed number of requests, and Movar names itself every time.";
 "audit.privacy.item3" = "A site that asks Movar to prove it isn't a robot is reported unaudited, never judged.";
 
@@ -436,6 +436,8 @@
 
 /* --- Audit report (draft copy, host-app one-list redesign) --- */
 
+/* NEW: stands for the findings a card does not draw */
+"audit.report.andMore" = "And %d more";
 /* NEW: dashed badge beside the coverage line */
 "audit.report.notChecked" = "%d not checked";
 /* NEW: row at the end of each findings family; scrolls to all rules filtered to passed */

@@ -46,7 +46,3 @@ Privacy
 Open source, non-commercial
 
 Movar is open source under the MIT license. It is also a non-commercial project: no paid tier, no premium features, no ads, no data for sale. There is one goal — more of your language on the internet.
-
-Coming soon
-
-Priority-driven language switching — set a ranked list of languages and Movar picks the highest-priority one available on each site.

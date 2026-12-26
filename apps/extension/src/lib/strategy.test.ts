@@ -90,6 +90,37 @@ describe('applyStrategy — pathSegment', () => {
   });
 });
 
+function alternate(href: string): HTMLLinkElement {
+  const link = document.createElement('link');
+  link.rel = 'alternate';
+  link.hreflang = 'uk';
+  link.href = href;
+  return link;
+}
+
+describe('applyStrategy — hreflang read from the live document', () => {
+  it('follows another domain only when the page <head> names it', () => {
+    const navigate = vi.fn();
+    const link = alternate('https://brand.example/uk');
+    document.body.append(link);
+    expectNoOp(navigate, applyStrategy({ type: 'hreflang' }, 'uk', { navigate }));
+
+    document.head.append(link);
+    applyStrategy({ type: 'hreflang' }, 'uk', { navigate });
+    expect(navigate).toHaveBeenCalledWith('https://brand.example/uk');
+    link.remove();
+  });
+
+  it('still follows a same-site alternate from the body', () => {
+    const navigate = vi.fn();
+    const link = alternate(new URL('/uk/other', location.href).href);
+    document.body.append(link);
+    applyStrategy({ type: 'hreflang' }, 'uk', { navigate });
+    expect(navigate).toHaveBeenCalledWith(link.href);
+    link.remove();
+  });
+});
+
 describe('applyStrategy — hreflang', () => {
   it('navigates to the link whose hreflang matches the target', () => {
     const { ctx, navigate } = makeContext('https://example.com/error404.htm', {

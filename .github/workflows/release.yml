@@ -72,8 +72,10 @@ on:
         type: boolean
         default: true
 
+# Read-only by default. Only the two jobs that write to the GitHub Release ask for
+# more, and neither runs an npm dependency.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -86,14 +88,20 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      # What the jobs that ship these builds check their download against.
+      extension_digest: ${{ steps.extension-digest.outputs.digest }}
+      safari_digest: ${{ steps.safari-digest.outputs.digest }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # No `cache: pnpm`: what this job builds is what ships, so it takes every
+          # package from the registry by lockfile hash, not from a shared cache.
 
       - run: pnpm install --frozen-lockfile
 
@@ -153,6 +161,9 @@ jobs:
       # which rides along in the artifact upload below.
       - run: pnpm pack:amo-source
 
+      - id: extension-digest
+        run: echo "digest=$(scripts/build-digest.sh print apps/extension/.output)" >> "$GITHUB_OUTPUT"
+
       # Upload the entire .output/ tree (unpacked dirs + all five zips: chrome,
       # firefox, safari, the WXT sources side-effect, and the AMO source
       # bundle) so each store job can pick what it needs without rebuilding.
@@ -166,13 +177,53 @@ jobs:
           # every file count as "hidden" under the action's default filter.
           include-hidden-files: true
 
+      # The resources of the Safari wrapper app, for `release-safari` to archive and
+      # sign. Built here because building runs every npm dependency, and that job
+      # holds the Apple keys. `host-app.js`, the localized Main.html shells and
+      # `engine.js` go under `Shared (App)/Resources/`, the web extension under
+      # `Shared (Extension)/Resources/`; the Xcode targets reference all of them.
+      # The audit engine ships INSIDE the app because every store forbids
+      # downloading and executing code at runtime (docs/native-shells.md).
+      - run: pnpm --filter @movar/extension build:safari
+      - run: pnpm --filter @movar/safari-host-app build
+      - run: pnpm --filter @movar/audit-engine build
+      - run: scripts/safari-resources.sh pack "$RUNNER_TEMP/safari-resources.tar"
+      - id: safari-digest
+        run: echo "digest=$(scripts/build-digest.sh print "$RUNNER_TEMP/safari-resources.tar")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: safari-resources
+          path: ${{ runner.temp }}/safari-resources.tar
+          retention-days: 7
+          if-no-files-found: error
+
+  # Writes to the GitHub Release. Apart from `prepare` because this needs a token
+  # that can write to the repository, and `prepare` runs every npm dependency.
+  # Only for a published Release: a dispatch leaves its artifacts in Actions.
+  release-assets:
+    needs: prepare
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: extension-output
+          path: apps/extension/.output/
+      - name: Check the build is the one prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.extension_digest }}
+        run: scripts/build-digest.sh check apps/extension/.output "$DIGEST"
+
       # Attach the chrome / firefox / safari / sources zips to the GitHub
       # Release itself so they live alongside the release notes and stay
       # downloadable long after the Actions artifact retention expires.
-      # Only runs when triggered by a published Release — workflow_dispatch
-      # runs leave artifacts in the Actions artifact store only.
-      - if: github.event_name == 'release'
-        name: Attach artifacts to GitHub Release
+      - name: Attach artifacts to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -185,11 +236,10 @@ jobs:
       # GitHub Release and the listings cannot say different things about the
       # same version. Only prepends when the body doesn't already contain the
       # notes, so re-running never duplicates them.
-      - if: github.event_name == 'release'
-        name: Fill the Release body from RELEASE-NOTES.md
+      - name: Fill the Release body from RELEASE-NOTES.md
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           TAG: ${{ github.event.release.tag_name }}
         shell: bash
         run: |
@@ -242,6 +292,10 @@ jobs:
         with:
           name: extension-output
           path: .output/
+      - name: Check the build is the one prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.extension_digest }}
+        run: scripts/build-digest.sh check .output "$DIGEST"
 
       - id: check
         name: Check AMO credentials
@@ -259,6 +313,11 @@ jobs:
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
+
+      # The same locked web-ext that scripts/verify-release.sh lints with. Installed
+      # by hash and without install scripts: the next step hands it the AMO keys.
+      - if: steps.check.outputs.skip != 'true'
+        run: npm ci --ignore-scripts --prefix .github/tools/web-ext
 
       # web-ext sign with --channel=listed uploads the unpacked extension
       # AND the source bundle to AMO via the Submission API, then submits the
@@ -281,11 +340,7 @@ jobs:
             echo "::error::AMO source bundle (.output/*-amo-source.zip) not found — did the prepare job run 'pnpm pack:amo-source'?"
             exit 1
           fi
-          # web-ext major is pinned in lockstep with the addons-linter step in
-          # scripts/verify-release.sh — one web-ext major across the whole
-          # release path, no floating `@latest`. Bump both together; Renovate
-          # opens that PR via the web-ext customManager in renovate.json.
-          npx --yes web-ext@10 sign \
+          .github/tools/web-ext/node_modules/.bin/web-ext sign \
             --channel=listed \
             --source-dir=.output/firefox-mv3 \
             --upload-source-code="$amo_source_zip" \
@@ -353,6 +408,10 @@ jobs:
         with:
           name: extension-output
           path: .output/
+      - name: Check the build is the one prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.extension_digest }}
+        run: scripts/build-digest.sh check .output "$DIGEST"
 
       - id: check
         name: Check Chrome Web Store credentials
@@ -418,6 +477,10 @@ jobs:
         with:
           name: extension-output
           path: .output/
+      - name: Check the build is the one prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.extension_digest }}
+        run: scripts/build-digest.sh check .output "$DIGEST"
 
       - id: check
         name: Check Edge Add-ons credentials
@@ -530,6 +593,9 @@ jobs:
     # human approves the `production` environment before any App Store / notarize
     # step runs.
     environment: production
+    # Attaches the notarized .dmg to the GitHub Release.
+    permissions:
+      contents: write
     # Submit only for a published Release, or a dispatch explicitly opting in
     # with dry_run=false. A release-branch push validates the web-ext build in
     # `prepare` but never reaches Apple.
@@ -571,36 +637,24 @@ jobs:
           fi
 
       - if: steps.check.outputs.skip != 'true'
-        uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
-      - if: steps.check.outputs.skip != 'true'
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
 
+      # No `pnpm install` here: this job holds the Apple keys. The web resources
+      # come from `prepare`, and scripts/apple-provisioning.mjs needs Node alone.
       - if: steps.check.outputs.skip != 'true'
-        run: pnpm install --frozen-lockfile
-
-      # Build the Safari web extension and sync it into the Xcode project's
-      # Extension Resources (gitignored; empty on a fresh runner).
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: safari-resources
+          path: ${{ runner.temp }}
       - if: steps.check.outputs.skip != 'true'
-        run: pnpm --filter @movar/extension build:safari
-
-      # Build + sync the HOST APP's Resources (separate package): host-app.js/.css
-      # and the localized Main.html shells under `Shared (App)/Resources/`, which
-      # the Xcode 'App' target references. build:safari only fills the Extension
-      # Resources, so the archive below fails without this. (Caught by
-      # safari-wrapper.yml, which is the first thing to archive on a fresh runner.)
+        name: Check the resources are the ones prepare made
+        env:
+          DIGEST: ${{ needs.prepare.outputs.safari_digest }}
+        run: scripts/build-digest.sh check "$RUNNER_TEMP/safari-resources.tar" "$DIGEST"
       - if: steps.check.outputs.skip != 'true'
-        run: pnpm --filter @movar/safari-host-app build
-
-      # Same for the audit engine: `engine.js` under `Shared (App)/Resources/` is
-      # referenced by the App target, so the archive below fails without it. The
-      # bundle ships INSIDE the app because every store forbids downloading and
-      # executing code at runtime — fetching it later would be a policy
-      # violation, not an optimisation (docs/native-shells.md).
-      - if: steps.check.outputs.skip != 'true'
-        run: pnpm --filter @movar/audit-engine build
+        run: scripts/safari-resources.sh unpack "$RUNNER_TEMP/safari-resources.tar"
 
       # Select Xcode by FLOOR, not exact version — keep in sync with
       # safari-wrapper.yml / safari-signing-rehearsal.yml.

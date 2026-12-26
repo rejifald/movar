@@ -2,6 +2,7 @@ import { encodedValue } from '../sites/types';
 import type { LangStrategy } from '../sites/types';
 import { normalizeBCP47, normalizeLanguageCode } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
+import { isSameSiteUrl } from '@movar/lang-pickers/same-site';
 import { DAY_SECONDS } from './time';
 
 /** Internal alias: a target list narrowed at the boundary so leaf
@@ -73,10 +74,11 @@ const defaultContext: StrategyContext = {
     return true;
   },
   getHreflangLinks: () =>
-    [...document.querySelectorAll<HTMLLinkElement>('link[rel="alternate"][hreflang]')].map((l) => ({
-      hreflang: l.hreflang,
-      href: l.href,
-    })),
+    [...document.querySelectorAll<HTMLLinkElement>('link[rel="alternate"][hreflang]')]
+      // Another domain (`brand.ru` → `brand.ua`) counts only when the page's own
+      // `<head>` names it; a `<link>` in the body may be part of its content.
+      .filter((l) => document.head.contains(l) || isSameSiteUrl(l.href, location.href))
+      .map((l) => ({ hreflang: l.hreflang, href: l.href })),
 };
 
 export interface StrategyOutcome {

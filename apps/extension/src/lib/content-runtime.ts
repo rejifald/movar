@@ -497,6 +497,7 @@ const switchDeps: LanguageSwitchDeps = {
 /** Side effects the language-gate pass reaches for. Same injection shape as
  *  {@link switchDeps}: the decision logic stays testable without a page. */
 const gateDeps: LanguageGateDeps = {
+  currentUrl: () => location.href,
   hasUserInteracted: () => userInteracted,
   isSatisfied: () => isGateSatisfied(location.hostname),
   markSatisfied: () => markGateSatisfied(location.hostname),

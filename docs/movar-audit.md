@@ -284,6 +284,9 @@ Wording it as an absolute today would mean retracting it later in front of
 - **`robots.txt`**: ignored for the single URL the user typed (that is a page view);
   **honoured for site-scope expansion** (that is automated multi-page access);
   `--ignore-robots` for audits of a site you own.
+- **Direct connections.** The CLI connects to the address it checked, so `HTTP_PROXY`,
+  `HTTPS_PROXY` and `NODE_USE_ENV_PROXY` are not used; on a network reachable only through a
+  proxy every request fails.
 - **Cold by default**, per §4: no cookie jar unless `--warm` asks for one, and the choice
   is stamped on the evidence (`source.cookies`) as well as on every probe. A warm leg is
   collected _beside_ the cold matrix, never instead of it — a leg is
@@ -309,6 +312,15 @@ Wording it as an absolute today would mean retracting it later in front of
   costs one rule a reading and over-sending puts somebody's data on the wire. `CookieJar`
   in `src/collect/probe.ts` states what is deliberately not honoured and why it costs
   nothing.
+- **Public destinations only.** A redirect's `Location` and a declared target are requested
+  only over `http` or `https`, and never at a loopback, private, link-local, unique-local or
+  unspecified address unless the user typed a URL on that same host, or typed a URL whose own
+  host is wholly non-public. The CLI connects to the
+  address it checked. A refused request is recorded on the probe (`refused`), and no rule
+  calls such a target unreachable.
+- **Bounded reading.** 4 MiB of decoded page, 500 KiB of `robots.txt`, 200 declared targets
+  per run. A longer page is recorded (`bodyTruncated`) and not judged; a longer target list
+  is recorded (`source.declaredTargetsCut`).
 - **A future `relay` is an open-proxy/SSRF surface** and must be designed as one when it
   lands: scheme allowlist, private-range blocking, per-account rate limits, no arbitrary
   response passthrough. It is infrastructure for Movar's own client, never a general proxy
@@ -318,7 +330,10 @@ Wording it as an absolute today would mean retracting it later in front of
 
 **Provenance is always captured**, from day 1, because retrofitting it is impossible:
 
-- full response headers, including the server's own `Date`
+- every response header's name, with the values of those that describe the resource,
+  including the server's own `Date`; cookie values are withheld, as are the values of
+  response headers outside a short list that describes the page. Page text and addresses are
+  kept as the site served them, so anything it printed there about its visitor is kept
 - the TLS certificate chain presented at fetch time
 - a hash of the whole bundle, optionally **RFC 3161 timestamped** by a public TSA — a third
   party attesting the content existed at that moment, with no infrastructure of Movar's
@@ -339,8 +354,8 @@ legal proof; admissibility turns on jurisdiction, chain of custody, and usually 
 affidavit from whoever ran it. Detection is not 100% accurate and a human must judge.
 Claiming more would be the one overreach that discredits everything else.
 
-**The tool holds no operator identity.** No names, no accounts, no signatures, nothing
-personal in the evidence. It emits a measurement record; whoever needs to attest wraps it
+**The tool holds no operator identity.** No names, no accounts, no signatures, and no
+cookie values in the evidence. It emits a measurement record; whoever needs to attest wraps it
 in their own document. Movar Audit is an instrument, in the way Lighthouse is an
 instrument — not an audit firm's workflow product.
 

@@ -30,8 +30,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Builds the Safari web resources for the signing job below. Building runs every
+  # npm dependency, so it happens on a runner that never holds an Apple key.
+  safari-resources:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @movar/extension build:safari
+      - run: pnpm --filter @movar/safari-host-app build
+      - run: pnpm --filter @movar/audit-engine build
+      - run: scripts/safari-resources.sh pack "$RUNNER_TEMP/safari-resources.tar"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: safari-resources
+          path: ${{ runner.temp }}/safari-resources.tar
+          retention-days: 7
+          if-no-files-found: error
+
   validate:
+    needs: safari-resources
     runs-on: macos-15
+    # The same approval as a release: this job loads the same signing keys.
+    environment: production
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
@@ -55,23 +82,16 @@ jobs:
             fi
           done
 
-      - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @movar/extension build:safari
-      # Host-app Resources live in a separate package from the web extension
-      # (host-app.js/.css + localized Main.html under `Shared (App)/Resources/`);
-      # the Xcode 'App' target references them, so archiving needs them synced too.
-      - run: pnpm --filter @movar/safari-host-app build
-      # The audit engine's `engine.js` is referenced by the App target too, and
-      # is a build artefact a fresh runner does not have — archiving without it
-      # fails the same way. Built, never fetched: shipping it inside the bundle
-      # is what keeps this store-compliant.
-      - run: pnpm --filter @movar/audit-engine build
+      # No `pnpm install` here, for the same reason as in release.yml.
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: safari-resources
+          path: ${{ runner.temp }}
+      - run: scripts/safari-resources.sh unpack "$RUNNER_TEMP/safari-resources.tar"
 
       # Xcode selection is a FLOOR, not an exact pin — keep in sync with
       # release.yml / safari-wrapper.yml.

@@ -30,8 +30,7 @@ export {
   ORIGINAL_OPTION_STATE_ATTR,
   RESTORED_ATTR,
   TEXT_DIVIDER_KIND,
-  LEADING_SEPARATOR_RUN,
-  TRAILING_SEPARATOR_RUN,
+  SEPARATOR_CHARACTER,
   COUNTRY_TO_LANG,
   CLASS_NOISE,
   SEED_SELECTORS,
@@ -60,6 +59,7 @@ export { buildPickerModel } from './build-model';
 export { detectPickerActiveLanguage } from './detect-page-language';
 
 // ── redirect ──────────────────────────────────────────────────────────────────
+export { isSameSiteUrl } from './same-site';
 export { pickRedirectTarget } from './redirect';
 
 // ── gate ──────────────────────────────────────────────────────────────────────

@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contentStringsEn } from '../../../apps/extension/src/lib/i18n/content-strings-en';
 import { contentStringsUk } from '../../../apps/extension/src/lib/i18n/content-strings-uk';
 import { resolveRoute, SCENES } from '../src/mock/routes';
+import { COPY } from '../src/mock/sites/tochka24';
 import { beforePlan, CURTAIN, listingPlan, SHOTS, smokePlan } from '../src/capture/shots';
 
 /** Maestro regexes are full-match, like JS `^(?:…)$`. */
@@ -58,6 +61,17 @@ describe('shot plans', () => {
     const absent = listingPlan('uk').find((shot) => shot.id === 'site-no-modal')?.env['A'] ?? '';
     expect(fullMatch(absent, 'Оберіть мову / Выберите язык')).toBe(true);
     expect(fullMatch(absent, 'Русский')).toBe(true);
+  });
+  it('the menu flow waits for something the closed menu button does not say', () => {
+    // «Мова: Українська» on the closed button matched the shot's own "visible"
+    // regex, so a capture with the menu shut passed (run 51657757894).
+    const flow = readFileSync(
+      path.join(import.meta.dirname, '../maestro/shot-site-menu.yaml'),
+      'utf8',
+    );
+    const opened = /tapOn:[\s\S]*?extendedWaitUntil:\s+visible: '([^']+)'/.exec(flow)?.[1] ?? '';
+    expect(fullMatch(opened, 'English')).toBe(true);
+    expect(fullMatch(opened, COPY.uk.menuLabel)).toBe(false);
   });
   it.each([
     ['uk', contentStringsUk],

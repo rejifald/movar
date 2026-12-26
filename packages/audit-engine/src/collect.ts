@@ -35,9 +35,11 @@ import {
   documentHeadersOf,
   finalUrlOf,
   LOCAL_VANTAGE,
+  MAX_BODY_BYTES,
 } from '@movar/audit/collect/assemble';
 import type { PageSet } from '@movar/audit/collect/assemble';
 import { digestFromDocument } from '@movar/audit/collect/digest-dom';
+import { publishableHeaders } from '@movar/audit/collect/headers';
 import type { ProbeReply, ProbeTransport } from './protocol';
 
 /**
@@ -123,7 +125,7 @@ function headersOf(reply: ProbeReply): Readonly<Record<string, string>> {
   for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof value === 'string') record[name.toLowerCase()] = value;
   }
-  return record;
+  return publishableHeaders(record);
 }
 
 /**
@@ -255,6 +257,15 @@ function landingUrlOf(reply: ProbeReply, observation: ProbeEvidence): string {
   return finalUrlOf(observation);
 }
 
+/** A UTF-16 code unit is at most this many UTF-8 bytes. */
+const UTF8_BYTES_PER_UNIT = 3;
+
+/** Is this body longer than {@link MAX_BODY_BYTES}? Encoded only when it could be. */
+function isOverCeiling(body: string): boolean {
+  if (body.length * UTF8_BYTES_PER_UNIT <= MAX_BODY_BYTES) return false;
+  return body.length > MAX_BODY_BYTES || new TextEncoder().encode(body).length > MAX_BODY_BYTES;
+}
+
 /** One observed leg, plus the page its body produced when it produced one. */
 function probeFrom(
   id: string,
@@ -270,6 +281,13 @@ function probeFrom(
   // accusation about a named company gets built, and this side assembles
   // `Evidence`.
   if (observation.outcome !== 'ok' || typeof reply.body !== 'string') return observation;
+
+  // Too large to parse: the observation says so, and keeps no hash, as a cut
+  // body keeps none under Node.
+  if (isOverCeiling(reply.body)) {
+    const { bodyHash: _unused, ...unread } = observation;
+    return { ...unread, bodyTruncated: true };
+  }
 
   // The whole header bag, and the bag belonging to the response that served
   // THIS body: `Link` and `Content-Language` are head declarations the digest

@@ -90,20 +90,19 @@ export function readLicense(repoRoot: string): string {
  */
 function assertMarketingAnchors(en: Record<string, unknown>): void {
   const hero = en['hero'] as { badge?: { privacy?: string; openSource?: string } } | undefined;
-  const limitations = en['limitations'] as { items?: unknown[] } | undefined;
+  const privacy = en['privacy'] as { chips?: { optIn?: string } } | undefined;
   const howItWorks = en['howItWorks'] as { steps?: { note?: string }[] } | undefined;
   const footer = en['footer'] as { credits?: string } | undefined;
   if (
     !hero?.badge?.privacy ||
     !hero.badge.openSource ||
-    !Array.isArray(limitations?.items) ||
-    limitations.items.length === 0 ||
+    !privacy?.chips?.optIn ||
     !howItWorks?.steps?.[1]?.note ||
     !footer?.credits
   ) {
     throw new Error(
       '[promises] expected marketing promise anchors are missing from apps/marketing/src/i18n.ts ' +
-        '(hero.badge.privacy/openSource, limitations.items, ' +
+        '(hero.badge.privacy/openSource, privacy.chips.optIn, ' +
         'howItWorks.steps[1].note, footer.credits) — ' +
         'update collectPromises() if the marketing copy was restructured.',
     );

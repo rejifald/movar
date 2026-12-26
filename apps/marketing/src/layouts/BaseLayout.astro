@@ -118,7 +118,8 @@ const ukHref = new URL(ukPath, Astro.site).toString();
                 var to = path === '/' ? '/uk/' : '/uk' + path;
                 location.replace(to + location.search + location.hash);
               } else if (isUK && !wantsUK) {
-                var stripped = path.replace(/^\/uk/, '') || '/';
+                // Every slash after `/uk` goes: `//name/` would read as another host.
+                var stripped = path.replace(/^\/uk\/*/, '/');
                 location.replace(stripped + location.search + location.hash);
               }
             } catch (_) {

@@ -264,3 +264,25 @@ describe("classifyContainerChildren — Movar's own markers stay out of the mode
     expect(picker.links.some((l) => l.el.dataset['movarKind'] === 'text-divider')).toBe(false);
   });
 });
+
+describe('findLanguagePickers — cost on link-heavy pages', () => {
+  it('reads a shared container once, however many links sit in it', () => {
+    // Same-language links in one parent, 12 wrappers deep: no container ever
+    // qualifies, so every link walks the full depth. Counting reads of the
+    // container's children, not time, keeps this independent of machine load.
+    const links = '<a href="/x?lang=uk">x</a>'.repeat(200);
+    setBody(`${'<div>'.repeat(12)}<p id="many">${links}</p>${'</div>'.repeat(12)}`);
+    const many = document.querySelector<HTMLElement>('#many');
+    if (!many) throw new Error('fixture did not render');
+    const { children } = many;
+    let reads = 0;
+    Object.defineProperty(many, 'children', {
+      get: () => {
+        reads += 1;
+        return children;
+      },
+    });
+    expect(findLanguagePickers()).toEqual([]);
+    expect(reads).toBe(1);
+  });
+});

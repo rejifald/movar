@@ -80,7 +80,7 @@ describe('the URL the run was asked to audit', () => {
       routed({ [HOME]: { status: 302, headers: { location: UK } }, [UK]: html('uk') }),
     );
     expect(networkSource(evidence).requestedUrls).toEqual([HOME]);
-    expect(evidence.schemaVersion).toBe(7);
+    expect(evidence.schemaVersion).toBe(8);
   });
 
   it.each([true, false])(

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { adjudicableProbes, evaluate, CORE_RULESET } from '@movar/audit';
+import { MAX_BODY_BYTES } from '@movar/audit/collect/assemble';
 import { AUDIT_BUDGET, ProbeUnavailableError, collectMatrix, MATRIX_HEADERS } from './collect';
 import type { ProbeReply, ProbeRequest } from './protocol';
 
@@ -54,6 +55,33 @@ const BASE = {
 };
 
 describe('collectMatrix', () => {
+  // Cyrillic is two bytes a character: over the ceiling in bytes, under it in length.
+  it.each([' '.repeat(MAX_BODY_BYTES + 1), 'ї'.repeat(MAX_BODY_BYTES / 2 + 1)])(
+    'does not parse a body over the ceiling, and records that',
+    async (filler) => {
+      const evidence = await collectMatrix({ ...BASE, probe: always(ok(HTML + filler)).impl });
+      const probes = evidence.source.kind === 'network' ? evidence.source.probes : [];
+
+      expect(evidence.pages).toEqual([]);
+      expect(probes.every((probe) => probe.bodyTruncated === true)).toBe(true);
+      expect(probes.every((probe) => probe.bodyHash === undefined)).toBe(true);
+    },
+  );
+
+  it('keeps no cookie value the host reported', async () => {
+    const reply = ok(HTML, { responseHeaders: { 'Set-Cookie': 'sid=s3cret', vary: 'Cookie' } });
+    const evidence = await collectMatrix({ ...BASE, probe: always(reply).impl });
+
+    expect(JSON.stringify(evidence)).not.toContain('s3cret');
+    expect(evidence.source).toMatchObject({
+      probes: expect.arrayContaining([
+        expect.objectContaining({
+          responseHeaders: { 'set-cookie': 'sid=(withheld)', vary: 'Cookie' },
+        }),
+      ]),
+    });
+  });
+
   it('varies only Accept-Language, and spends one budgeted run', async () => {
     const bridge = always(ok(HTML));
     await collectMatrix({ ...BASE, probe: bridge.impl });
@@ -181,7 +209,7 @@ describe('collectMatrix', () => {
 
     expect(probe?.status).toBe(0);
     // Header names are lower-cased; non-string values are dropped, not coerced.
-    expect(probe?.responseHeaders).toEqual({ 'x-real': 'yes' });
+    expect(probe?.responseHeaders).toEqual({ 'x-real': '(withheld)' });
     expect(probe?.redirectChain).toEqual([]);
   });
 

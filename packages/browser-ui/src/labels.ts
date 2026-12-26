@@ -43,18 +43,20 @@ export type BrowserUiLocale = 'en' | 'uk';
 export const EXAMPLE_HOST = 'movar.fyi';
 
 /**
- * The name the browser shows for the extension, in every locale.
+ * The name the browser shows for the extension, per locale.
  *
- * Deliberately not localised: the browser reads it from the manifest's
- * `__MSG_extName__`, and both `_locales/en` and `_locales/uk` set that to the
- * Latin "Movar" (apps/extension/src/public/_locales). A mockup showing "Мовар"
- * in a Ukrainian extension list would be showing something a visitor will never
- * see — the marketing site's uk `<title>` transliterates the brand, the
- * manifest does not.
+ * The browser reads it from the manifest's `__MSG_extName__`, so these mirror
+ * `extName` in apps/extension/src/public/_locales; a test in the extension
+ * holds the two together.
  */
-export const EXTENSION_NAME = 'Movar';
+export const EXTENSION_NAME = {
+  en: 'Movar',
+  uk: 'Мовар',
+} as const satisfies Record<BrowserUiLocale, string>;
 
 export interface BrowserUiLabels {
+  /** `EXTENSION_NAME` in this locale. */
+  readonly extensionName: string;
   readonly chrome: {
     readonly addTitle: string;
     readonly itCan: string;
@@ -143,8 +145,9 @@ export interface BrowserUiLabels {
 }
 
 const en: BrowserUiLabels = {
+  extensionName: EXTENSION_NAME.en,
   chrome: {
-    addTitle: `Add “${EXTENSION_NAME}”?`,
+    addTitle: `Add “${EXTENSION_NAME.en}”?`,
     itCan: 'It can:',
     permission: 'Read and change all your data on the websites you visit',
     cancel: 'Cancel',
@@ -162,7 +165,7 @@ const en: BrowserUiLabels = {
     remove: 'Remove',
   },
   firefox: {
-    addTitle: `Add ${EXTENSION_NAME}?`,
+    addTitle: `Add ${EXTENSION_NAME.en}?`,
     itRequires: 'It requires your permission to:',
     permission: 'Access your data for all websites',
     cancel: 'Cancel',
@@ -180,7 +183,7 @@ const en: BrowserUiLabels = {
   },
   safari: {
     extensions: 'Extensions',
-    permissionSummary: `${EXTENSION_NAME} can read and alter webpages on all websites.`,
+    permissionSummary: `${EXTENSION_NAME.en} can read and alter webpages on all websites.`,
     allowOnEveryWebsite: 'Allow on Every Website',
   },
   macos: {
@@ -194,7 +197,7 @@ const en: BrowserUiLabels = {
     permissions: 'PERMISSIONS',
     allWebsites: 'All Websites',
     allow: 'Allow',
-    permissionsFooter: `${EXTENSION_NAME} can read and alter webpages on all websites.`,
+    permissionsFooter: `${EXTENSION_NAME.en} can read and alter webpages on all websites.`,
     general: 'General',
     languageAndRegion: 'Language & Region',
     iPhoneLanguage: 'iPhone Language',
@@ -213,8 +216,9 @@ const en: BrowserUiLabels = {
 };
 
 const uk: BrowserUiLabels = {
+  extensionName: EXTENSION_NAME.uk,
   chrome: {
-    addTitle: `Додати “${EXTENSION_NAME}”?`,
+    addTitle: `Додати “${EXTENSION_NAME.uk}”?`,
     itCan: 'Це розширення може:',
     permission: 'Читати й змінювати всі ваші дані на вебсайтах, які ви відвідуєте',
     cancel: 'Скасувати',
@@ -235,7 +239,7 @@ const uk: BrowserUiLabels = {
     remove: 'Видалити',
   },
   firefox: {
-    addTitle: `Додати ${EXTENSION_NAME}?`,
+    addTitle: `Додати ${EXTENSION_NAME.uk}?`,
     itRequires: 'Йому потрібен ваш дозвіл на:',
     permission: 'Доступ до ваших даних для всіх вебсайтів',
     cancel: 'Скасувати',
@@ -253,7 +257,7 @@ const uk: BrowserUiLabels = {
   },
   safari: {
     extensions: 'Розширення',
-    permissionSummary: `${EXTENSION_NAME} може читати й змінювати вебсторінки на всіх вебсайтах.`,
+    permissionSummary: `${EXTENSION_NAME.uk} може читати й змінювати вебсторінки на всіх вебсайтах.`,
     allowOnEveryWebsite: 'Дозволити на кожному вебсайті',
   },
   macos: {
@@ -267,7 +271,7 @@ const uk: BrowserUiLabels = {
     permissions: 'ДОЗВОЛИ',
     allWebsites: 'Усі вебсайти',
     allow: 'Дозволити',
-    permissionsFooter: `${EXTENSION_NAME} може читати й змінювати вебсторінки на всіх вебсайтах.`,
+    permissionsFooter: `${EXTENSION_NAME.uk} може читати й змінювати вебсторінки на всіх вебсайтах.`,
     general: 'Загальні',
     languageAndRegion: 'Мова і регіон',
     iPhoneLanguage: 'Мова для iPhone',

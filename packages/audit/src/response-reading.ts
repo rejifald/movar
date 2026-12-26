@@ -23,11 +23,13 @@ import type { Denominator, FindingDraft, Via } from './finding';
 import {
   declaredLocator,
   locatorOf,
+  locatorText,
   parseLocator,
   sameLocation,
   targetPages,
   tryUrl,
 } from './locator';
+import { quotedUrl } from './quote';
 import { dominantSampleLanguage } from './text-samples';
 import { normalizeBCP47 } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
@@ -244,6 +246,10 @@ export function pagesBehindLink(
  *
  * For a rule that reads what the request met on the way (a redirect chain, a
  * status), which a probe that produced no page still shows.
+ *
+ * A location leaves the query out, and `/switch?lang=ru` is not answered by
+ * what `/switch?lang=uk` did. So the probes that asked for the href's exact URL
+ * speak for it; failing those, only another spelling with the same query does.
  */
 export function probesBehindLink(
   probes: readonly ProbeEvidence[],
@@ -252,12 +258,62 @@ export function probesBehindLink(
 ): readonly ProbeEvidence[] {
   const target = declaredLocator(from, href);
   if (target === null) return [];
-  const there = probes.filter((probe) => {
+  const asked = tryUrl(href.trim(), from.url);
+  const atLocation = probes.filter((probe) => {
     const locator = parseLocator(probe.url);
-    return locator !== null && sameLocation(locator, target);
+    return (
+      locator !== null &&
+      sameLocation(locator, target) &&
+      // Off disk a relative href has no URL, so there is no query to compare.
+      (asked === null || tryUrl(probe.url)?.search === asked.search)
+    );
   });
+  const exact =
+    asked === null
+      ? []
+      : atLocation.filter((probe) => requestUrl(probe.url) === requestUrl(asked.href));
+  const there = exact.length > 0 ? exact : atLocation;
   const defaults = there.filter((probe) => isDefaultRequest(probe));
   return defaults.length > 0 ? defaults : there;
+}
+
+/**
+ * Did the collector leave what a declared href serves unread? A destination it
+ * refused as non-public, a body over its size ceiling, a redirect chain it
+ * stopped following, or a target past its cap. None of those says the target is
+ * unreachable.
+ */
+export function targetLeftUnread(
+  source: EvidenceSource,
+  from: PageEvidence,
+  href: string,
+): boolean {
+  if (source.kind !== 'network') return false;
+  const asked = probesBehindLink(source.probes, from, href);
+  if (asked.length === 0) return source.declaredTargetsCut !== undefined;
+  return asked.some(
+    (probe) =>
+      probe.refused === 'non-public-address' ||
+      probe.bodyTruncated === true ||
+      probe.redirectChainTruncated === true,
+  );
+}
+
+/**
+ * {@link targetLeftUnread}, or never requested by a run that set out to follow
+ * targets: one that records no `robots.txt` posture requests none by design,
+ * and a bundle that does not record its requested URLs is judged as before.
+ *
+ * For a rule about to pass, not for one about to say a target was not reached.
+ */
+export function targetUnchecked(source: EvidenceSource, from: PageEvidence, href: string): boolean {
+  if (targetLeftUnread(source, from, href)) return true;
+  if (source.kind !== 'network' || source.requestedUrls === undefined) return false;
+  const protocol = tryUrl(href, from.url)?.protocol;
+  if (protocol !== 'http:' && protocol !== 'https:') return false;
+  return (
+    source.robots !== 'not-applicable' && probesBehindLink(source.probes, from, href).length === 0
+  );
 }
 
 /**
@@ -285,6 +341,43 @@ export function pagesReachedBehindLink(
     const locator = locatorOf(page);
     return ended.has(page.id) && !(own !== null && locator !== null && sameLocation(locator, own));
   });
+}
+
+/**
+ * The pages a rule about what a declared target **says** judges:
+ * {@link pagesBehindLink}, or, when the target redirected, the pages it ended on
+ * ({@link pagesReachedBehindLink}).
+ */
+export function pagesToJudgeBehindLink(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+): readonly PageEvidence[] {
+  const there = pagesBehindLink(pages, probes, from, href);
+  return there.length > 0 ? there : pagesReachedBehindLink(pages, probes, from, href);
+}
+
+/**
+ * A finding about `target`, saying so when the declared href only redirects
+ * there: the summary then names both addresses and the evidence cites the chain.
+ * Unchanged for a target collected at the declared address.
+ */
+export function throughRedirect<Draft extends FindingDraft>(
+  draft: Draft,
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+  target: PageEvidence,
+): Draft {
+  if (targetPages([target], from, href).length > 0) return draft;
+  const probe = probesBehindLink(probes, from, href).find((each) => each.pageId === target.id);
+  if (probe === undefined) return draft;
+  return {
+    ...draft,
+    evidence: [...draft.evidence, { kind: 'redirect-chain', probeId: probe.id }],
+    summary: `${draft.summary} The declared address ${quotedUrl(href)} redirects to ${quotedUrl(locatorText(target) ?? 'that page')}.`,
+  };
 }
 
 /** Would the kernel let this draft fail? */

@@ -41,7 +41,7 @@ describe('outcome helpers', () => {
   });
 
   it('builds a findings outcome from one or more drafts', () => {
-    expect(findings(DRAFT, DRAFT)).toEqual({ status: 'findings', findings: [DRAFT, DRAFT] });
+    expect(findings([DRAFT, DRAFT])).toEqual({ status: 'findings', findings: [DRAFT, DRAFT] });
   });
 });
 

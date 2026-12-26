@@ -10,7 +10,6 @@ a surface that needs it imports a file from here.
 | File                     | Shows                                     | Used for                                                            |
 | ------------------------ | ----------------------------------------- | ------------------------------------------------------------------- |
 | `head-free.svg`          | the head, no tile                         | any mark under 48 px; toolbar icon art; `icon.svg`; site header     |
-| `head-free-idle.svg`     | the head, idle                            | toolbar icon in the attention, paused, off and exempt states        |
 | `head-round-linen.svg`   | the head on a round linen tile            | a slot of 48 px or more that shows the file as it is; store icons   |
 | `head-tile-linen.svg`    | the head on a full-bleed linen tile       | a slot the system masks: app icon, Mac icon, `apple-touch-icon.png` |
 | `head-tile-umber.svg`    | the head on a full-bleed umber tile       | the app icon's dark slot                                            |
@@ -21,6 +20,10 @@ a surface that needs it imports a file from here.
 
 A derived file may recolour one of the designer's shapes, leave it open or remove
 it. It never adds a shape and never changes one.
+
+The toolbar's pause sign is not a logo file. `@movar/ui/action-icon-svg` lays it
+over the text of `head-free.svg` when it builds the paused picture, and the file
+here stays as drawn.
 
 The bird is never cropped, boxed, mirrored, tilted or recoloured, and appears
 only where it has 240 px of width. The store promo tile (196 px) is the one
@@ -39,7 +42,7 @@ exception.
   asserts it over every `.svg` in `svg/`.
 - **The table above is the list.** `test/logo-files.ts` holds the same names in
   one constant; `test/svg-listed-files.test.ts` asserts each exists and that the
-  seven `head-*` files have a square `viewBox`. A file in `svg/` that is not
+  six `head-*` files have a square `viewBox`. A file in `svg/` that is not
   listed does not fail it.
 - **No path crosses a package boundary.** Consumers name a file through the
   package specifier, never through `../../packages/logo/…`.

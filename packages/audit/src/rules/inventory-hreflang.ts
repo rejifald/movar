@@ -22,22 +22,30 @@
 import { declaredLanguageOf, isWellFormedBCP47, presentLang } from '../bcp47';
 import { STATIC_ONLY, SITE_ONLY, TRAVERSAL_ONLY } from '../capability';
 import type { Classifier } from '../classifier';
-import type { AlternateLink, PageEvidence, ProbeEvidence } from '../evidence';
+import type { AlternateLink, EvidenceSource, PageEvidence, ProbeEvidence } from '../evidence';
 import type { EvidenceRef, FindingSubject, GroundedFindingDraft } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import { alternateLanguage, X_DEFAULT } from '../inventory';
 import type { Locator } from '../locator';
 import { declaredLocator, locatorOf, sameLocation, tryUrl } from '../locator';
+import { listWasCut } from '../list-cut';
+import { quoted, quotedUrl, quotedUrlList } from '../quote';
 import {
   findingForEvery,
-  pagesBehindLink,
   pagesReachedBehindLink,
+  pagesToJudgeBehindLink,
   probesBehindLink,
+  targetLeftUnread,
+  throughRedirect,
 } from '../response-reading';
-import type { CoreRule, Rule } from '../rule';
+import type { CoreRule, Rule, RuleContext, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import type { DominantLanguage } from '../text-samples';
-import { classifiablePageLanguage, dominantSampleLanguage } from '../text-samples';
+import {
+  classifiablePageLanguage,
+  dominantSampleLanguage,
+  MAX_CITED_PASSAGES,
+} from '../text-samples';
 
 const DECLARED = 'declared' as const;
 const PAGE = 'page' as const;
@@ -46,9 +54,11 @@ const FAIL = 'fail' as const;
 const WARN = 'warn' as const;
 
 const NO_ALTERNATES = 'the page declares no hreflang alternates';
+const ALTERNATES_CUT =
+  "the collector kept only part of this page's alternates, so none can be called missing";
 const CHAIN_NEVER_FINISHED =
-  'a declared target answered redirects the collector stopped following at a ceiling of its own, ' +
-  'so whether it resolves was never observed';
+  'the collector did not request or read a declared target, or stopped following its redirects ' +
+  'at a ceiling of its own, so whether it resolves was never observed';
 const HTTP_STATUS_NOT_FOUND = 404;
 
 /**
@@ -75,7 +85,7 @@ function ownLocator(page: PageEvidence): Locator | null {
 }
 
 function locatorLabel(page: PageEvidence): string {
-  return page.url ?? page.path ?? 'this page';
+  return quotedUrl(page.url ?? page.path ?? 'this page');
 }
 
 function subjectAndEvidence(
@@ -86,6 +96,23 @@ function subjectAndEvidence(
     subject: subjectOf(page, alt.nodePath),
     evidence: alt.nodePath === undefined ? [pageRef(page)] : [nodeRef(page, alt.nodePath)],
   };
+}
+
+/**
+ * The warning that a page's alternates lack an entry, unless the collector kept
+ * only part of them.
+ */
+function missingAlternate(page: PageEvidence, summary: string): RuleOutcome {
+  if (listWasCut(page, 'alternates')) return notApplicable(ALTERNATES_CUT);
+  return findings([
+    {
+      grounding: DECLARED,
+      verdict: WARN,
+      subject: subjectOf(page),
+      evidence: [pageRef(page)],
+      summary,
+    },
+  ]);
 }
 
 const hreflangSelfMissing: CoreRule<'page'> = {
@@ -103,20 +130,21 @@ const hreflangSelfMissing: CoreRule<'page'> = {
       sameLocator(declaredLocator(ctx.page, alt.href), own),
     );
     if (selfReferenced) return pass();
-    return findings({
-      grounding: DECLARED,
-      verdict: WARN,
-      subject: subjectOf(ctx.page),
-      evidence: [pageRef(ctx.page)],
-      summary:
-        'This page declares hreflang alternates for other languages but none of them links back to this page itself, so it is missing from its own translation set.',
-    });
+    return missingAlternate(
+      ctx.page,
+      'This page declares hreflang alternates for other languages but none of them links back to this page itself, so it is missing from its own translation set.',
+    );
   },
 };
 
-function declaresLocator(page: PageEvidence, locator: Locator): boolean {
-  return page.document.alternates.some((alt) =>
-    sameLocator(declaredLocator(page, alt.href), locator),
+/** Does `page` declare the page at `locator`, at that address or at one that redirects there? */
+function declaresLocator(ctx: RuleContext<'site'>, page: PageEvidence, locator: Locator): boolean {
+  return page.document.alternates.some(
+    (alt) =>
+      sameLocator(declaredLocator(page, alt.href), locator) ||
+      pagesReachedBehindLink(ctx.pages, ctx.probes, page, alt.href).some((reached) =>
+        sameLocator(ownLocator(reached), locator),
+      ),
   );
 }
 
@@ -130,28 +158,59 @@ function notReciprocalDraft(source: PageEvidence, target: PageEvidence): Grounde
   };
 }
 
+/**
+ * Whether a target declares `own` back, answered once per target: a set may name
+ * the same page many times over. A cut list cannot show the link is missing.
+ */
+function returnLinkCheck(
+  ctx: RuleContext<'site'>,
+  own: Locator,
+): (target: PageEvidence) => boolean {
+  const answers = new Map<PageEvidence, boolean>();
+  return (target) => {
+    const known = answers.get(target);
+    if (known !== undefined) return known;
+    // The cut list first: it answers without following any of the target's links.
+    const answer = listWasCut(target, 'alternates') || declaresLocator(ctx, target, own);
+    answers.set(target, answer);
+    return answer;
+  };
+}
+
 const hreflangNotReciprocal: CoreRule<'site'> = {
   id: 'core/hreflang-not-reciprocal',
   title: 'An hreflang alternate is not declared back by its target',
   capabilities: SITE_ONLY,
   grounding: DECLARED,
+  followsTargets: true,
+  reads: ['alternates'],
   scope: SITE,
   run(ctx) {
     const drafts: GroundedFindingDraft[] = [];
     for (const source of ctx.pages) {
       const own = ownLocator(source);
       if (own === null) continue;
+      const isDeclaredBack = returnLinkCheck(ctx, own);
       for (const alt of source.document.alternates) {
         const targetLocator = declaredLocator(source, alt.href);
         if (sameLocator(targetLocator, own)) continue; // a self-reference is trivially reciprocal
         const draft = findingForEvery(
-          pagesBehindLink(ctx.pages, ctx.probes, source, alt.href),
-          (target) => (declaresLocator(target, own) ? null : notReciprocalDraft(source, target)),
+          pagesToJudgeBehindLink(ctx.pages, ctx.probes, source, alt.href),
+          (target) =>
+            isDeclaredBack(target)
+              ? null
+              : throughRedirect(
+                  notReciprocalDraft(source, target),
+                  ctx.probes,
+                  source,
+                  alt.href,
+                  target,
+                ),
         );
         if (draft !== null) drafts.push(draft);
       }
     }
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -199,7 +258,7 @@ function duplicateDraft(
   targets: readonly string[],
 ): GroundedFindingDraft {
   const evidence: EvidenceRef[] = [pageRef(page)];
-  for (const entry of entries) {
+  for (const entry of entries.slice(0, MAX_CITED_PASSAGES)) {
     if (entry.nodePath !== undefined) evidence.push(nodeRef(page, entry.nodePath));
   }
   return {
@@ -207,7 +266,7 @@ function duplicateDraft(
     verdict: FAIL,
     subject: subjectOf(page),
     evidence,
-    summary: `hreflang="${code}" is declared ${entries.length} times on this page with different targets (${targets.join(', ')}), so user agents cannot resolve which one is correct.`,
+    summary: `hreflang="${quoted(code)}" is declared ${entries.length} times on this page with different targets (${quotedUrlList(targets)}), so user agents cannot resolve which one is correct.`,
   };
 }
 
@@ -216,6 +275,7 @@ const hreflangDuplicate: CoreRule<'page'> = {
   title: 'The same hreflang code is declared twice with different targets',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const drafts: GroundedFindingDraft[] = [];
@@ -223,7 +283,7 @@ const hreflangDuplicate: CoreRule<'page'> = {
       const targets = distinctTargets(ctx.page, entries);
       if (targets.length > 1) drafts.push(duplicateDraft(ctx.page, code, entries, targets));
     }
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -237,6 +297,7 @@ const hreflangMalformed: CoreRule<'page'> = {
   title: 'hreflang value is not a well-formed BCP-47 tag or x-default',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const malformed = ctx.page.document.alternates.filter((alt) =>
@@ -244,14 +305,14 @@ const hreflangMalformed: CoreRule<'page'> = {
     );
     if (malformed.length === 0) return pass();
     return findings(
-      ...malformed.map((alt): GroundedFindingDraft => {
+      malformed.map((alt): GroundedFindingDraft => {
         const { subject, evidence } = subjectAndEvidence(ctx.page, alt);
         return {
           grounding: DECLARED,
           verdict: FAIL,
           subject,
           evidence,
-          summary: `hreflang="${alt.hreflang}" is not a well-formed BCP-47 language tag or "x-default", so user agents cannot resolve which language it declares.`,
+          summary: `hreflang="${quoted(alt.hreflang)}" is not a well-formed BCP-47 language tag or "x-default", so user agents cannot resolve which language it declares.`,
         };
       }),
     );
@@ -267,19 +328,20 @@ const hreflangTargetRelative: CoreRule<'page'> = {
   title: 'An hreflang target is not an absolute URL',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const relative = ctx.page.document.alternates.filter((alt) => !isAbsoluteUrl(alt.href));
     if (relative.length === 0) return pass();
     return findings(
-      ...relative.map((alt): GroundedFindingDraft => {
+      relative.map((alt): GroundedFindingDraft => {
         const { subject, evidence } = subjectAndEvidence(ctx.page, alt);
         return {
           grounding: DECLARED,
           verdict: WARN,
           subject,
           evidence,
-          summary: `The hreflang="${alt.hreflang}" target "${alt.href}" is not an absolute URL, so search engines may fail to resolve it.`,
+          summary: `The hreflang="${quoted(alt.hreflang)}" target "${quotedUrl(alt.href)}" is not an absolute URL, so search engines may fail to resolve it.`,
         };
       }),
     );
@@ -308,16 +370,16 @@ const hreflangXDefaultMissing: CoreRule<'page'> = {
   run(ctx) {
     const { alternates } = ctx.page.document;
     const languageCount = declaredLanguageCount(alternates);
+    if (languageCount < 2 && listWasCut(ctx.page, 'alternates')) {
+      return notApplicable(ALTERNATES_CUT);
+    }
     if (languageCount < 2)
       return notApplicable('the page declares fewer than two hreflang languages');
     if (hasXDefault(alternates)) return pass();
-    return findings({
-      grounding: DECLARED,
-      verdict: WARN,
-      subject: subjectOf(ctx.page),
-      evidence: [pageRef(ctx.page)],
-      summary: `This page declares hreflang for ${languageCount} languages but no x-default fallback, so a visitor whose language matches none of them has no defined destination.`,
-    });
+    return missingAlternate(
+      ctx.page,
+      `This page declares hreflang for ${languageCount} languages but no x-default fallback, so a visitor whose language matches none of them has no defined destination.`,
+    );
   },
 };
 
@@ -337,7 +399,7 @@ function unresolvableDraft(
     verdict: FAIL,
     subject,
     evidence: [...evidence, ...probeRef],
-    summary: `The hreflang="${alt.hreflang}" target "${alt.href}" ${detail}, so the declared alternate cannot be reached.`,
+    summary: `The hreflang="${quoted(alt.hreflang)}" target "${quotedUrl(alt.href)}" ${detail}, so the declared alternate cannot be reached.`,
   };
 }
 
@@ -361,12 +423,18 @@ function chainNeverFinished(probe: ProbeEvidence): boolean {
   return probe.redirectChainTruncated === true;
 }
 
-/** The finding for a target with no collected page, or `null` when it was never followed to its end. */
+/**
+ * The finding for a target with no collected page, or `null` when it was never
+ * followed to its end, or the collector chose not to read it.
+ */
 function unreachedDraft(
   page: PageEvidence,
   alt: AlternateLink,
-  probes: readonly ProbeEvidence[],
+  allProbes: readonly ProbeEvidence[],
+  source: EvidenceSource,
 ): GroundedFindingDraft | null {
+  if (targetLeftUnread(source, page, alt.href)) return null;
+  const probes = probesBehindLink(allProbes, page, alt.href);
   if (probes.some((probe) => chainNeverFinished(probe))) return null;
   // A 404 is quoted only from a request that got one.
   const notFound = probes.find((probe) => probe.status === HTTP_STATUS_NOT_FOUND);
@@ -378,6 +446,7 @@ const hreflangTargetUnresolvable: CoreRule<'page'> = {
   title: 'An hreflang target is absent from the collected page set',
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const { alternates } = ctx.page.document;
@@ -388,11 +457,11 @@ const hreflangTargetUnresolvable: CoreRule<'page'> = {
     for (const alt of alternates) {
       if (own !== null && sameLocator(declaredLocator(ctx.page, alt.href), own)) continue;
       if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href).length > 0) continue;
-      const draft = unreachedDraft(ctx.page, alt, probesBehindLink(ctx.probes, ctx.page, alt.href));
+      const draft = unreachedDraft(ctx.page, alt, ctx.probes, ctx.evidence.source);
       if (draft === null) withheld = true;
       else drafts.push(draft);
     }
-    if (drafts.length > 0) return findings(...drafts);
+    if (drafts.length > 0) return findings(drafts);
     // Withholding must not become `pass`: that would say every declared target
     // resolves, of a page where one of them was never followed to its end.
     // `not-collected` is the kernel's word and no rule may speak it (see
@@ -416,7 +485,7 @@ function declaredMismatchDraft(
     verdict: FAIL,
     subject,
     evidence: [...evidence, pageRef(target)],
-    summary: `The hreflang="${alt.hreflang}" target declares <html lang> as ${served}, not the ${declared} the alternate promises, so it serves the wrong language.`,
+    summary: `The hreflang="${quoted(alt.hreflang)}" target declares <html lang> as ${quoted(served)}, not the ${quoted(declared)} the alternate promises, so it serves the wrong language.`,
   };
 }
 
@@ -434,7 +503,7 @@ function classifiedMismatchDraft(
     verdict: FAIL,
     subject,
     evidence: [...evidence, pageRef(target)],
-    summary: `The hreflang="${alt.hreflang}" target carries no usable <html lang>; ${dominant.denominator.matched} of ${dominant.denominator.examined} text nodes on that page classified ${dominant.language}, not the declared ${declared}.`,
+    summary: `The hreflang="${quoted(alt.hreflang)}" target carries no usable <html lang>; ${dominant.denominator.matched} of ${dominant.denominator.examined} text nodes on that page classified ${dominant.language}, not the declared ${declared}.`,
     denominator: dominant.denominator,
   };
 }
@@ -474,6 +543,8 @@ const hreflangTargetWrongLanguage: CoreRule<'page'> = {
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
   hybrid: true,
+  followsTargets: true,
+  reads: ['alternates'],
   scope: PAGE,
   run(ctx) {
     const { alternates } = ctx.page.document;
@@ -484,12 +555,17 @@ const hreflangTargetWrongLanguage: CoreRule<'page'> = {
       if (declared === null) continue; // x-default is routing, not a language
       // No page there at all is core/hreflang-target-unresolvable's job.
       const draft = findingForEvery(
-        pagesBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href),
-        (target) => wrongLanguageDraft(ctx.page, ctx.classify, alt, target, declared),
+        pagesToJudgeBehindLink(ctx.pages, ctx.probes, ctx.page, alt.href),
+        (target) => {
+          const found = wrongLanguageDraft(ctx.page, ctx.classify, alt, target, declared);
+          return found === null
+            ? null
+            : throughRedirect(found, ctx.probes, ctx.page, alt.href, target);
+        },
       );
       if (draft !== null) drafts.push(draft);
     }
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 

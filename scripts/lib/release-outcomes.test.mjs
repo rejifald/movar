@@ -136,7 +136,7 @@ for (const line of workflow.slice(workflow.indexOf('\njobs:\n') + 7).split('\n')
 }
 const body = (id) => (jobs.get(id) ?? []).join('\n');
 
-const NON_STORE_JOBS = new Set(['prepare', 'e2e', 'release-summary']);
+const NON_STORE_JOBS = new Set(['prepare', 'e2e', 'release-assets', 'release-summary']);
 const reported = [...STORES.map((s) => s.job), SAFARI.upload, SAFARI.submit];
 const needs = /^ {4}needs: \[([^\]]*)\]/m
   .exec(body('release-summary'))?.[1]

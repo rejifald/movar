@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import type { CorrectionEvent } from '@movar/events';
 import type { MovarMessage } from './messaging';
+import { siteKey } from './site-key';
 import { DAY_MS } from './time';
 
 const EVENTS_KEY = 'movar:events';
@@ -12,6 +13,9 @@ export const MAX_EVENTS = 1000;
  *  "today" + "this week" + "this month" UI surfaces. */
 const RETENTION_DAYS = 30;
 export const EVENT_TTL_MS = RETENTION_DAYS * DAY_MS;
+/** The most one site takes from the others once the log is full: a quarter of
+ *  {@link MAX_EVENTS}. */
+export const SITE_SHARE = 250;
 
 export function pruneCorrectionEvents(
   events: readonly CorrectionEvent[],
@@ -49,9 +53,22 @@ export async function getCorrectionEvents(): Promise<CorrectionEvent[]> {
  *  anchor, and its rejection-swallowing tail resolves to `null`. */
 let correctionWriteQueue: Promise<unknown> = Promise.resolve();
 
+/** Add `event` to `log` (oldest first). Once the log is full, a site holding
+ *  its share, across all its hostnames, replaces its own oldest entry, so one
+ *  site doesn't push out the others'. */
+function addWithinShare(log: CorrectionEvent[], event: CorrectionEvent): void {
+  if (log.length >= MAX_EVENTS) {
+    const site = siteKey(event.domain);
+    const sameSite = (seen: CorrectionEvent): boolean => siteKey(seen.domain) === site;
+    if (log.filter(sameSite).length >= SITE_SHARE) log.splice(log.findIndex(sameSite), 1);
+  }
+  log.push(event);
+}
+
 async function appendAndPrune(events: readonly CorrectionEvent[]): Promise<void> {
-  const stored = await getCorrectionEvents();
-  stored.push(...events);
+  // Expired entries go first, so they don't count towards a full log.
+  const stored = pruneCorrectionEvents(await getCorrectionEvents(), Date.now());
+  for (const event of events) addWithinShare(stored, event);
   await browser.storage.local.set({ [EVENTS_KEY]: pruneCorrectionEvents(stored, Date.now()) });
 }
 
@@ -77,12 +94,20 @@ export async function appendCorrectionEventsSerialized(
   await run;
 }
 
+/** True in a content script that runs in a private (incognito) window. Optional
+ *  reads: an invalidated extension context loses `browser.extension`. */
+function isPrivateContext(): boolean {
+  const extension = browser.extension as { inIncognitoContext?: boolean } | undefined;
+  return extension?.inIncognitoContext === true;
+}
+
 /**
  * Append correction events to the on-device insights log. Runs in the per-tab
  * content script, so it does NOT read-modify-write storage locally (that races
  * across tabs, #310); it hands the batch to the background's single serialized
  * writer ({@link appendCorrectionEventsSerialized}) via `movar:logCorrections`.
- * Empty batches are a no-op.
+ * Empty batches are a no-op, and so is any batch from a private window: an event
+ * carries the site's hostname, and the log outlives the window.
  *
  * Fire-and-forget, for real: the message is POSTED before this resolves (so a
  * caller about to `location.replace` still gets its sample out), but the
@@ -95,7 +120,7 @@ export async function appendCorrectionEventsSerialized(
  */
 // eslint-disable-next-line @typescript-eslint/require-await -- async is the contract every caller awaits ("the sample is posted"); the background's reply is deliberately not awaited, see above
 export async function logCorrections(events: readonly CorrectionEvent[]): Promise<void> {
-  if (events.length === 0) return;
+  if (events.length === 0 || isPrivateContext()) return;
   // An async wrapper turns a synchronous throw (an invalidated extension
   // context) into a rejection, so the one `.catch` covers both. It still runs
   // synchronously up to the send, so the message is posted before we return.

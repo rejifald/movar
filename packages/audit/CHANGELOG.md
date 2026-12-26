@@ -1,5 +1,30 @@
 # @movar/audit
 
+## 0.2.3
+
+### Patch Changes
+
+- c09932d: Movar Audit reads pages in the encoding they were written in. A page in windows-1251, still common on older Ukrainian sites, was read as if it were UTF-8 by the command-line audit, and by the Safari app when only the page's own markup named the encoding, so its text came out as unreadable characters and its language could not be judged. Both now check the byte-order mark, the response header and the page's `<meta>` tag, in that order, before falling back to UTF-8. A redirect to an address with unencoded Cyrillic in it is followed correctly too.
+- c51b1c9: A declared hreflang or switcher target that redirects is now judged by the page the
+  redirect ends on. A redirect that ends on the wrong language, on a page that does not
+  link back, or on the site root was skipped by the rules that read the target, and now
+  draws their finding, which names both the declared address and the final one. A
+  redirect back to the declaring page reports as before.
+- 3fe61af: The audit no longer mistakes an answer to `Accept-Language: en` for what a site shows by default. A site that opens in Ukrainian and switches to English on request used to fail `ua/state-language-not-default` or `ua/state-language-absent`; those rules now judge only what the site served to a request that stated no language and carried no cookies, at the address the audit was given. An English page the audit reached by following the site's own link to `/en/` is no longer reported as the default either; for this, evidence now records which addresses the audit was asked for (`requestedUrls`, `schemaVersion` 7), and older evidence is judged as before. `ua/state-language-not-default-by-ip` compares the same kind of response between network locations, and now also notices a site that redirects each location to a different language. Rules that follow a declared language link (`core/hreflang-target-wrong-language`, `core/hreflang-not-reciprocal`, `core/switch-no-effect` and the volume check in `ua/state-language-version-lesser`) read the page that link opens by default, not the first one the audit happened to collect there. `core/switch-bounces` and `core/hreflang-target-unresolvable` likewise read the request that stated no language, so a redirect given to a stated preference is no longer reported as a language version nobody can reach.
+- c586b6e: A declared target that redirects to a page the run collected is no longer reported
+  as never reached. The collector files a page under its final URL, so a moved
+  `/uk/`, or a `www` address that redirects to the bare domain, was published as an
+  alternate or a picker entry that cannot be reached, and as a Ukrainian version the
+  run did not collect. A redirect that comes back to the declaring page reports as
+  before.
+- a7580b3: A saved Movar Audit report no longer contains cookie values or other response headers that describe whoever ran it, and the command-line report prints the audited site's text without control characters.
+- 3f5f64d: The audit no longer says it checked a sitemap: no collector reads one. A language menu entry that no hreflang link or `Link` header declares (`core/picker-option-undeclared`) is now a warning, not a failure, because the site may declare that language in its sitemap.
+- beff57a: A Ukrainian version a page declares but the audit did not open is now said so. When that declaration is what keeps a Ukrainian rule from failing, the rule still passes and carries a note naming what was not checked. In the Mac and iPhone app, such notes have their own headlines instead of the rule's failure title.
+- af87b13: Every classification in the audit now runs against every language the classifier has a profile for. The serving, switch and `ua/state-language-not-default` rules used to limit it to the languages a site declares, which read Russian text on a Ukrainian and English site as Ukrainian. A language the site does not declare is now reported as that language, and `inventoryCandidates` is no longer exported. `core/serving-declared-never-served` now names only the languages its own requests were answered in, not every language the page served.
+- f22f1b5: A word on a page that only looks like a language marker, such as a class named `constructor`, is no longer read as a language, so the popup opens normally and Movar Audit completes on such pages.
+- c4f0e5c: The audit now stays responsive on very large pages: it shortens long quoted values and lists a limited number of findings per rule, while still counting them all.
+- 2ff8bdd: Movar Audit now reads no more than 4 MB of a page and says so when a page is larger, and the command-line audit no longer follows a site's redirects or language links to addresses on your own machine or local network.
+
 ## 0.2.2
 
 ### Patch Changes

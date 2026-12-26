@@ -189,10 +189,24 @@ export function parseArgs(argv: readonly string[]): Args | Error {
   };
 }
 
+/**
+ * C0 and C1 controls, DEL, the two Unicode line breaks, and the bidirectional
+ * embeddings, overrides and isolates, which reorder the text around them.
+ */
+const UNPRINTABLE = /[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu;
+
+/**
+ * Text the audited site had a hand in, made safe to print: a control character
+ * or a line break in it would act on the terminal instead of being read.
+ */
+export function printable(text: string): string {
+  return text.replaceAll(UNPRINTABLE, ' ');
+}
+
 function formatFinding(finding: Finding): string {
   const via = finding.via === undefined ? '' : ` [via ${finding.via}]`;
   const downgraded = finding.downgradedFrom === undefined ? '' : ' [downgraded]';
-  return `      → ${finding.verdict}${via}${downgraded}: ${finding.summary}\n`;
+  return `      → ${finding.verdict}${via}${downgraded}: ${printable(finding.summary)}\n`;
 }
 
 /**
@@ -206,7 +220,7 @@ function formatFinding(finding: Finding): string {
  * difference between "fix the site" and "collect more".
  */
 function formatWhy(result: RuleResult): string | undefined {
-  if (result.notApplicableReason !== undefined) return result.notApplicableReason;
+  if (result.notApplicableReason !== undefined) return printable(result.notApplicableReason);
   if (result.missingCapabilities === undefined) return undefined;
   return `needs ${result.missingCapabilities.join(', ')}`;
 }
@@ -214,7 +228,9 @@ function formatWhy(result: RuleResult): string | undefined {
 function formatResult(result: RuleResult): string {
   const why = formatWhy(result);
   const reason = why === undefined ? '' : ` — ${why}`;
-  return `   ${result.rule}${reason}\n${result.findings.map(formatFinding).join('')}`;
+  const total = result.findingsTotal;
+  const more = total === undefined ? '' : `     … ${total} findings in all\n`;
+  return `   ${result.rule}${reason}\n${result.findings.map(formatFinding).join('')}${more}`;
 }
 
 function formatHeader(report: Report): string {
@@ -308,7 +324,7 @@ export function formatSuppressions(report: Report, outcome: SuppressionOutcome):
   }
   if (outcome.suppressed.length > 0) {
     sections.push(
-      `· suppressed (${outcome.suppressed.length})\n` +
+      `· suppressed (${outcome.suppressedCount})\n` +
         outcome.suppressed
           .map(({ finding, suppression }) => `   ${finding.rule}: ${suppression.reason}\n`)
           .join(''),

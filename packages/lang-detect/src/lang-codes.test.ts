@@ -186,3 +186,17 @@ describe('post-convergence characterization (langtell-backed)', () => {
     expect(normalizeLanguageCode('sv')).toBeNull();
   });
 });
+
+describe('names every object inherits', () => {
+  // Lookups lower-case the input, so only all-lower-case names can collide.
+  const inherited = ['__proto__', 'constructor'];
+
+  it.each(inherited)('%s is not a language code to the strict normalizer', (name) => {
+    expect(normalizeLanguageCode(name)).toBeNull();
+  });
+
+  it.each(inherited)('%s is not a language code to the BCP47 normalizer', (name) => {
+    expect(normalizeBCP47(name)).toBeNull();
+    expect(normalizeBCP47(`${name}-UA`)).toBeNull();
+  });
+});

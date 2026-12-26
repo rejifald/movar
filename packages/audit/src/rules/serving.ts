@@ -40,12 +40,15 @@ import {
   weakestVia,
 } from '../response-reading';
 import { matrixLegKey, NO_PREFERENCE_KEY } from '../capability';
+import { INVENTORY_LISTS } from '../list-cut';
 import type { Classifier } from '../classifier';
 import type { Evidence, PageEvidence, ProbeEvidence, Vantage } from '../evidence';
+import { BODY_CEILING_MIB } from '../evidence';
 import { siteInventory } from '../inventory';
 import type { EvidenceRef, FindingDraft, GroundedFindingDraft, Via } from '../finding';
 import { pageRef } from '../finding';
-import type { CoreRule, RuleFamily } from '../rule';
+import { quoted, quotedList, quotedUrl } from '../quote';
+import type { CoreRule, RuleFamily, RuleOutcome } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 
 const HTTP_ONLY: readonly Capability[] = ['http'];
@@ -218,18 +221,42 @@ function hybridDraft(base: HybridBase, determinations: readonly Determination[])
 /* C1 — core/serving-default-language                                         */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Why the collector holds no document for this request through its own choice,
+ * or `null` when what the response carried was read.
+ */
+function leftUnread(probe: ProbeEvidence): string | null {
+  if (probe.bodyTruncated === true) {
+    return `answered ${probe.status} with a body over the ${BODY_CEILING_MIB} MiB the collector reads, so it was not read`;
+  }
+  if (probe.refused !== undefined) {
+    return 'led to a destination the collector does not request, so no page was read';
+  }
+  return probe.redirectChainTruncated === true
+    ? 'led to a redirect chain the collector stopped following, so no page was read'
+    : null;
+}
+
+function defaultLanguageSummary({ probe, declared }: ResponseReading): string {
+  const asked = `With no Accept-Language stated, ${quotedUrl(probe.url)}`;
+  if (declared !== null) {
+    return `${asked} answered ${probe.status} and declared <html lang="${quoted(declared.tag)}"> (${quoted(declared.language)}) — the default every other serving finding reads against.`;
+  }
+  const unread = leftUnread(probe);
+  return unread === null
+    ? `${asked} answered ${probe.status} with a response that declares no page language, so the default cannot be read from the site's own markup.`
+    : `${asked} ${unread}: the default was not observed.`;
+}
+
 function defaultLanguageFinding(reading: ResponseReading): FindingDraft {
-  const { probe, declared } = reading;
+  const { probe } = reading;
   return {
     grounding: OBSERVED,
     verdict: INFO,
     scope: PAGE_SCOPE,
     subject: { url: probe.url },
     evidence: readingRefs([reading]),
-    summary:
-      declared === null
-        ? `With no Accept-Language stated, ${probe.url} answered ${probe.status} with a response that declares no page language, so the default cannot be read from the site's own markup.`
-        : `With no Accept-Language stated, ${probe.url} answered ${probe.status} and declared <html lang="${declared.tag}"> (${declared.language}) — the default every other serving finding reads against.`,
+    summary: defaultLanguageSummary(reading),
   };
 }
 
@@ -246,7 +273,7 @@ const servingDefaultLanguage: CoreRule<'site'> = {
         'every probe stated an Accept-Language, so the run observed no no-preference leg',
       );
     }
-    return findings(...readResponses(ctx.pages, noPreference).map(defaultLanguageFinding));
+    return findings(readResponses(ctx.pages, noPreference).map(defaultLanguageFinding));
   },
 };
 
@@ -274,7 +301,7 @@ function headerIgnoredFinding(
     scope: PAGE_SCOPE,
     subject: { url: legUrl(leg) },
     evidence: leg.map(probeRef),
-    summary: `${legUrl(leg)} returned a byte-identical response body for all ${headers.length} header values tested (${headers.join(', ')}), while the site declares ${inventory.size} languages (${[...inventory].join(', ')}).`,
+    summary: `${quotedUrl(legUrl(leg))} returned a byte-identical response body for all ${headers.length} header values tested (${headers.join(', ')}), while the site declares ${inventory.size} languages (${quotedList(inventory)}).`,
   };
 }
 
@@ -283,6 +310,7 @@ const servingHeaderIgnored: CoreRule<'site'> = {
   title: 'Responses are byte-identical across every header value, with >1 declared',
   capabilities: MATRIX_ONLY,
   grounding: OBSERVED,
+  reads: INVENTORY_LISTS,
   scope: SITE,
   run(ctx) {
     const inventory = declaredInventory(ctx.pages);
@@ -297,7 +325,7 @@ const servingHeaderIgnored: CoreRule<'site'> = {
     const drafts = legs
       .filter((leg) => distinct(bodyHashes(leg)).length === 1)
       .map((leg) => headerIgnoredFinding(leg, inventory));
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -343,7 +371,7 @@ function isHonoured(reading: ProbeReading): boolean {
 }
 
 function requestedList(readings: readonly ProbeReading[]): string {
-  return distinct(readings.map((reading) => reading.requested ?? '')).join(', ');
+  return quotedList(distinct(readings.map((reading) => reading.requested ?? '')));
 }
 
 function headerPartialFinding(
@@ -360,10 +388,23 @@ function headerPartialFinding(
       scope: PAGE_SCOPE,
       subject: { url: legUrl(leg) },
       evidence: readingRefs(cited),
-      summary: `At ${legUrl(leg)} the header was honoured for ${requestedList(honoured)} and ignored for ${requestedList(ignored)} — asking for ${example?.requested ?? ''} was answered in ${served}${viaNote(weakestVia(determinationsOf(cited)))}.`,
+      summary: `At ${quotedUrl(legUrl(leg))} the header was honoured for ${requestedList(honoured)} and ignored for ${requestedList(ignored)} — asking for ${quoted(example?.requested ?? '')} was answered in ${quoted(served)}${viaNote(weakestVia(determinationsOf(cited)))}.`,
     },
     determinationsOf(cited),
   );
+}
+
+const RESPONSE_UNREAD =
+  'the collector did not read every response of the matrix, so a language it never saw may have been served';
+
+/** Finding nothing is a `pass` only when every response of the matrix was read. */
+function matrixOutcome(
+  probes: readonly ProbeEvidence[],
+  drafts: readonly FindingDraft[],
+): RuleOutcome {
+  if (drafts.length > 0) return findings(drafts);
+  const unread = matrixLegs(probes).some((leg) => leg.some((probe) => leftUnread(probe) !== null));
+  return unread ? notApplicable(RESPONSE_UNREAD) : pass();
 }
 
 const servingHeaderPartial: CoreRule<'site'> = {
@@ -372,6 +413,7 @@ const servingHeaderPartial: CoreRule<'site'> = {
   capabilities: MATRIX_ONLY,
   grounding: OBSERVED,
   hybrid: true,
+  reads: INVENTORY_LISTS,
   scope: SITE,
   run(ctx) {
     const { adjudicated, drafts } = walkMatrixLegs(
@@ -393,7 +435,7 @@ const servingHeaderPartial: CoreRule<'site'> = {
         'no leg asked for two or more declared languages and got a language back, so there is no partial split to report',
       );
     }
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return matrixOutcome(ctx.probes, drafts);
   },
 };
 
@@ -416,7 +458,7 @@ function neverServedFinding(
       scope: PAGE_SCOPE,
       subject: { url: legUrl(leg) },
       evidence: readingRefs(askers),
-      summary: `The site declares a ${language} version, but ${legUrl(leg)} never served ${language} under any header tested: the ${askers.length} request(s) that asked for it were answered in ${answers.join(', ')}${viaNote(weakestVia(determinations))}.`,
+      summary: `The site declares a ${quoted(language)} version, but ${quotedUrl(legUrl(leg))} never served ${quoted(language)} under any header tested: the ${askers.length} request(s) that asked for it were answered in ${quotedList(answers)}${viaNote(weakestVia(determinations))}.`,
     },
     determinations,
   );
@@ -427,6 +469,8 @@ function neverServedLanguages(
   readings: readonly ProbeReading[],
   inventory: ReadonlySet<string>,
 ): readonly string[] {
+  // An unread response may have been in the language, so "never" cannot be said.
+  if (readings.some((r) => leftUnread(r.probe) !== null)) return [];
   const served = new Set(readings.flatMap((r) => (r.served === null ? [] : [r.served.language])));
   const asked = new Set(readings.flatMap((r) => (r.requested === null ? [] : [r.requested])));
   return [...asked].filter((language) => inventory.has(language) && !served.has(language));
@@ -438,6 +482,7 @@ const servingDeclaredNeverServed: CoreRule<'site'> = {
   capabilities: MATRIX_ONLY,
   grounding: OBSERVED,
   hybrid: true,
+  reads: INVENTORY_LISTS,
   scope: SITE,
   run(ctx) {
     const { adjudicated, drafts } = walkMatrixLegs(
@@ -462,7 +507,7 @@ const servingDeclaredNeverServed: CoreRule<'site'> = {
         'no matrix leg produced a response whose language could be determined, so nothing can be said to be never served',
       );
     }
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return matrixOutcome(ctx.probes, drafts);
   },
 };
 
@@ -497,7 +542,7 @@ function varyMissingFinding(
     scope: PAGE_SCOPE,
     subject: { url: legUrl(leg) },
     evidence: uncached.map(probeRef),
-    summary: `${legUrl(leg)} returned ${distinct(bodyHashes(leg)).length} different response bodies across ${leg.length} Accept-Language values, and ${uncached.length} of them carried no Vary: Accept-Language — a shared cache will serve one visitor's language to everyone behind it.`,
+    summary: `${quotedUrl(legUrl(leg))} returned ${distinct(bodyHashes(leg)).length} different response bodies across ${leg.length} Accept-Language values, and ${uncached.length} of them carried no Vary: Accept-Language — a shared cache will serve one visitor's language to everyone behind it.`,
   };
 }
 
@@ -522,7 +567,7 @@ const servingVaryMissing: CoreRule<'site'> = {
       const uncached = leg.filter((probe) => !variesOnAcceptLanguage(probe));
       return uncached.length === 0 ? [] : [varyMissingFinding(leg, uncached)];
     });
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -577,7 +622,7 @@ function decidedByIpFinding(readings: readonly DeclaredReading[]): FindingDraft 
     scope: PAGE_SCOPE,
     subject: { url: first.probe.url },
     evidence: readings.map((reading) => probeRef(reading.probe)),
-    summary: `At ${first.probe.url} under an identical ${headerLabel(first.probe)}, ${vantageLabel(first.probe.vantage)} received <html lang="${first.declared.tag}"> and ${vantageLabel(second.probe.vantage)} received <html lang="${second.declared.tag}"> — the served language follows the network location, not the stated header.`,
+    summary: `At ${quotedUrl(first.probe.url)} under an identical ${headerLabel(first.probe)}, ${vantageLabel(first.probe.vantage)} received <html lang="${quoted(first.declared.tag)}"> and ${vantageLabel(second.probe.vantage)} received <html lang="${quoted(second.declared.tag)}"> — the served language follows the network location, not the stated header.`,
   };
 }
 
@@ -604,7 +649,7 @@ const servingDecidedByIp: CoreRule<'site'> = {
       const draft = decidedByIpFinding(readings);
       return draft === null ? [] : [draft];
     });
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -628,7 +673,7 @@ function cookieOverrideFinding(
     scope: PAGE_SCOPE,
     subject: { url: warm.probe.url },
     evidence: [probeRef(cold.probe), probeRef(warm.probe)],
-    summary: `At ${warm.probe.url}, ${headerLabel(warm.probe)} was honoured on a cold request (<html lang="${cold.declared.tag}">) and answered with <html lang="${warm.declared.tag}"> once a language cookie was present — a stored cookie is taking precedence over the stated ${requested} preference.`,
+    summary: `At ${quotedUrl(warm.probe.url)}, ${headerLabel(warm.probe)} was honoured on a cold request (<html lang="${quoted(cold.declared.tag)}">) and answered with <html lang="${quoted(warm.declared.tag)}"> once a language cookie was present — a stored cookie is taking precedence over the stated ${quoted(requested)} preference.`,
   };
 }
 
@@ -691,7 +736,7 @@ const servingCookieOverridesHeader: CoreRule<'site'> = {
       const draft = cookieOverrideDraft(group, ctx.pages);
       return draft === null ? [] : [draft];
     });
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 

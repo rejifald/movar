@@ -4,6 +4,7 @@ import type { LanguageCode } from '@movar/lang-detect';
 import type { MovarSettings } from '@movar/settings';
 import type { SiteRule } from '../sites/types';
 import { pickRedirectTarget } from '@movar/lang-pickers/redirect';
+import { isSameSiteUrl } from '@movar/lang-pickers/same-site';
 import type { Picker } from '@movar/lang-pickers/types';
 import { isNavigableHttpUrl } from './strategy';
 import type { applyStrategy } from './strategy';
@@ -146,7 +147,7 @@ export async function tryPickerRedirect(
   pageLang: LanguageCode,
   priority: LanguageCode[],
 ): Promise<boolean> {
-  const picked = pickRedirectTarget(pickers, priority);
+  const picked = pickRedirectTarget(pickers, priority, deps.location.href);
   if (!picked) return false;
   const { target, language: targetLang } = picked;
   if (target instanceof HTMLAnchorElement)
@@ -155,14 +156,15 @@ export async function tryPickerRedirect(
 }
 
 /** True when an anchor picker's `href` is a safe, usable redirect target: a
- *  well-formed http/https URL, not the current page, and not one we already
- *  navigated TO this session. `href` is page-controlled markup, so the scheme
+ *  well-formed http/https URL on this same site, not the current page, and not
+ *  one we already navigated TO this session. `href` is page-controlled markup, so the scheme
  *  allowlist here is load-bearing — it stops an injected picker `<a href>` from
  *  turning `location.replace` into a confused-deputy open redirect (#306). */
 function isRedirectableAnchorHref(deps: LanguageSwitchDeps, href: string): boolean {
   // `isNavigableHttpUrl` also rejects an empty and a malformed href, so it
   // subsumes the old `!href` guard while adding the missing scheme allowlist.
   if (!isNavigableHttpUrl(href)) return false;
+  if (!isSameSiteUrl(href, deps.location.href)) return false;
   if (href === deps.location.href) return false;
   // Per-target loop guard (NOT the coarse recentlyAttemptedHere): refuse only a
   // target we already navigated TO this session. Firing on a URL we merely

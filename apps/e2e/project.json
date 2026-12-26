@@ -93,7 +93,15 @@
     "test:marketing": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "playwright test --config playwright.marketing.config.ts",
+        "command": "playwright test --config playwright.marketing.config.ts --grep-invert marketing.visual.spec",
+        "cwd": "apps/e2e"
+      },
+      "dependsOn": [{ "projects": ["marketing"], "target": "build" }]
+    },
+    "test:marketing:screenshots": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "playwright test --config playwright.marketing.config.ts marketing.visual.spec",
         "cwd": "apps/e2e"
       },
       "dependsOn": [{ "projects": ["marketing"], "target": "build" }]

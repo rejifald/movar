@@ -78,10 +78,8 @@ describe('renderBrowserUi', () => {
   });
 
   it('names the extension as the manifest does, in every locale', () => {
-    // `_locales/uk` sets extName to the Latin "Movar", so a uk mockup showing a
-    // transliterated name would show something no visitor's browser displays.
     for (const locale of LOCALES) {
-      expect(render('chromium-toolbar', locale)).toContain(`>${EXTENSION_NAME}<`);
+      expect(render('chromium-toolbar', locale)).toContain(`>${EXTENSION_NAME[locale]}<`);
     }
   });
 

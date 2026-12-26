@@ -9,7 +9,7 @@ renderer. Private build tooling, never shipped in a product.
 | Stage             | Code                   | Runs on                                                 | Output                                                                                         |
 | ----------------- | ---------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Mock sites        | `src/mock/`            | anywhere                                                | an HTTPS MITM proxy serving fictional pages                                                    |
-| Capture           | `src/capture/`         | macOS + Xcode 26 + Maestro                              | raw PNGs (iPhone 1320×2868, iPad 2064×2752)                                                    |
+| Capture           | `src/capture/`         | macOS + Xcode 27 + Maestro                              | raw PNGs (iPhone 1320×2868, iPad 2064×2752)                                                    |
 | Capture (desktop) | `src/capture/desktop/` | Linux (Firefox, Chrome for Testing) / macOS CI (Safari) | real browser windows 1200×750 CSS px (Linux at 1.5×: 1800×1125 px) + `<id>.json` `{chromeTop}` |
 | Frame             | `src/render/`          | anywhere (CI: Linux)                                    | framed listing PNGs, contact sheet, measurements                                               |
 

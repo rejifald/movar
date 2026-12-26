@@ -25,9 +25,9 @@ lane** that is planned now but built later.
   owner accepts a changed Distribution Agreement by hand. No manifest-permission change
   since v1.9.3.
 - **App Store uploads need the iOS 27 SDK from April 2027.** Apple's validation of the
-  v1.11.0 iOS build warned about it (code 90725): CI still builds with Xcode 26.3. The Mac
-  app's minimum macOS goes up with it
-  ([#682](https://github.com/rejifald/movar/issues/682)).
+  v1.11.0 iOS build warned about it (code 90725). CI has built with Xcode 27 since
+  [#722](https://github.com/rejifald/movar/pull/722) (2026-12-26), so the first release after
+  v1.11.0 meets the rule, and its Mac app needs macOS 12.
 - **v1.9.3** (2026-11-12), a patch of
   two Google fixes. A blocked language in `hl` on Google and YouTube links is swapped
   for the preferred one, so a Google Classroom page opened from a search result no

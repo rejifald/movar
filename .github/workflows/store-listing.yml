@@ -336,8 +336,8 @@ jobs:
 
       # Mirrors release.yml's Developer ID path (manual signing against the
       # deterministic profiles scripts/apple-provisioning.mjs fetches or creates),
-      # minus notarization: the app is built on this runner, so Gatekeeper never
-      # quarantines it.
+      # notarization included: without it Safari's Extensions pane stays empty,
+      # though the app was built on this runner (run 51684543611).
       - name: Build Movar.app from this commit (Developer ID)
         if: steps.signing.outputs.build == 'true'
         env:
@@ -381,10 +381,20 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Movar-macOS.xcarchive" \
             -exportPath "$RUNNER_TEMP/devid-mac" \
             -exportOptionsPlist "$RUNNER_TEMP/exportOptions/developer-id-mac.plist"
-          codesign --verify --deep --strict "$RUNNER_TEMP/devid-mac/Movar.app"
+          APP="$RUNNER_TEMP/devid-mac/Movar.app"
+          codesign --verify --deep --strict "$APP"
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_ASC_KEY_ID.p8"
+          (umask 077 && echo "$APPLE_ASC_API_KEY_P8" | base64 --decode > "$KEY_PATH")
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/Movar-notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/Movar-notarize.zip" \
+            --key "$KEY_PATH" --key-id "$APPLE_ASC_KEY_ID" --issuer "$APPLE_ASC_ISSUER_ID" --wait
+          rm -f "$KEY_PATH"
+          # Fails unless Apple accepted the build: a rejected one has no ticket.
+          xcrun stapler staple "$APP"
+          spctl --assess --type execute -vv "$APP"
           # A zip made by ditto keeps the signature; upload-artifact alone drops the
           # executable bit and the bundle's links.
-          ditto -c -k --keepParent "$RUNNER_TEMP/devid-mac/Movar.app" "$RUNNER_TEMP/Movar.app.zip"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/Movar.app.zip"
       - if: steps.signing.outputs.build == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -394,8 +404,8 @@ jobs:
           if-no-files-found: error
 
   # Mac App Store screenshots: real Safari on the runner with the real Movar.app.
-  # Movar.app is built from THIS commit (Developer ID-signed: Safari loads no
-  # unsigned extension unattended) when the signing secrets reach this workflow;
+  # Movar.app is built from THIS commit (Developer ID-signed and notarized: Safari
+  # lists no other extension unattended) when the signing secrets reach this workflow;
   # otherwise the latest published release's notarized DMG is used, with a
   # warning, so a UI change only shows after a release. run.ts changes the
   # display mode, System keychain trust, system proxy and AppleLanguages ONLY
@@ -489,6 +499,18 @@ jobs:
           CI: 'true'
         run: pnpm --filter @movar/store-listing exec tsx src/capture/desktop/run.ts --browser safari --locale en --safari-app "$MOVAR_APP" --out "$GITHUB_WORKSPACE/captures-desktop"
 
+      # "Safari is not running" says nothing about why; its crash report does.
+      - name: Collect crash reports
+        if: failure()
+        run: |
+          mkdir -p crash-reports
+          security list-keychains -d user | tee crash-reports/keychains.txt
+          pluginkit -mADvvv -p com.apple.Safari.web-extension | tee crash-reports/extensions.txt || true
+          for dir in "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports; do
+            [ -d "$dir" ] && find "$dir" -type f \( -iname '*safari*' -o -iname '*movar*' \) -exec cp {} crash-reports/ \;
+          done
+          ls -la crash-reports
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
@@ -496,6 +518,7 @@ jobs:
           path: |
             captures-desktop
             tooling/store-listing/.cache/desktop-debug
+            crash-reports
           if-no-files-found: warn
           include-hidden-files: true
 

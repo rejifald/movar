@@ -1,3 +1,6 @@
+# Every command that reaches Nx sets `NX_DAEMON: 'false'`: a daemon started
+# inside a hook can overwrite the git index (docs/pitfalls.md).
+# `scripts/check-hook-nx-daemon.mts` fails `pnpm test:scripts` without it.
 pre-commit:
   parallel: false
   commands:
@@ -7,12 +10,18 @@ pre-commit:
       stage_fixed: true
     eslint:
       glob: '*.{js,jsx,ts,tsx,mts,cts,mjs,cjs}'
+      env:
+        NX_DAEMON: 'false'
       run: pnpm lint
     typecheck:
       glob: '*.{js,jsx,ts,tsx,mts,cts,mjs,cjs,astro,json}'
+      env:
+        NX_DAEMON: 'false'
       run: pnpm typecheck
     test:
       glob: '*.{js,jsx,ts,tsx,mts,cts,mjs,cjs}'
+      env:
+        NX_DAEMON: 'false'
       run: pnpm test
     script-guards:
       # The gate guards' own self-tests (`pnpm test:scripts`) — the coverage
@@ -21,12 +30,14 @@ pre-commit:
       # `scripts/`, so `pnpm test` above does not reach them; a broken guard
       # would otherwise stay green precisely because it stopped guarding.
       #
-      # Gated to the two things that actually drift them: the guards themselves,
-      # and RELEASE-NOTES.md (the parser test asserts against the LIVE file, so
-      # a reformat breaks it without touching scripts/). The promises test also
+      # Gated to what actually drifts them: the guards themselves,
+      # RELEASE-NOTES.md (the parser test asserts against the LIVE file, so
+      # a reformat breaks it without touching scripts/), and this file plus the
+      # package.json scripts it runs (the Nx daemon guard reads both). The
+      # promises test also
       # reads the live source tree — that breadth rides the CI backstop, which
       # runs this unconditionally, rather than widening this glob to every file.
-      glob: '{scripts/**,RELEASE-NOTES.md,.github/workflows/release.yml}'
+      glob: '{scripts/**,RELEASE-NOTES.md,.github/workflows/release.yml,lefthook.yml,package.json,apps/*/package.json,packages/*/package.json,tooling/*/package.json}'
       run: pnpm test:scripts
     readme-parity:
       # Keep README.md honest about the tagline (vs the marketing hero), the
@@ -114,6 +125,7 @@ pre-push:
       # it just no longer gates pushes.
       env:
         NODE_OPTIONS: '--max-old-space-size=2048'
+        NX_DAEMON: 'false'
       run: pnpm exec nx run-many -t build --parallel=1 --exclude=diagnostics
     metrics:
       # Mirrors the CI metrics job: fails if the branch introduces dead code,
@@ -133,6 +145,8 @@ pre-push:
       # CI's `e2e-offline` job still runs these specs. Don't use `--no-verify`:
       # it also skips `build` and `metrics`.
       glob: '{apps/extension,apps/e2e,packages/{app-shell,brand,browser-ui,events,fonts,host-match,i18n,lang-detect,lang-pickers,logo,options-ui,page-content,page-language,page-mode,settings,theme,ui}}/**'
+      env:
+        NX_DAEMON: 'false'
       run: pnpm test:e2e:fast
 commit-msg:
   commands:

@@ -76,6 +76,7 @@ beforeEach(() => {
   clearAttempt();
   loc.href = BLOCKED_PAGE;
   loc.replace.mockClear();
+  loc.reload.mockReset();
 });
 
 afterEach(() => {
@@ -108,6 +109,20 @@ describe('redirect loop policy', () => {
     loc.href = 'https://example.com/ru/third';
     publishAlternate(BLOCKED_PAGE);
     expect(await tryStrategySwitch(deps, rule, 'ru', ['uk'])).toBe(false);
+  });
+
+  it('site rule: a write that needs a reload is remembered before the reload, once', async () => {
+    const rule: SiteRule = { match: 'example.com', strategy: { type: 'cookie', name: 'lang' } };
+    const markedAtReload: string[][] = [];
+    loc.reload.mockImplementation(() => {
+      markedAtReload.push(getAttemptedUrls());
+    });
+
+    expect(await tryStrategySwitch(deps, rule, 'ru', ['uk'])).toBe(true);
+    // The server ignored the cookie: the same page again, and no second reload.
+    expect(await tryStrategySwitch(deps, rule, 'ru', ['uk'])).toBe(false);
+
+    expect(markedAtReload).toEqual([[BLOCKED_PAGE]]);
   });
 
   it('site rule: a click that does not navigate remembers nothing', async () => {

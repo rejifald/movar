@@ -14,8 +14,9 @@
  * | Empty search results (`confirmAndRetry`) | this page | this page and the target |
  *
  * The site rule and hreflang mark after navigating (the same task, before the
- * page can unload); the others mark before. The reasons sit beside each caller,
- * and `redirect-policy.integration.test.ts` pins one case per row.
+ * page can unload), except a site rule that needs a reload: it marks before
+ * reloading. The others mark before. The reasons sit beside each caller, and
+ * `redirect-policy.integration.test.ts` pins one case per row.
  *
  * Why a set, not a single URL: sites with a misconfigured `<html lang>`
  * (every locale path serves `lang="ru"`, with hreflang pointing at sibling

@@ -147,8 +147,8 @@ function setupGate(): { clicked: string[] } {
       <div id="panel">
         <p>Оберіть мову / Выберите язык</p>
         <p id="options">
-          <a href="https://shop.example/ua/thing">Українська</a>
-          <a href="https://shop.example/thing">Русский</a>
+          <a href="/ua/thing">Українська</a>
+          <a href="/thing">Русский</a>
         </p>
       </div>
     </div>

@@ -406,6 +406,31 @@ describe('franc onMessage dispatch', () => {
     expect(await getCorrectionEvents()).toHaveLength(2);
   });
 
+  it('stores nothing for movar:logCorrections from a private tab', async () => {
+    await loadBackground();
+    const sendResponse = vi.fn();
+    const events: CorrectionEvent[] = [
+      {
+        timestamp: Date.now(),
+        domain: 'a.example',
+        mechanism: 'dom',
+        fromLang: 'ru',
+        toLang: 'uk',
+      },
+    ];
+
+    await triggerMessage(
+      sendResponse,
+      { type: 'movar:logCorrections', events },
+      { tab: { incognito: true } },
+    );
+
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalled();
+    });
+    expect(await getCorrectionEvents()).toHaveLength(0);
+  });
+
   it('ignores an unknown message type: returns false and never replies', async () => {
     await loadBackground();
     const sendResponse = vi.fn();

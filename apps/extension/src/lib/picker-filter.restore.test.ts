@@ -13,6 +13,7 @@ import {
   filterWithTestPresenter as filterPickers,
   describeNodes,
 } from './picker-filter.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 /** Every DOM write `run` makes inside `target`, synchronously. */
 function recordWrites(target: HTMLElement, run: () => void): MutationRecord[] {
@@ -116,7 +117,7 @@ describe('filterPickers — per-picker restore un-hides divider elements', () =>
     // Restore via a surviving link's tooltip action → restorePickerInPlace.
     const en = document.querySelector<HTMLAnchorElement>('#en')!;
     en.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     // The stranded `|` is back: marker cleared and display reset.
     expect(seps[1]!.hasAttribute('data-movar-hidden')).toBe(false);
@@ -145,7 +146,7 @@ describe("filterPickers — per-picker restore preserves an element's own inline
     // Restore via a surviving link's tooltip action → restorePickerInPlace.
     const ua = document.querySelector<HTMLAnchorElement>('#ua')!;
     ua.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     // RU's own inline-flex is back — not cleared — and the snapshot attrs are gone.
     expect(ru.style.getPropertyValue('display')).toBe('inline-flex');
@@ -166,7 +167,7 @@ describe("filterPickers — per-picker restore preserves an element's own inline
 
     const ua = document.querySelector<HTMLAnchorElement>('#ua')!;
     ua.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     expect(ru.style.getPropertyValue('display')).toBe('inline-flex');
     expect(ru.style.getPropertyPriority('display')).toBe('important');
@@ -190,7 +191,7 @@ describe("filterPickers — per-picker restore preserves an element's own inline
 
     const en = document.querySelector<HTMLAnchorElement>('#en')!;
     en.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     expect(seps[1]!.style.getPropertyValue('display')).toBe('inline-flex');
     expect(seps[1]!.hasAttribute('data-movar-original-display')).toBe(false);
@@ -273,7 +274,7 @@ describe('filterPickers — regional-variant duplicates of a blocked language (m
 
     const uk = document.querySelector<HTMLAnchorElement>('#uk')!;
     uk.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     expect(document.querySelector<HTMLElement>('#ru-ru')!.style.display).toBe('');
     expect(document.querySelector<HTMLElement>('#ru-ua')!.style.display).toBe('');
@@ -427,7 +428,7 @@ describe('restorePickerInPlace — container shapes beyond plain anchors', () =>
     filterPickers(findLanguagePickers(), ['ru']);
     expect(document.querySelector<HTMLElement>('#ru')!.style.display).toBe('none');
 
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     const ru = document.querySelector<HTMLElement>('#ru')!;
     expect(ru.style.display).toBe('');
@@ -450,9 +451,9 @@ describe('restorePickerInPlace — container shapes beyond plain anchors', () =>
     expect(ru.hidden).toBe(true);
     expect(ru.hasAttribute('data-movar-original-text')).toBe(false);
 
-    expectEntryCurtained('#opt-ru')
-      .shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!
-      .click();
+    trustedClick(
+      expectEntryCurtained('#opt-ru').shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!,
+    );
 
     expect(ru.hidden).toBe(false);
     expect(ru.disabled).toBe(false);
@@ -474,7 +475,7 @@ describe('restorePickerInPlace — container shapes beyond plain anchors', () =>
     expect(result.map((l) => l.language)).toEqual(['ru']);
     expect(ru.style.display).toBe('none');
 
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     expect(ru.style.display).toBe('');
     expect(ru.hasAttribute(HIDDEN_ATTR)).toBe(false);
@@ -492,7 +493,7 @@ describe('filterPickers — a label trimmed on both sides, one pass at a time', 
     filterPickers(findLanguagePickers(), ['ru', 'de']);
     expect(document.querySelector('#ua')!.textContent).toBe('UA');
 
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     expect(document.querySelector('#picker')!.innerHTML).toBe(before);
   });
@@ -509,7 +510,7 @@ describe('filterPickers — a label trimmed on both sides, one pass at a time', 
     const late = document.querySelector<HTMLElement>('#late')!;
     expect(late.style.display).toBe('none');
 
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     expect(late.style.display).toBe('');
     expect(late.hasAttribute(HIDDEN_ATTR)).toBe(false);

@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import type { Browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { buildDeclaredClassifier, classifyBySnippet, getProfiles } from '@movar/lang-detect';
 import { francEngine, francRung3Resolver, warmFranc } from '@movar/lang-detect/franc';
@@ -149,7 +150,10 @@ function isSnoozeRequest(host: unknown, until: unknown): boolean {
  * per-locale curtain catalogues.
  */
 const WORKER_REQUESTS: {
-  [K in MovarMessage['type']]?: (msg: Extract<MovarMessage, { type: K }>) => unknown;
+  [K in MovarMessage['type']]?: (
+    msg: Extract<MovarMessage, { type: K }>,
+    sender: Browser.runtime.MessageSender,
+  ) => unknown;
 } = {
   'movar:detectText': async (msg) => {
     const ctx = msg.maxChars == null ? {} : { maxChars: msg.maxChars };
@@ -185,7 +189,10 @@ const WORKER_REQUESTS: {
     await browser.alarms.create(RESTORE_GOOGLE_REDIRECT_ALARM, { delayInMinutes: 0.5 });
     return true;
   },
-  'movar:logCorrections': async (msg) => {
+  'movar:logCorrections': async (msg, sender) => {
+    // The page side already drops these; the worker is the only writer of the
+    // log, so it refuses a private tab's hostname on its own evidence too.
+    if (sender.tab?.incognito === true) return;
     // Single serialized writer for the shared correction log: every tab's append
     // funnels here so their read-modify-writes can't interleave and drop one
     // (#310). Swallow a failed write — it drops a stats sample, nothing
@@ -218,7 +225,7 @@ const WORKER_REQUESTS: {
  * per page, and inactive-locale curtain catalogues never ship to the content.
  */
 function registerWorkerMessageHandler(): void {
-  browser.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
+  browser.runtime.onMessage.addListener((raw, sender, sendResponse) => {
     const msg = raw as MovarMessage | undefined;
     if (!msg) return false;
     const handler = WORKER_REQUESTS[msg.type];
@@ -228,7 +235,9 @@ function registerWorkerMessageHandler(): void {
     // `null` ("no result" to every caller): with no answer at all, the sender
     // would wait until the browser tears the channel down.
     const run = async (): Promise<unknown> => {
-      const response = await (handler as (m: MovarMessage) => unknown)(msg);
+      const response = await (
+        handler as (m: MovarMessage, s: Browser.runtime.MessageSender) => unknown
+      )(msg, sender);
       return response;
     };
     void run()

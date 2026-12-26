@@ -12,6 +12,7 @@ import {
   makeNode,
   setBody,
 } from './content-conceal.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 /** A one-node, flat-hide PageContentModel from `text` — for franc-tier tests. */
 function oneNodeModel(text: string): PageContentModel {
@@ -147,7 +148,7 @@ describe('applyContentFilter', () => {
     await runFilter(model, ['ru']);
     const btn = findRevealButton(el);
     expect(btn).not.toBeNull();
-    btn!.click();
+    trustedClick(btn!);
     expect(el.hasAttribute('data-movar-content-blurred')).toBe(false);
     expect(el.getAttribute('data-movar-revealed')).toBe('true');
     expect(el.querySelector('[data-movar-curtain]')).toBeNull();

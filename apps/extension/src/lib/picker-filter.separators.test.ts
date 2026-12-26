@@ -10,6 +10,7 @@ import {
   describeNodes,
 } from './picker-filter.test-utils';
 import { restoreElement } from './concealment';
+import { trustedClick } from '../test/trusted-click';
 
 describe('filterPickers — orphan edge-border cleanup', () => {
   // The fourth divider shape: the separator is not a node at all but a CSS
@@ -142,7 +143,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
     filterPickers(findLanguagePickers(), ['ru']);
     const ua = document.querySelector<HTMLElement>('#ua')!;
     ua.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
     expect(ua.style.getPropertyValue('border-right-width')).toBe('2px');
     expect(ua.hasAttribute(BORDER_ATTR)).toBe(false);
   });

@@ -5,6 +5,7 @@ import { clearAllMarks, revealAllNodes } from './content-conceal';
 import { buildModelForHost } from '@movar/page-content/registry';
 import { testContentPresenter } from './dom.test-utils';
 import { runFilter, setBody, ytCard, findRevealButton } from './content-filter.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 describe('applyContentFilter — curtain interaction', () => {
   it('clicking the reveal button removes the curtain and marks the card', async () => {
@@ -13,7 +14,7 @@ describe('applyContentFilter — curtain interaction', () => {
 
     const card = document.querySelector<HTMLElement>('ytd-video-renderer')!;
     const btn = findRevealButton(card)!;
-    btn.click();
+    trustedClick(btn);
 
     expect(card.querySelector('[data-movar-curtain]')).toBeNull();
     expect(Object.hasOwn(card.dataset, 'movarContentBlurred')).toBe(false);
@@ -24,7 +25,7 @@ describe('applyContentFilter — curtain interaction', () => {
     setBody(ytCard('Всё о программировании'));
     await runFilter(buildModelForHost('www.youtube.com')!, ['ru']);
     const card = document.querySelector<HTMLElement>('ytd-video-renderer')!;
-    findRevealButton(card)!.click();
+    trustedClick(findRevealButton(card)!);
     await runFilter(buildModelForHost('www.youtube.com')!, ['ru']);
     expect(document.querySelector('[data-movar-curtain]')).toBeNull();
     expect(document.querySelector('[data-movar-content-blurred]')).toBeNull();
@@ -38,7 +39,7 @@ describe('applyContentFilter — curtain interaction', () => {
     card.addEventListener('click', () => {
       cardClicked = true;
     });
-    findRevealButton(card)!.click();
+    trustedClick(findRevealButton(card)!);
     expect(cardClicked).toBe(false);
   });
 });
@@ -104,7 +105,7 @@ describe('clearAllMarks', () => {
     await runFilter(buildModelForHost('www.youtube.com')!, ['ru']);
     // Simulate a per-card "Show" click on the first blurred card.
     const firstCard = document.querySelector<HTMLElement>('ytd-video-renderer')!;
-    findRevealButton(firstCard)!.click();
+    trustedClick(findRevealButton(firstCard)!);
     expect(firstCard.getAttribute('data-movar-revealed')).toBe('true');
 
     clearAllMarks(document, testContentPresenter);

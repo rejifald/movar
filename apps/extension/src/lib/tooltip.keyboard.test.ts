@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachTooltip, HOVER_CLOSE_DELAY_MS, HOVER_OPEN_DELAY_MS } from './tooltip';
 import type { TooltipAction, TooltipHandle } from './tooltip';
+import { trustedClick } from '../test/trusted-click';
 
 const LONG_AFTER_MS = 10 * (HOVER_OPEN_DELAY_MS + HOVER_CLOSE_DELAY_MS);
 const SHOW: TooltipAction = { label: 'Show', onClick: () => {} };
@@ -245,7 +246,7 @@ describe('attachTooltip — focus when the tooltip goes away', () => {
       },
     });
     tabOntoAction('uk', handle);
-    actionOf(handle).click();
+    trustedClick(actionOf(handle));
     vi.advanceTimersByTime(LONG_AFTER_MS);
     expect(document.activeElement).toBe(byId('uk'));
     expect(isOpen(handle)).toBe(false);
@@ -261,7 +262,7 @@ describe('attachTooltip — focus when the tooltip goes away', () => {
     });
     tabOntoAction('uk', handle);
     showFocusRing(handle);
-    actionOf(handle).click();
+    trustedClick(actionOf(handle));
     expect(document.activeElement).toBe(byId('uk'));
   });
 

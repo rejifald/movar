@@ -66,9 +66,9 @@ const lastUpdated = '25 December 2026';
         <h2 class="font-display text-2xl font-bold text-ink-strong">Corrections log</h2>
         <p class="text-ink-soft">
           Movar also keeps a local rolling log of the last 1,000 corrections — each entry holds a
-          timestamp, the site's domain, which mechanism applied, and the from/to language. The log is
-          first-in-first-out: when a 1,001st entry arrives, the oldest one is dropped. It never leaves
-          this device, and uninstalling the extension deletes it entirely.
+          timestamp, the site's domain, which mechanism applied, and the from/to language. Once the
+          log is full, a new entry replaces the oldest one, or, for a site that already fills a quarter
+          of the log, that site's own oldest entry. The log never leaves this device, and uninstalling the extension deletes it entirely.
         </p>
       </section>
 

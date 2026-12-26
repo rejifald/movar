@@ -15,6 +15,7 @@ fixtures/
   youtube/          YouTube results/feed pages   → YOUTUBE_EXTRACTOR + classifyBySnippet
   pickers/          Language-picker captures     → @movar/lang-pickers classification
   redirect-sites/   bing / ddg / electrica-shop  → getRuleForHost (+ picker for electrica)
+  challenge/        Cloudflare challenge page           → isCloudflareChallenge (leave the page alone)
 ```
 
 Each fixture is a pair:
@@ -33,6 +34,8 @@ so its tsconfig carries no node types):
   `google-serp/` and `youtube/`.
 - `apps/extension/src/lib/corpus-pickers.test.ts` — routes `pickers/` and
   `redirect-sites/` through `@movar/lang-pickers` + `getRuleForHost`.
+- `apps/extension/src/lib/content-runtime.challenge.test.ts` — the content runtime
+  over `challenge/`.
 - `apps/extension/src/lib/bosch-regression.test.ts` — the bosch picker
   regression, repointed here.
 
@@ -44,7 +47,8 @@ and picker-detection bugs as a fair-use test fixture. They are **not** complete
 copies: scripts, styles, remote assets, ad slots, and the bulk of each page are
 stripped (see the trim policy). No fixture carries a logo asset, a tracking
 pixel, or a third party's proprietary CSS/JS — only the structural HTML skeleton
-the extractor walks remains.
+the extractor walks remains. One exception is recorded under
+[Challenge pages](#challenge-pages-challenge).
 
 ## PII policy
 
@@ -70,6 +74,20 @@ Per `docs/pitfalls.md` entry #1, guards 3 and the trim mandate:
 3. Preserve the **contaminating** chrome that defines the bug (e.g. Google's
    injected "Перекласти цю сторінку" translate link + the `data-sncf="2"`
    store-annotation row). The fixture is worthless without it.
+
+## Challenge pages (`challenge/`)
+
+`cloudflare-001` breaks two of the rules above, on purpose:
+
+- **It keeps Cloudflare's inline setup script.** `isCloudflareChallenge` recognises the page
+  by how that script starts, so trimming it by step 1 would leave nothing to test. It is the
+  start of the script only: ray id, nonce, tokens, payloads and host are scrubbed, and nothing
+  in the tests runs it. A re-capture must keep the script and scrub the same values.
+- **Its manifest has no shape-pin, and no test reads it.** `expected.json` records where the
+  page came from, when, and what was trimmed. What pins the shape is
+  `content-runtime.challenge.test.ts`: without the script, its first case fails because the page
+  is switched. Neither says anything about the page after Cloudflare's own code has run, since
+  the capture is the served HTML.
 
 ## Pages rot — expect drift
 

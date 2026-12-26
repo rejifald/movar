@@ -27,6 +27,8 @@ vi.mock('../../lib/capability-loader', async (importOriginal) => {
 
 let runtime: ContentRuntime;
 
+const realLocation = globalThis.location;
+
 beforeEach(async () => {
   fakeBrowser.reset();
   capabilityLoaderMock.provisionCapabilities.mockReset();
@@ -57,6 +59,8 @@ afterEach(async () => {
  *  discriminator compares the live location against the event's `newUrl`, so a
  *  test that models a post-commit dispatch must actually stand on `newUrl` —
  *  jsdom's default `localhost` location would read as pre-commit and defer.
+ *  The stub stays until the test ends, as the page does: the pass started here
+ *  compares the address when it comes back from a wait.
  *  Returns the stub so callers can assert on `replace`/`reload`. */
 function withCommittedLocation(
   href: string,
@@ -71,19 +75,18 @@ function withCommittedLocation(
     replace: vi.fn(),
     reload: vi.fn(),
   };
-  const original = globalThis.location;
   Object.defineProperty(globalThis, 'location', { configurable: true, value: fakeLocation });
-  try {
-    fn();
-  } finally {
-    Object.defineProperty(globalThis, 'location', { configurable: true, value: original });
-  }
+  fn();
   return fakeLocation;
 }
 
 describe('SPA / history location-change re-trigger', () => {
   beforeEach(() => {
     clearAttempt();
+  });
+
+  afterEach(() => {
+    Object.defineProperty(globalThis, 'location', { configurable: true, value: realLocation });
   });
 
   it('re-runs applyOnce on a URL change, even when the body did not mutate', async () => {

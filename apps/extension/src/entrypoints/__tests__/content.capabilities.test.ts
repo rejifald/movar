@@ -568,3 +568,113 @@ describe('UI-language change mid-classify re-conceals (#288)', () => {
     releases[1]!();
   });
 });
+
+describe('an unrelated settings change during a content pass', () => {
+  // "Always skip" for some other site: nothing on this page depends on it, so
+  // the settings reaction asks for no new pass.
+  const settings: MovarSettings = {
+    ...defaultSettings,
+    contentModification: true,
+    concealMode: 'hide',
+  };
+  const changed: MovarSettings = { ...settings, allowlist: ['other.example'] };
+
+  function changeSettings(next: MovarSettings): void {
+    void fakeBrowser.storage.onChanged.trigger({ settings: { newValue: next } }, 'sync');
+  }
+
+  /** A facade that hides the way the real one does: only if its pass is still
+   *  current once the classifier has answered. */
+  function hidingConcealModule(classify: () => Promise<void>) {
+    const hiddenWith: MovarSettings[] = [];
+    const mod = {
+      ...fakeConcealModule(),
+      applyContentModification: vi.fn<ConcealMod['applyContentModification']>(async (ctx) => {
+        await classify();
+        if (ctx.isStale?.() !== true) hiddenWith.push(ctx.settings);
+        return [];
+      }),
+    };
+    return { mod, hiddenWith };
+  }
+
+  it('still hides the content when it lands while the chunks load', async () => {
+    const { mod, hiddenWith } = hidingConcealModule(async () => {
+      await Promise.resolve();
+    });
+    const modules = { conceal: mod, model: null, presenter: null };
+    let release!: (value: ProvisionedCapabilityModules) => void;
+    capabilityLoaderMock.provisionCapabilities
+      .mockReturnValueOnce(
+        new Promise<ProvisionedCapabilityModules>((resolve) => {
+          release = resolve;
+        }),
+      )
+      .mockResolvedValue(modules);
+    runtime.installSettingsListener({ current: settings });
+
+    const pass = runtime.applyOnce(settings);
+    changeSettings(changed);
+    release(modules);
+    await pass;
+
+    await vi.waitFor(() => {
+      expect(hiddenWith).toEqual([changed]);
+    });
+  });
+
+  it('still hides the content when it lands while the cards are classified', async () => {
+    const releases: (() => void)[] = [];
+    const { mod, hiddenWith } = hidingConcealModule(
+      async () => new Promise<void>((resolve) => releases.push(resolve)),
+    );
+    installFakeChunks({ 'features/conceal.js': mod });
+    runtime.installSettingsListener({ current: settings });
+
+    const pass = runtime.applyOnce(settings);
+    await vi.waitFor(() => {
+      expect(releases).toHaveLength(1);
+    });
+    changeSettings(changed);
+    releases[0]?.();
+    await pass;
+    await vi.waitFor(() => {
+      expect(releases).toHaveLength(2);
+    });
+    releases[1]?.();
+
+    await vi.waitFor(() => {
+      expect(hiddenWith).toEqual([changed]);
+    });
+  });
+
+  it('keeps the curtains already on the page when it lands while their locale refreshes', async () => {
+    // Taking the presenter down lifts its curtains, and the pass that follows
+    // skips the cards under them as already judged: they would stay revealed.
+    const presenter = fakePresenter();
+    installFakeChunks({
+      'features/conceal.js': fakeConcealModule(),
+      'features/curtain-ui.js': fakeCurtainUiModule(presenter),
+    });
+    const curtain: MovarSettings = { ...settings, concealMode: 'curtain' };
+    runtime.installSettingsListener({ current: curtain });
+    await runtime.applyOnce(curtain);
+
+    let release!: () => void;
+    presenter.setLocale.mockImplementationOnce(
+      async () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const pass = runtime.applyOnce(curtain);
+    await vi.waitFor(() => {
+      expect(presenter.setLocale).toHaveBeenCalledOnce();
+    });
+    changeSettings({ ...curtain, allowlist: ['other.example'] });
+    release();
+    await pass;
+
+    expect(presenter.teardown).not.toHaveBeenCalled();
+  });
+});

@@ -29,16 +29,14 @@ import type { ConcealFeatureModule, ProvisionedCapabilityModules } from './capab
 import { resolveNeeds } from './capabilities';
 import type { CapabilityNeeds } from './capabilities';
 import { reactToSettingsChange } from './settings-reaction';
-import {
-  clearAttempt,
-  getAttemptedUrls,
-  hasAttemptedNavTo,
-  markAttempt,
-  recentlyAttemptedHere,
-} from './loop-guard';
+import { createApplyPass } from './apply-pass';
+import { isCloudflareChallenge } from './challenge-page';
+import type { IsCurrent } from './apply-pass';
+import { clearAttempt, getAttemptedUrls, isAttemptedUrl, markAttempt } from './loop-guard';
 import { clearPickerChoice, getPickerChoice, recordPickerChoice } from './session-choice';
 import { createSettingsWriter, onSettingsChange } from './settings';
 import {
+  isOffBySettings,
   LIVE_REASONS,
   onStandDownChange,
   readStandDown,
@@ -70,13 +68,6 @@ import type { ResolvedLocale } from '@movar/i18n/resolve';
 /** True after the user clicks "Show all" — stops the MutationObserver from
  *  re-hiding the picker items we just restored. Resets on page reload. */
 let userOverride = false;
-
-/** True while Movar is paused, or snoozed on this host. Makes applyOnce a no-op
- *  so the MutationObserver / locationchange ticks do nothing and no redirect or
- *  concealment fires, WITHOUT detaching listeners, so a resume (or the pause or
- *  snooze running out) re-arms the page without a reload. Seeded at bootstrap
- *  and flipped by installStandDownListener. */
-let standingDown = false;
 
 /** True once the enforce-mode ladder has reached a verdict at least once for
  *  the current page/pathname lineage. A repeat tick — the MutationObserver,
@@ -206,7 +197,8 @@ function notifyHiddenChanged(): void {
  *  stops re-hiding what we just restored; the content-modification facade owns
  *  the reveal-then-teardown ordering. */
 function restoreAll(): void {
-  invalidateInFlightApplies();
+  // The pass that follows an overtaken one does nothing while the override is on.
+  applyPass.supersede();
   userOverride = true;
   // No-op when the conceal chunk was never loaded: nothing can be concealed unless
   // applyContentModification ran, and that is the only thing that loads the chunk.
@@ -364,7 +356,7 @@ async function buildContentModificationContext(
   pageLang: LanguageCode | null,
   target: LanguageCode | undefined,
   pickers: Picker[],
-  generation: number,
+  isCurrent: IsCurrent,
 ): Promise<ContentModificationContext> {
   const presenter = await resolvePresenterForNeeds(settings, needs, modules.presenter);
   return {
@@ -374,11 +366,11 @@ async function buildContentModificationContext(
     pickers,
     model: modules.model?.extract(document) ?? null,
     onHideAll: () => void persistConcealHide(),
-    // Close over the tick's epoch so the content (card) pass can detect — after
-    // its async classify round-trip inside applyContentModification — that a
-    // settings change or "Show everything" superseded this tick, and bail before
-    // re-concealing cards the user just revealed.
-    isStale: () => generation !== applyGeneration,
+    // Lets the content (card) pass detect — after its async classify round-trip
+    // inside applyContentModification — that a settings change or "Show
+    // everything" superseded this tick, and bail before re-concealing cards the
+    // user just revealed.
+    isStale: () => !isCurrent(),
     ...presentationContext(needs, presenter),
   };
 }
@@ -399,7 +391,7 @@ async function persistConcealHide(): Promise<void> {
  *  navigation. `applyStrategy` merges this onto its default DOM-bound
  *  context, so we only override the predicate without restating every
  *  side-effect surface. */
-const loopGuardCtx: Partial<StrategyContext> = { isAttemptedUrl: hasAttemptedNavTo };
+const loopGuardCtx: Partial<StrategyContext> = { isAttemptedUrl };
 
 /** Engine that drove the current applyOnce tick's pageLang detection, or
  *  null when detection came from a sync tier. Set at the top of applyOnce
@@ -464,8 +456,7 @@ async function whenDomReady(): Promise<void> {
  *  hreflang → picker) lives in the unit-tested `lib/language-switch` module; this
  *  object is the only place those effects are wired to real browser/page state. */
 const switchDeps: LanguageSwitchDeps = {
-  recentlyAttemptedHere,
-  hasAttemptedNavTo,
+  isAttemptedUrl,
   markAttempt,
   record,
   applyStrategy,
@@ -515,10 +506,10 @@ const gateDeps: LanguageGateDeps = {
 
 /** Side-effect surface for the empty-results retry (see
  *  `lib/empty-results-retry.ts`), minus the per-tick `isActive` staleness
- *  closure — applyOnceInner spreads that in, since it closes over the tick's
- *  generation. DOM reads live inside function bodies for the same reason
- *  switchDeps' `location` accessors do (WXT's Node-side entrypoint analysis
- *  would throw on an eager capture). */
+ *  check — applyOnceInner spreads that in, since each pass has its own. DOM
+ *  reads live inside function bodies for the same reason switchDeps' `location`
+ *  accessors do (WXT's Node-side entrypoint analysis would throw on an eager
+ *  capture). */
 const emptyRetryDeps: Omit<EmptyResultsRetryDeps, 'isActive'> = {
   // One slot per page: the content script's module lifetime.
   pending: { href: null },
@@ -533,7 +524,7 @@ const emptyRetryDeps: Omit<EmptyResultsRetryDeps, 'isActive'> = {
     }
     globalThis.addEventListener('load', fn, { once: true });
   },
-  recentlyAttemptedHere,
+  isAttemptedUrl,
   markAttempt,
   record,
   suspendRedirect: async () => {
@@ -562,70 +553,43 @@ const TIER7_TIMEOUT_MS = 150;
  *  the franc-free barrel plus the messaging bridge. */
 const TIER7_ENGINES = [chromeAiEngine, backgroundFrancEngine];
 
-/** True while applyOnce is mid-tick. The MutationObserver fires the next tick
- *  150 ms after a mutation, and a slow tier-7 call could let two ticks race.
- *  The guard drops overlapping calls; {@link rerunPending} (below) makes sure
- *  a dropped call still runs once the in-flight tick clears, rather than
- *  relying solely on some future mutation or route change to redrive it. */
-let applyingInFlight = false;
+/** How often WXT looks at the address where the browser has no Navigation API
+ *  (Firefox before 147, Safari before 26.2). Mirrors its location watcher. */
+const ADDRESS_POLL_MS = 1000;
 
-/** Settings snapshot for a follow-up tick, recorded when {@link applyOnce} is
- *  called while a previous tick is still in flight — the `applyingInFlight`
- *  guard would otherwise drop that call silently. Consumed once, from the
- *  finally of the in-flight applyOnce, so a settings change that lands
- *  mid-tick (e.g. a UI-language change, whose teardown may already have
- *  revealed concealed content — #288) still gets its follow-up apply
- *  re-driven instead of leaving the page revealed until an unrelated
- *  mutation happens to retrigger it. Repeated drops overwrite rather than
- *  queue: only the latest requested settings matter for a re-apply. */
-let rerunPending: MovarSettings | null = null;
-
-/** Monotonically-increasing epoch. Incremented whenever a settings change or
- *  restoreAll() invalidates any in-flight apply tick, so a tick that resumes
- *  after an await can detect it is now stale and abort before touching the DOM. */
-let applyGeneration = 0;
-function invalidateInFlightApplies(): void {
-  applyGeneration += 1;
-}
-
-// The per-tick orchestrator; each branch is a documented escape (loop-guard,
-// enforce-mode, content-modification flag).
-// fallow-ignore-next-line complexity
-async function applyOnce(settings: MovarSettings): Promise<boolean> {
-  if (standingDown) return false;
-  if (applyingInFlight) {
-    // Remember the request instead of dropping it — see rerunPending.
-    rerunPending = settings;
-    return false;
-  }
-  applyingInFlight = true;
-  const generation = applyGeneration;
+/** Every pass over this page, one at a time. Whether a pass may start, waits, is
+ *  out of date or runs again is decided in `lib/apply-pass.ts`; the listeners
+ *  below only tell it what happened. */
+const applyPass = createApplyPass(async (settings, isLatest) => {
+  // Compare the address too, not only wait to be told of a change: a poll can
+  // report it long after detection has answered.
+  const startHref = location.href;
+  const address = { hasMoved: false };
+  const isCurrent: IsCurrent = () => {
+    if (location.href !== startHref) address.hasMoved = true;
+    return isLatest() && !address.hasMoved;
+  };
   currentDetectionEngine = null;
   try {
-    return await applyOnceInner(settings, generation);
+    return await applyOnceInner(settings, isCurrent);
   } finally {
-    applyingInFlight = false;
     currentDetectionEngine = null;
     // Concealment for this tick has settled — push the current summary so the
     // toolbar icon tracks it (deduped; a no-op when unchanged).
     notifyHiddenChanged();
-    // A call landed while this tick was in flight and got dropped above —
-    // re-drive it now that the guard is clear, so it runs for real instead of
-    // being silently lost (#288).
-    runPendingRerun();
+    // Dropped because the address moved: the poll that reports the move brings the
+    // next pass. It reports nothing when the address is back by then, and this page
+    // would be left without one.
+    if (address.hasMoved && isLatest()) {
+      setTimeout(() => {
+        if (isLatest()) void applyPass.run(settings);
+      }, ADDRESS_POLL_MS);
+    }
   }
-}
+});
 
-/** Re-invoke {@link applyOnce} with the settings snapshot a caller recorded in
- *  {@link rerunPending} while this tick was in flight, if any. Called from
- *  applyOnce's `finally`, after `applyingInFlight` is already cleared, so the
- *  follow-up call runs the real pipeline instead of hitting the same guard.
- *  No-op when nothing was dropped. */
-function runPendingRerun(): void {
-  if (rerunPending == null) return;
-  const pending = rerunPending;
-  rerunPending = null;
-  void applyOnce(pending);
+async function applyOnce(settings: MovarSettings): Promise<boolean> {
+  return applyPass.run(settings);
 }
 
 /** Tier-7 fallback: sample the visible body text and run it through the engine
@@ -651,7 +615,7 @@ async function applyContentCapabilities(
   pageLang: LanguageCode | null,
   target: LanguageCode | undefined,
   pickers: Picker[],
-  generation: number,
+  isCurrent: IsCurrent,
 ): Promise<void> {
   // Locale for the live-region announcement below (and the English-fallback gap
   // in hide mode). Cheap + guarded — only refetches on a real locale change.
@@ -660,7 +624,7 @@ async function applyContentCapabilities(
   const modules = await provisionCapabilities(needs);
   // A settings change (or restoreAll) landed while the chunk was loading;
   // abort before building context, creating a presenter, or concealing anything.
-  if (generation !== applyGeneration) return;
+  if (!isCurrent()) return;
   const mod = rememberConcealModule(modules.conceal);
   markCapabilityGap(needs, mod, modules.model);
   if (!mod) {
@@ -668,6 +632,7 @@ async function applyContentCapabilities(
     return;
   }
 
+  const presenterBefore = activePresenter;
   const ctx = await buildContentModificationContext(
     settings,
     needs,
@@ -675,17 +640,19 @@ async function applyContentCapabilities(
     pageLang,
     target,
     pickers,
-    generation,
+    isCurrent,
   );
-  // A settings change landed during presenter provisioning; tear down the
-  // presenter this tick just created and skip applying concealment.
-  if (generation !== applyGeneration) {
-    revokePresenter();
+  // A settings change landed during presenter provisioning: skip concealing, and
+  // tear down the presenter if this tick created it. One from an earlier tick
+  // stays. Its curtains cover cards the next tick skips as already judged, and
+  // whoever wanted them gone has revoked it already.
+  if (!isCurrent()) {
+    if (activePresenter !== presenterBefore) revokePresenter();
     return;
   }
   // The remaining window — a change landing during the classify round-trip INSIDE
-  // mod.applyContentModification — is now guarded by ctx.isStale (the generation
-  // closure above), which the content (card) pass checks right after the await and
+  // mod.applyContentModification — is guarded by ctx.isStale (built from isCurrent
+  // above), which the content (card) pass checks right after the await and
   // before any conceal. A stale tick resolves to [] here; recordContentCorrections
   // is then a no-op. The picker pass is synchronous and runs before that await, so
   // it is unaffected and not covered by the gate.
@@ -694,7 +661,9 @@ async function applyContentCapabilities(
   // Announce a rolled-up "Movar hid content here" to assistive tech when this
   // pass concealed something new. Debounced in live-region.ts so an
   // infinite-scroll feed's burst of conceal passes collapses to one message.
-  if (corrections.length > 0) announce(getContentMessages().liveRegion.concealed);
+  // Not from an overtaken pass: it would talk over "Show everything", or bring the
+  // region back after a pause.
+  if (corrections.length > 0 && isCurrent()) announce(getContentMessages().liveRegion.concealed);
   revokePresenterWhenUnneeded(needs);
 }
 
@@ -702,22 +671,33 @@ async function applyContentCapabilities(
 // fallback, session-choice bail, loop-guard clear, then the switch/filter
 // action branches — each step feeds the next.
 // fallow-ignore-next-line complexity
-async function applyOnceInner(settings: MovarSettings, generation: number): Promise<boolean> {
+async function applyOnceInner(settings: MovarSettings, isCurrent: IsCurrent): Promise<boolean> {
   if (userOverride) return false;
+  // A bot gate is left as it is: nothing detected, navigated, clicked or hidden,
+  // and the loop guard neither cleared nor marked, so the page behind it finds
+  // the guard as it was. Asked on every pass, as the page builds itself up.
+  if (isCloudflareChallenge(document)) return false;
   // Build the model once — one DOM walk covers both pageLang detection and
   // picker filtering; remembering the containers here also powers the
   // capture-phase click listener's "is this a real picker click" check.
   const pickerModel = buildPickerModel(findLanguagePickers(), location.href);
   const pickers = pickerModel.pickers;
+  rememberPickerContainers(pickers);
   // Sync chain first; only fall back to the async tier-7 text sniff when it
   // returned null (see detectViaTier7).
   const pageLang = detectPageLanguageFromModel(pickerModel) ?? (await detectViaTier7());
+  // Everything below acts on the page: it moves the loop guard, navigates, clicks
+  // or hides. A pause, "Show everything", a settings change or a route change may
+  // have landed during detection, and then this verdict is about a page or a wish
+  // that is gone (docs/pitfalls.md §17). The ladder's own awaits only post a
+  // message, so this one check covers it; the content pass waits again, and
+  // checks again.
+  if (!isCurrent()) return false;
   // Cache for the popup hero (read synchronously by getHiddenSummary). Set
   // once detection has settled for this tick, before any switch navigates away.
   lastPageLang = pageLang;
   const target = settings.priority[0];
   const rule = getRuleForHost(location.hostname);
-  rememberPickerContainers(pickers);
 
   // User clicked the site's own picker earlier this session and the page is
   // now serving that exact language — they got what they asked for. Auto-
@@ -806,15 +786,14 @@ async function applyOnceInner(settings: MovarSettings, generation: number): Prom
   ) {
     maybeScheduleEmptyResultsRetry(rule.emptyResultsRetry, target, {
       ...emptyRetryDeps,
-      // Staleness for the async confirm: any settings change, restoreAll, or
-      // route change bumps applyGeneration; pause/snooze must silence pending
-      // retries too (a navigation firing while paused would violate "inert").
-      isActive: () => !standingDown && generation === applyGeneration,
+      // The confirm runs after this pass has returned, so it asks again: any
+      // settings change, restoreAll, route change, pause or snooze silences it.
+      isActive: isCurrent,
     });
   }
 
   if (settings.contentModification)
-    await applyContentCapabilities(settings, pageLang, target, pickers, generation);
+    await applyContentCapabilities(settings, pageLang, target, pickers, isCurrent);
 
   return false;
 }
@@ -905,7 +884,11 @@ function installMessageBridge(): void {
  *  or both; this function applies that verdict against the loaded capabilities. */
 function installSettingsListener(live: LiveSettings): void {
   onSettingsChange((next) => {
-    invalidateInFlightApplies();
+    // Also when the reaction below asks for no new pass: the one this overtakes,
+    // if any, is dropped and has to be followed by one with the new settings.
+    // Unless those settings turn Movar off here: then nothing follows.
+    const isOff = isOffBySettings(next, location.hostname);
+    applyPass.supersede(isOff ? null : next);
     const previous = live.current;
     live.current = next;
 
@@ -918,7 +901,10 @@ function installSettingsListener(live: LiveSettings): void {
     } else if (localeChanged && activePresenter) {
       void activePresenter.setLocale(resolveLocale(next.uiLanguage, browserUiLang));
     }
-    if (reaction.apply) void applyOnce(next);
+    // The supersede above also silenced a retry the last pass left armed, and only
+    // another pass can arm it again.
+    const isRetryArmed = emptyRetryDeps.pending.href === location.href;
+    if (!isOff && (reaction.apply || isRetryArmed)) void applyOnce(next);
   });
 }
 
@@ -1071,7 +1057,7 @@ function isNewPage(newUrl: URL, oldUrl: URL): boolean {
 function applyRouteChange(live: LiveSettings, newUrl: URL, oldUrl: URL): void {
   committedHref = newUrl.href;
   // A new route invalidates any in-flight tick keyed to the old URL.
-  invalidateInFlightApplies();
+  applyPass.supersede(live.current);
   if (newUrl.pathname !== oldUrl.pathname) {
     // Enforce-mode hosts keep their loop guard across pathname changes too.
     // The guard is what breaks YouTube's `bare → params → bare` replaceState
@@ -1086,8 +1072,8 @@ function applyRouteChange(live: LiveSettings, newUrl: URL, oldUrl: URL): void {
     enforceCheckedOnce = false;
   }
   if (isNewPage(newUrl, oldUrl)) userOverride = false;
-  // applyOnce's `applyingInFlight` guard drops this if a tick is mid-flight; the
-  // generation bump above means that tick won't write stale DOM for the old URL.
+  // Waits for a tick that is mid-flight, which the supersede above keeps from
+  // acting on the old URL's verdict.
   void applyOnce(live.current);
 }
 
@@ -1174,14 +1160,10 @@ function installStandDownListener(live: LiveSettings): void {
   onStandDownChange(() => {
     void (async () => {
       const state = await readStandDown();
-      const isStanding = standDownFor(state, location.hostname, LIVE_REASONS) !== null;
-      if (isStanding === standingDown) return;
-      standingDown = isStanding;
-      if (isStanding) {
-        invalidateInFlightApplies();
+      if (standDownFor(state, location.hostname, LIVE_REASONS) === null) {
+        applyPass.resume(live.current);
+      } else if (applyPass.standDown()) {
         teardownContentModification();
-      } else {
-        void applyOnce(live.current);
       }
     })();
   });
@@ -1281,18 +1263,19 @@ async function main(ctx?: ContentScriptContext): Promise<void> {
   // back from any of them needs a reload, so nothing below is installed.
   if (standDownFor(boot, location.hostname, RELOAD_REASONS)) return;
   const live: LiveSettings = { current: boot.settings };
-  // Paused or snoozed seeds the flag instead of returning: the tab stays inert
-  // (applyOnce is a no-op) but still installs the listeners below, so a resume
-  // or the time running out re-arms it without a reload. No `await` may come
-  // between readBootState and those listeners: a change landing there would be
-  // lost.
-  standingDown = standDownFor(boot, location.hostname, LIVE_REASONS) !== null;
+  // Paused or snoozed stands the pass down instead of returning: the tab stays
+  // inert (applyOnce is a no-op) but still installs the listeners below, so a
+  // resume or the time running out re-arms it without a reload. No `await` may
+  // come between readBootState and those listeners: a change landing there would
+  // be lost.
+  const isStandingDown = standDownFor(boot, location.hostname, LIVE_REASONS) !== null;
+  if (isStandingDown) applyPass.standDown();
 
   // Wake the background worker and warm franc's tables now (fire-and-forget):
   // tier-7 and the content filter both reach franc by message, and warming it
   // before the first need keeps the worker cold-start off the 150 ms tier-7
   // budget. Skipped while standing down — nothing detects until resume.
-  if (!standingDown) void warmBackgroundFranc();
+  if (!isStandingDown) void warmBackgroundFranc();
 
   installStandDownListener(live);
   installPickerClickListener();

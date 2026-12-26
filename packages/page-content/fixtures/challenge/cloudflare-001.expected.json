@@ -1,0 +1,7 @@
+{
+  "surface": "challenge",
+  "vendor": "cloudflare",
+  "source": "Cloudflare managed challenge page (HTTP 403, cf-mitigated: challenge), served HTML saved with curl",
+  "capturedAt": "2026-12-26",
+  "trimmed": "styles removed; ray id, nonce, tokens, payloads and host scrubbed"
+}

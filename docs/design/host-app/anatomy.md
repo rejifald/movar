@@ -7,6 +7,12 @@ The reference images were rendered headlessly from the canvas files, so system f
 back to a serif. Read them for structure, order, grouping and states — the type face is
 the platform's own (SF), as everywhere in this app.
 
+> **The Mac window is superseded.** Since 2026-12-26 the macOS half of this file (the sidebar
+> shell, the Mac status pane, the system-backed Mac colour roles, the green toolbar title) is
+> replaced by [`mac/anatomy.md`](mac/anatomy.md), built to the Movar Mac app styleguide. This
+> file still governs the iPhone and iPad app, and the decisions both platforms share (D1 to D4,
+> the copy, the models).
+
 ## 1. The screen
 
 **Purpose.** The app that ships the Safari Web Extension. It exists to (1) get the

@@ -5,6 +5,7 @@
 //  The About screen, in SwiftUI. The first surface off the WebView.
 //
 
+#if os(iOS)
 import SwiftUI
 
 /// Movar's About screen: identity, support, and legal.
@@ -16,7 +17,7 @@ import SwiftUI
 /// question it answers rather than laid out as one run.
 ///
 /// IT IS NO LONGER A TAB. About is reached from the bottom of `SettingsView` —
-/// pushed on iOS, presented as a sheet on macOS — because a once-ever
+/// pushed onto the home list's stack — because a once-ever
 /// destination cannot earn a permanent slot in a tab bar (see `SettingsView`'s
 /// header for the guidance and the sample this follows). Nothing about the
 /// screen itself changed for the move except its navigation: it names itself
@@ -62,13 +63,8 @@ import SwiftUI
 /// extension list — went to `SetupBanner.swift` with the banner.)
 struct AboutView: View {
 
-    /// Held for the macOS sheet's sake rather than read by this screen.
-    ///
-    /// About stopped branching on the host snapshot when the enablement banner
-    /// moved to Settings — the three groups below are true on every platform. It
-    /// stays a property because `movarAboutSheet` builds this view lazily inside
-    /// a sheet closure and would otherwise have nothing to hand it, and because
-    /// the next native screen to grow a platform branch will want it back.
+    /// Not read by this screen: the three groups below do not depend on the host
+    /// snapshot. It stays so that the next branch on it has it to hand.
     @ObservedObject var host: HostStateModel
 
     /// Movar's mark at header size, sized against the reader's text size rather
@@ -294,6 +290,6 @@ struct AboutView: View {
             }
             .contentShape(Rectangle())
         }
-        .movarRowButtonStyle()
     }
 }
+#endif

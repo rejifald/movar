@@ -255,7 +255,6 @@
 
 /* macOS's way back out of a report, since that platform has no navigation stack
    to push onto. Names what it returns TO, as an iOS back button would. */
-"audit.back" = "Audits";
 "audit.again" = "Check again";
 "audit.export" = "Share report";
 "audit.exportUnavailable" = "Exporting a report only works inside the Movar app.";
@@ -415,7 +414,6 @@
 "movarkit.row.moveUp" = "Move up";
 "movarkit.row.moveDown" = "Move down";
 "movarkit.step.spoken" = "Step %1$d of %2$d, %3$@";
-"movarkit.status.enabled" = "Movar is on";
 "movarkit.status.disabled" = "Movar is off in Safari";
 "movarkit.status.paneNote" = "This updates as soon as you come back to the app.";
 "movarkit.setup.turnOn" = "Movar — turn on";
@@ -452,7 +450,6 @@
 "settings.priority.header" = "Your order";
 "settings.priority.addHeader" = "Add";
 "settings.priority.footer" = "Movar asks each site for the first language on the list; if it has none, the next one.";
-"settings.priority.footerMac" = "Movar asks each site for the first language on the list; if it has none, the next one. Drag to change the order.";
 "settings.priority.addFooter" = "Russian is always blocked, so it is not listed here.";
 "settings.priority.addFooterMac" = "Russian is always blocked, so it is not among the available ones.";
 "settings.skipped.placeholder" = "domain, e.g. example.com";
@@ -486,3 +483,19 @@
 "audithome.violations.none" = "No violations";
 "audithome.time.justNow" = "just now";
 "home.safariHelp.value" = "How to turn on";
+
+/* --- Mac window (styleguide rebuild) --- */
+
+"mac.sidebar.enabled" = "On in Safari";
+"mac.sidebar.disabled" = "Off in Safari";
+"mac.status.sentenceOff" = "Movar works in Safari, not in this window. Turn the extension on and let it work on every site.";
+"mac.status.sentenceOn" = "Movar is on in Safari. It works there, not in this window.";
+"mac.hide.statusOff" = "Movar hides nothing right now.";
+"mac.hide.statusCurtain" = "Movar hides content in blocked languages and keeps it behind a curtain.";
+"mac.hide.statusHide" = "Movar hides content in blocked languages, and it disappears from the page.";
+"settings.priority.dragHint" = "Drag to change the order.";
+"mac.row.expanded" = "expanded";
+"mac.row.collapsed" = "collapsed";
+"mac.progress.requestDone" = "done";
+"mac.findingBadge.observation" = "observed";
+"mac.findingBadge.info" = "measured";

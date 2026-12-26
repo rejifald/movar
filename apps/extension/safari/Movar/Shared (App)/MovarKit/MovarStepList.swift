@@ -3,6 +3,7 @@
 //  Shared (App) / MovarKit
 //
 
+#if os(iOS)
 import SwiftUI
 
 /// Numbered setup steps: a `brandTint` disc with a `brandText` digit, then the
@@ -28,14 +29,10 @@ struct MovarStepList: View {
         self.steps = lines.enumerated().map { Step(id: $0.offset, text: Text($0.element), spoken: $0.element) }
     }
 
-    /// The real route from the model: ONE step, because `banner.steps` are the
-    /// crumbs of a single path (Settings › Apps › Safari › …), not separate
-    /// tasks. It reflows as one paragraph, glyphs inline.
-    init(route banner: EnablementBanner) {
-        self.steps = [Self.routeStep(banner)]
-    }
-
-    /// The route as a single step (id 0), for composing with further steps.
+    /// The real route from the model, as a single step (id 0) for composing with
+    /// further steps: `banner.steps` are the crumbs of a single path (Settings ›
+    /// Apps › Safari › …), not separate tasks, so it reflows as one paragraph,
+    /// glyphs inline.
     static func routeStep(_ banner: EnablementBanner) -> Step {
         var line = Text(verbatim: "")
         for (index, step) in banner.steps.enumerated() {
@@ -78,3 +75,4 @@ struct MovarStepList: View {
         }
     }
 }
+#endif

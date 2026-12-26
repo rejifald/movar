@@ -2,6 +2,36 @@
   "colors": [
     {
       "idiom": "universal"
+    },
+    {
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0x34",
+          "green": "0x65",
+          "red": "0x16"
+        }
+      },
+      "idiom": "mac"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0x3D",
+          "green": "0x80",
+          "red": "0x15"
+        }
+      },
+      "idiom": "mac"
     }
   ],
   "info": {

@@ -74,9 +74,9 @@ final class AuditModel: ObservableObject {
     /// on macOS `newAuditTag` for the composer pane. `nil` on iOS is the home
     /// list itself; on macOS the shell treats `nil` as "nothing chosen yet".
     ///
-    /// Both the iOS rows and the macOS sidebar rows bind their
-    /// `NavigationLink(tag:selection:)` to THIS, so completing a run opens its
-    /// report on either platform.
+    /// The iOS rows bind their `NavigationLink(tag:selection:)` to THIS and the
+    /// macOS sidebar rows write it, so completing a run opens its report on
+    /// either platform.
     @Published var openedRunID: String?
 
     /// The `openedRunID` value that selects the macOS «Новий аудит» pane.
@@ -327,6 +327,7 @@ final class AuditModel: ObservableObject {
     }
 }
 
+#if os(iOS)
 // MARK: - The acknowledgement
 
 /// The outbound-request acknowledgement, shown before the first audit of a
@@ -352,7 +353,7 @@ struct AuditConfirmSheet: View {
         // scrolled with the content, so neither choice can end up below the fold
         // at a large text size — a confirmation whose cancel is off screen is not
         // a confirmation.
-        MovarSheetContainer(title: HostStrings.auditConfirmTitle, measure: .confirmation) {
+        MovarSheetContainer(title: HostStrings.auditConfirmTitle) {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
@@ -400,3 +401,4 @@ struct AuditConfirmSheet: View {
         }
     }
 }
+#endif

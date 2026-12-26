@@ -299,7 +299,6 @@ enum HostStrings {
 
     // MARK: - Audit: the report
 
-    static var auditBack: String { local("audit.back") }
     static var auditAgain: String { local("audit.again") }
     static var auditExport: String { local("audit.export") }
     static var auditExportUnavailable: String { local("audit.exportUnavailable") }

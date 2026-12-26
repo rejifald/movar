@@ -25,11 +25,14 @@ export default [
   // conventional name an iOS/simulator build gets pointed at; both hold the
   // COMPILED extension bundle, so without this eslint lints its own minified
   // `background.js` and reports hundreds of errors in generated code.
+  // `build*/` rather than `build/`, as in .gitignore: xcodebuild writes
+  // wherever -derivedDataPath points, and `capture:macos-screenshots` points
+  // it at `safari/build-uitest`.
   {
     ignores: [
       '.chromium-profile/**',
       '.firefox-profile/**',
-      'safari/**/build/**',
+      'safari/**/build*/**',
       'safari/**/DerivedData/**',
     ],
   },

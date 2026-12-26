@@ -5,6 +5,7 @@
 //  «Пропущені сайти»: domains Movar leaves alone.
 //
 
+#if os(iOS)
 import SwiftUI
 
 struct SkippedSitesView: View {
@@ -69,7 +70,6 @@ struct SkippedSitesView: View {
                 Button(HostStrings.allowlistAddButton, action: submit)
                     .font(Font.body.weight(.semibold))
                     .foregroundColor(MovarPalette.brandText)
-                    .movarRowButtonStyle()
             }
             .frame(minHeight: MovarMetrics.Control.regular)
         } footer: {
@@ -83,20 +83,15 @@ struct SkippedSitesView: View {
     // MARK: - Rows
 
     private var listSection: some View {
-#if os(iOS)
-        let footer: String? = HostStrings.settingsSkippedSwipeHint
-#else
-        let footer: String? = nil
-#endif
-        return MovarSection(nil, footer: footer) {
+        MovarSection(nil, footer: HostStrings.settingsSkippedSwipeHint) {
             ForEach(allowlist, id: \.self) { domain in
                 Text(domain)
-                    // `.system(.body, design:)`: a Dynamic Type role, and macOS 11-safe.
+                    // `.system(.body, design:)`: a Dynamic Type role.
                     .font(.system(.body, design: .monospaced))
                     .foregroundColor(MovarPalette.label)
                     .frame(maxWidth: .infinity, minHeight: MovarMetrics.Control.regular, alignment: .leading)
                     .contextMenu {
-                        Button(HostStrings.settingsRemove) { remove(domain) }
+                        Button(HostStrings.settingsRemove) { store.removeSkippedSite(domain) }
                     }
             }
             .onDelete { offsets in
@@ -105,33 +100,16 @@ struct SkippedSitesView: View {
         }
     }
 
-    // MARK: - Writes (through SettingsStore.update)
+    // MARK: - Writes (through SettingsStore)
 
-    /// Normalise first, so `https://WWW.Example.com/path` and `example.com` are
-    /// one entry; then validate; then the duplicate check. An empty field takes
-    /// the malformed message — "nothing happened" is not something to act on.
     private func submit() {
-        let domain = HostSettings.normaliseDomain(draft)
-        guard !domain.isEmpty, HostSettings.isValidDomain(domain) else {
-            error = HostStrings.allowlistErrorBadDomain
-            return
-        }
-        guard !allowlist.contains(domain) else {
-            error = HostStrings.allowlistErrorDuplicate
-            return
-        }
-        store.update { $0.allowlist.append(domain) }
-        draft = ""
-        error = nil
-    }
-
-    private func remove(_ domain: String) {
-        store.update { $0.allowlist.removeAll { $0 == domain } }
+        error = store.addSkippedSite(draft)
+        if error == nil { draft = "" }
     }
 }
 
 /// The domain text field. Focus (and return-to-submit) need `@FocusState` /
-/// `onSubmit`, which are macOS 12; macOS 11 gets the same field unfocused.
+/// `onSubmit`, which are iOS 15.
 private struct DomainEntryField: View {
 
     @Binding var text: String
@@ -171,3 +149,4 @@ private struct FocusedDomainField: View {
             .onAppear { if focusOnAppear { focused = true } }
     }
 }
+#endif

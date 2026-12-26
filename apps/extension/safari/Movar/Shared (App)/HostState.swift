@@ -186,7 +186,7 @@ extension EnablementBanner {
 /// The observable the SwiftUI shell watches.
 ///
 /// Deliberately `ObservableObject` and not `@Observable`: the Observation macro
-/// needs iOS 17 / macOS 14 and this app still ships to iOS 15.4 and macOS 11.
+/// needs iOS 17 / macOS 14 and this app still ships to iOS 15.4 and macOS 12.
 ///
 /// It holds the snapshot and nothing else — `banner` is derived on read rather
 /// than stored, so there is exactly one place the branch lives and no way for a

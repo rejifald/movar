@@ -233,7 +233,7 @@ struct AboutView: View {
             }
 
             // `curlybraces`, not `chevron.left.forwardslash.chevron.right`: that
-            // symbol is macOS 12, and this app's floor is macOS 11. (Availability
+            // symbol is macOS 12, and the floor was macOS 11. (Availability
             // checked against CoreGlyphs.bundle's `name_availability.plist` — an
             // unavailable SF Symbol renders as nothing, silently, which is the
             // kind of defect only a device shows you.)

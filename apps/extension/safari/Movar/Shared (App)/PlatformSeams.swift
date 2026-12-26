@@ -26,11 +26,11 @@ enum MovarMeasure {
 /// read as layouts rather than as thickets of conditional compilation.
 ///
 /// Every one of these exists because the app's floor is genuinely old — **iOS
-/// 15.4 and macOS 11**, which predates `.tint`, `.borderedProminent`, the
-/// `.buttonStyle(.plain)` shorthand family, `NavigationStack`, and `\.dismiss`.
-/// They are written as availability branches rather than by raising the
-/// deployment target, because raising it would drop users of a shipped app to
-/// make these files tidier.
+/// 15.4 and macOS 12** — or was: the floor was macOS 11 until Xcode 27 refused
+/// it, and the branches that only macOS 11 could take are still here. They are
+/// written as availability branches rather than by raising the deployment
+/// target, because raising it would drop users of a shipped app to make these
+/// files tidier.
 ///
 /// They started life at the bottom of `AboutView.swift`, when About was the only
 /// native screen. Settings is the second, the two sheets are the third and
@@ -101,7 +101,7 @@ extension View {
     ///
     /// THE SEPARATOR IS THE PART THAT HAD TO BE HIDDEN ON BOTH PLATFORMS. It was
     /// an `#if os(iOS)` — `listRowSeparator` is macOS 13 and this app's floor is
-    /// 11 — and the consequence was not the missing hairline anyone would have
+    /// older — and the consequence was not the missing hairline anyone would have
     /// predicted. macOS insets a row's separator to that row's CONTENT, and this
     /// row's content is centred, so the rule started at the leading edge of the
     /// tagline: 182pt in on the left, 12pt from the right. It read as an
@@ -110,7 +110,7 @@ extension View {
     /// none.
     ///
     /// An availability branch rather than a platform one, so macOS 13+ gets the
-    /// same masthead iOS has and macOS 11–12 keeps today's behaviour rather than
+    /// same masthead iOS has and macOS 12 keeps today's behaviour rather than
     /// blocking the fix on a deployment-target bump. `iOS 15.0` in the same
     /// clause is always true at this app's floor of 15.4 — it is there because
     /// the API carries both, not because iOS has anything to fall back to.
@@ -318,7 +318,7 @@ extension View {
     /// The bordered (outlined) button style where the OS has one.
     ///
     /// Same availability seam as the prominent style below: `.bordered` arrived
-    /// with iOS 15 / macOS 12, and the app's macOS floor is 11.
+    /// with iOS 15 / macOS 12.
     @ViewBuilder
     func movarBorderedButtonStyle() -> some View {
         if #available(iOS 15.0, macOS 12.0, *) {
@@ -368,10 +368,10 @@ extension View {
 
     /// Animate whatever this view does in response to `value` changing.
     ///
-    /// `animation(_:value:)` is iOS 15 / macOS 12 and this app still builds for
-    /// macOS 11, where the only alternative — the deprecated whole-view
+    /// `animation(_:value:)` is iOS 15 / macOS 12. On macOS 11, which this app
+    /// built for until Xcode 27, the only alternative — the deprecated whole-view
     /// `animation(_:)` — animates every change the view ever makes, including
-    /// the first appearance. Standing still there is the better failure: the
+    /// the first appearance. Standing still there was the better failure: the
     /// motion this buys is legibility, not meaning.
     @ViewBuilder
     func movarAnimated<V: Equatable>(_ animation: Animation, value: V) -> some View {
@@ -569,23 +569,17 @@ extension View {
     /// length, which is the structural version of that promise rather than the
     /// hopeful one.
     ///
-    /// `safeAreaInset` is iOS 15 / macOS 12 and this app's macOS floor is 11, so
-    /// the fallback stacks the bar under the content instead of floating it. Both
-    /// of these sheets are fixed-size on macOS, so nothing scrolls behind it
-    /// there and the material it cannot draw is not missed.
-    @ViewBuilder
+    /// No `#available` here, on purpose. `safeAreaInset` is iOS 15 / macOS 12,
+    /// which is the app's floor, and a fallback branch the floor makes
+    /// unreachable is not harmless: from the iOS 27 SDK on, the compiler treats
+    /// everything as available inside it, built its `VStack` out of
+    /// `TupleContent` (iOS 26 / macOS 26 only), and put that type into this
+    /// view's return type, which older systems have to load.
     func movarActionBar<Actions: View>(
         @ViewBuilder _ actions: @escaping () -> Actions
     ) -> some View {
-        if #available(iOS 15.0, macOS 12.0, *) {
-            self.safeAreaInset(edge: .bottom) {
-                MovarActionBar(content: actions)
-            }
-        } else {
-            VStack(spacing: 0) {
-                self
-                MovarActionBar(content: actions)
-            }
+        self.safeAreaInset(edge: .bottom) {
+            MovarActionBar(content: actions)
         }
     }
 }

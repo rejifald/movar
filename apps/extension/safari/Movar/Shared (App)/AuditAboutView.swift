@@ -5,6 +5,7 @@
 //  What Movar Audit is — its own screen, the way About is Settings'.
 //
 
+#if os(iOS)
 import SwiftUI
 
 /// The explainer the Audit composer used to carry inline.
@@ -82,3 +83,4 @@ struct AuditAboutView: View {
     /// carry, and the refusal to judge a site that would not answer.
     private static let privacySymbols = ["arrow.up.right", "hand.raised", "shield.lefthalf.fill"]
 }
+#endif

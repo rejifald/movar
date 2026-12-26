@@ -232,7 +232,6 @@
 
 /* --- Аудит: звіт -------------------------------------------------------- */
 
-"audit.back" = "Аудити";
 "audit.again" = "Перевірити знову";
 "audit.export" = "Поділитися звітом";
 "audit.exportUnavailable" = "Експорт звіту працює лише в застосунку Мовар.";
@@ -399,7 +398,6 @@
 "movarkit.row.moveUp" = "Перемістити вище";
 "movarkit.row.moveDown" = "Перемістити нижче";
 "movarkit.step.spoken" = "Крок %1$d з %2$d, %3$@";
-"movarkit.status.enabled" = "Мовар увімкнений";
 "movarkit.status.disabled" = "Мовар вимкнений у Safari";
 "movarkit.status.paneNote" = "Стан оновиться, щойно ви повернетеся до застосунку.";
 "movarkit.setup.turnOn" = "Мовар — увімкнути";
@@ -437,7 +435,6 @@
 "settings.priority.header" = "Ваш порядок";
 "settings.priority.addHeader" = "Додати";
 "settings.priority.footer" = "Мовар просить у сайту першу мову зі списку; якщо її немає — наступну.";
-"settings.priority.footerMac" = "Мовар просить у сайту першу мову зі списку; якщо її немає — наступну. Перетягніть, щоб змінити порядок.";
 "settings.priority.addFooter" = "Російська заблокована завжди, тому її тут немає.";
 "settings.priority.addFooterMac" = "Російська заблокована завжди, тому її немає серед доступних.";
 "settings.skipped.placeholder" = "домен, напр. example.com";
@@ -473,3 +470,19 @@
 "audithome.violations.none" = "Без порушень";
 "audithome.time.justNow" = "щойно";
 "home.safariHelp.value" = "Як увімкнути";
+
+/* --- Mac window (styleguide rebuild) --- */
+
+"mac.sidebar.enabled" = "Увімкнений у Safari";
+"mac.sidebar.disabled" = "Вимкнений у Safari";
+"mac.status.sentenceOff" = "Мовар працює в Safari, а не в цьому вікні. Увімкніть розширення й дозвольте йому працювати на всіх сайтах.";
+"mac.status.sentenceOn" = "Мовар увімкнений у Safari. Він працює там, а не в цьому вікні.";
+"mac.hide.statusOff" = "Зараз Мовар нічого не ховає.";
+"mac.hide.statusCurtain" = "Мовар ховає вміст заблокованими мовами й лишає його за завісою.";
+"mac.hide.statusHide" = "Мовар ховає вміст заблокованими мовами — він зникає зі сторінки.";
+"settings.priority.dragHint" = "Перетягніть, щоб змінити порядок.";
+"mac.row.expanded" = "розгорнуто";
+"mac.row.collapsed" = "згорнуто";
+"mac.progress.requestDone" = "готово";
+"mac.findingBadge.observation" = "спостереження";
+"mac.findingBadge.info" = "виміряно";

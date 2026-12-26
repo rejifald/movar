@@ -263,16 +263,36 @@ class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMess
     }
 
 #if os(macOS)
+    /// The chrome is applied once: re-sizing on a later appearance would undo
+    /// the reader's own window size.
+    private var isWindowConfigured = false
+
     override func viewWillAppear() {
         super.viewWillAppear()
-        // The sidebar shell is two columns — a sidebar (200 pt minimum) and a
-        // detail pane that must stay readable — so the window gets a floor with
-        // room for both plus the divider. The window is resizable (see
-        // Main.storyboard); the default size lives in the storyboard's
-        // contentRect, and this has to agree with the `contentMinSize` declared
-        // there — set in code as well because the storyboard's value is applied
-        // before the shell is installed.
-        self.view.window?.contentMinSize = NSSize(width: 720, height: 480)
+        guard !isWindowConfigured, let window = view.window else { return }
+        isWindowConfigured = true
+        configure(window)
+    }
+
+    /// The shell draws the whole window, sidebar included, so the title bar is
+    /// transparent and untitled with the content under it. The title itself
+    /// stays for the Window menu and Mission Control.
+    private func configure(_ window: NSWindow) {
+        window.styleMask.insert(.fullSizeContentView)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.titlebarSeparatorStyle = .none
+        // Empty on purpose: a unified toolbar only moves the traffic lights in,
+        // onto the sidebar panel.
+        window.toolbar = NSToolbar(identifier: "movar.window")
+        window.toolbarStyle = .unified
+        // Inserting `.fullSizeContentView` at run time leaves the frame a title
+        // bar too tall, so the size is set again. The floor repeats the
+        // storyboard's, which is applied before the shell is installed.
+        window.setContentSize(
+            NSSize(width: MovarMetrics.Window.width, height: MovarMetrics.Window.height))
+        window.contentMinSize = NSSize(
+            width: MovarMetrics.Window.minWidth, height: MovarMetrics.Window.minHeight)
     }
 #endif
 

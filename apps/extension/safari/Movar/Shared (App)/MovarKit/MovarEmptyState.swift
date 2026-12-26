@@ -3,6 +3,7 @@
 //  Shared (App) / MovarKit
 //
 
+#if os(iOS)
 import SwiftUI
 
 /// What a list will look like once it has something in it: a ghost of the real
@@ -62,3 +63,4 @@ struct MovarEmptyState: View {
         .accessibilityHidden(true)
     }
 }
+#endif

@@ -9,12 +9,8 @@
       "spacing": 1
     },
     "apps/extension/safari/Movar/Shared (App)/PlatformSeams.swift": {
-      "padding": 4,
-      "frame": 1,
+      "padding": 2,
       "spacing": 1
-    },
-    "apps/extension/safari/Movar/Shared (App)/SetupBanner.swift": {
-      "padding": 2
     }
   }
 }

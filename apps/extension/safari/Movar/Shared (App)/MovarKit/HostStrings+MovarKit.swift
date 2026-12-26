@@ -28,7 +28,6 @@ extension HostStrings {
         String(format: movarKitLocal("movarkit.step.spoken"), number, total, step)
     }
 
-    static var movarKitStatusEnabled: String { movarKitLocal("movarkit.status.enabled") }
     static var movarKitStatusDisabled: String { movarKitLocal("movarkit.status.disabled") }
     static var movarKitStatusPaneNote: String { movarKitLocal("movarkit.status.paneNote") }
 

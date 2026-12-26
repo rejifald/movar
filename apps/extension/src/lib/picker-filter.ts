@@ -12,12 +12,7 @@ import {
 } from './concealment';
 import type { BorderSide } from './concealment';
 import { CURTAIN_HOST_ATTR, HIDDEN_ATTR } from './movar-markers';
-import {
-  LABEL_SEPARATORS,
-  LEADING_SEPARATOR_RUN,
-  RESTORED_ATTR,
-  TRAILING_SEPARATOR_RUN,
-} from '@movar/lang-pickers/types';
+import { LABEL_SEPARATORS, SEPARATOR_CHARACTER, RESTORED_ATTR } from '@movar/lang-pickers/types';
 import type { ClassifiedLink, Picker, PickerLayout } from '@movar/lang-pickers/types';
 
 /** Pattern for class tokens that mark an element as a visual separator
@@ -175,6 +170,32 @@ function hideUselessDividers(picker: Picker): void {
 }
 /* eslint-enable sonarjs/cognitive-complexity -- re-enable after hideUselessDividers */
 
+// The run at each end is walked one character at a time: a `…+$` pattern
+// restarts at every position of a long run that something else follows.
+
+/** How many separator characters `text` starts with. */
+function leadingRunLength(text: string): number {
+  let length = 0;
+  while (length < text.length && SEPARATOR_CHARACTER.test(text.charAt(length))) length += 1;
+  return length;
+}
+
+/** Where the separator run that ends `text` begins, at or after `from`. */
+function trailingRunStart(text: string, from: number): number {
+  let start = text.length;
+  while (start > from && SEPARATOR_CHARACTER.test(text.charAt(start - 1))) start -= 1;
+  return start;
+}
+
+/** Compute a trimmed separator text given the hidden state of each side.
+ *  Returns `null` when no trim is needed (i.e. result equals input). */
+function trimSeparatorText(text: string, prevHidden: boolean, nextHidden: boolean): string | null {
+  if (!prevHidden && !nextHidden) return null;
+  const start = prevHidden ? leadingRunLength(text) : 0;
+  const end = nextHidden ? trailingRunStart(text, start) : text.length;
+  return end - start === text.length ? null : text.slice(start, end);
+}
+
 /**
  * Trim orphan separator runs (`UA  |  `) from the text of surviving leaf
  * links whose adjacent picker-container-level sibling is hidden. Covers
@@ -192,16 +213,6 @@ function hideUselessDividers(picker: Picker): void {
  * trimmed text is trimmed, and recorded, again on the next pass.
  */
 // Six guard clauses + two trim branches = high cyclomatic count, but the
-/** Compute a trimmed separator text given the hidden state of each side.
- *  Returns `null` when no trim is needed (i.e. result equals input). */
-function trimSeparatorText(text: string, prevHidden: boolean, nextHidden: boolean): string | null {
-  if (!prevHidden && !nextHidden) return null;
-  let trimmed = text;
-  if (prevHidden) trimmed = trimmed.replace(LEADING_SEPARATOR_RUN, '');
-  if (nextHidden) trimmed = trimmed.replace(TRAILING_SEPARATOR_RUN, '');
-  return trimmed === text ? null : trimmed;
-}
-
 // guards are independent preconditions (each rules out a different class
 // of input) rather than nested logic.
 // fallow-ignore-next-line complexity

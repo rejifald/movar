@@ -36,9 +36,13 @@ import type {
   Report,
   RuleResult,
   RulesetStamp,
+  UnlistedFailures,
 } from './report';
 import { REPORT_SCHEMA_VERSION } from './report';
+import { cutListReason } from './list-cut';
+import { pagesReachedBehindLink, targetUnchecked } from './response-reading';
 import type { Rule, RuleContext, RuleOutcome } from './rule';
+import { notApplicable } from './rule';
 import type { Ruleset } from './ruleset';
 
 /** Everything a rule sees except the page under adjudication. */
@@ -80,6 +84,68 @@ function worstVerdict(graded: readonly Finding[]): Verdict {
   if (graded.some((finding) => finding.verdict === 'fail')) return 'fail';
   if (graded.some((finding) => finding.verdict === 'warn')) return 'warn';
   return 'pass';
+}
+
+/** How many findings one rule lists about one page. */
+export const MAX_LISTED_FINDINGS_PER_PAGE = 100;
+
+/** What is listed first when not everything can be. */
+const LISTING_ORDER: readonly Finding['verdict'][] = ['fail', 'warn', 'observation', 'info'];
+
+/**
+ * The findings a result lists: up to {@link MAX_LISTED_FINDINGS_PER_PAGE} about
+ * each page, the most serious first to be kept, all in their original order.
+ *
+ * Counted by the page a finding names rather than by the outcome it came from,
+ * so a site rule never drops every finding about one page in favour of another
+ * — a suppression names a page, and must still meet what stands against it.
+ */
+function listedFindings(graded: readonly Finding[]): readonly Finding[] {
+  const counts = new Map<string, number>();
+  const listed = new Set<Finding>();
+  const bySeverity = graded.toSorted(
+    (a, b) => LISTING_ORDER.indexOf(a.verdict) - LISTING_ORDER.indexOf(b.verdict),
+  );
+  for (const finding of bySeverity) {
+    const key = `${finding.subject.url ?? ''} ${finding.subject.path ?? ''}`;
+    const count = counts.get(key) ?? 0;
+    if (count >= MAX_LISTED_FINDINGS_PER_PAGE) continue;
+    counts.set(key, count + 1);
+    listed.add(finding);
+  }
+  return graded.filter((finding) => listed.has(finding));
+}
+
+/** The `fail` findings left off a result's list, counted by the page they name. */
+function unlistedFailures(
+  graded: readonly Finding[],
+  listed: readonly Finding[],
+): readonly UnlistedFailures[] {
+  const kept = new Set(listed);
+  const groups = new Map<string, UnlistedFailures>();
+  for (const finding of graded) {
+    if (finding.verdict !== 'fail' || kept.has(finding)) continue;
+    const { url, path } = finding.subject;
+    const key = `${url ?? ''} ${path ?? ''}`;
+    const count = (groups.get(key)?.count ?? 0) + 1;
+    groups.set(key, { subject: finding.subject, count });
+  }
+  return [...groups.values()];
+}
+
+/** What a result says about the findings its list leaves out, if any. */
+function omissions(
+  graded: readonly Finding[],
+  listed: readonly Finding[],
+): Pick<RuleResult, 'findingsTotal' | 'unlistedFailures'> {
+  if (listed.length === graded.length) return {};
+  return { findingsTotal: graded.length, unlistedFailures: unlistedFailures(graded, listed) };
+}
+
+/** A rule's result, and the `fail` count over every finding it reached. */
+interface RuleRun {
+  readonly result: RuleResult;
+  readonly broken: number;
 }
 
 interface MergedOutcomes {
@@ -133,37 +199,92 @@ function pageCounts(
   return { pagesAdjudicated: adjudicated, pagesNotApplicable: outcomes.length - adjudicated };
 }
 
-function runRule(
+const TARGET_UNREAD =
+  'the collector did not request or read every declared target, so not every one was checked';
+
+/** Did the collector leave unread something one of these pages declares? */
+function leftATargetUnread(shared: SharedContext, pages: readonly PageEvidence[]): boolean {
+  const { source } = shared.evidence;
+  return pages.some((page) => {
+    const { alternates, picker } = page.document;
+    const hrefs = [
+      ...alternates.map((alternate) => alternate.href),
+      ...(picker?.options.flatMap((option) => option.href ?? []) ?? []),
+    ];
+    return hrefs.some(
+      (href) =>
+        pagesReachedBehindLink(shared.pages, shared.probes, page, href).length === 0 &&
+        targetUnchecked(source, page, href),
+    );
+  });
+}
+
+/** A rule that found nothing where it could only look in part did not pass. */
+function uncheckedPass(
   rule: Rule,
+  outcome: RuleOutcome,
   shared: SharedContext,
-  available: ReadonlySet<Capability>,
-): RuleResult {
+  pages: readonly PageEvidence[],
+): RuleOutcome {
+  if (outcome.status !== 'pass') return outcome;
+  const cut = cutListReason(pages, rule.reads ?? []);
+  if (cut !== null) return notApplicable(cut);
+  const unread = rule.followsTargets === true && leftATargetUnread(shared, pages);
+  return unread ? notApplicable(TARGET_UNREAD) : outcome;
+}
+
+/** Every outcome of one rule: a page rule's per page, a site rule's one. */
+function outcomesOf(rule: Rule, shared: SharedContext): readonly RuleOutcome[] {
+  if (rule.scope !== 'page') {
+    return [uncheckedPass(rule, rule.run(siteContext(shared)), shared, shared.pages)];
+  }
+  return shared.pages.map((page) =>
+    uncheckedPass(rule, rule.run(pageContext(shared, page)), shared, [page]),
+  );
+}
+
+function runRule(rule: Rule, shared: SharedContext, available: ReadonlySet<Capability>): RuleRun {
   const required = requiredCapabilities(rule);
   const missing = missingCapabilities(required, available);
   const base = partialResult(rule, required);
   if (missing.length > 0) {
-    return { ...base, verdict: 'not-collected', findings: [], missingCapabilities: missing };
+    return {
+      result: { ...base, verdict: 'not-collected', findings: [], missingCapabilities: missing },
+      broken: 0,
+    };
   }
 
-  const outcomes =
-    rule.scope === 'page'
-      ? shared.pages.map((page) => rule.run(pageContext(shared, page)))
-      : [rule.run(siteContext(shared))];
+  const outcomes = outcomesOf(rule, shared);
   const { graded, adjudicated, reasons } = mergeOutcomes(rule, outcomes);
   const pages = pageCounts(rule, outcomes, adjudicated);
 
   if (graded.length > 0) {
-    return { ...base, ...pages, verdict: worstVerdict(graded), findings: graded };
+    const listed = listedFindings(graded);
+    return {
+      result: {
+        ...base,
+        ...pages,
+        verdict: worstVerdict(graded),
+        findings: listed,
+        ...omissions(graded, listed),
+      },
+      broken: graded.filter((finding) => finding.verdict === 'fail').length,
+    };
   }
-  if (adjudicated > 0) return { ...base, ...pages, verdict: 'pass', findings: [] };
+  if (adjudicated > 0) {
+    return { result: { ...base, ...pages, verdict: 'pass', findings: [] }, broken: 0 };
+  }
   const [first = 'the rule found nothing to adjudicate', ...rest] = reasons;
   return {
-    ...base,
-    ...pages,
-    verdict: 'not-applicable',
-    findings: [],
-    notApplicableReason: first,
-    notApplicableReasons: [first, ...rest],
+    result: {
+      ...base,
+      ...pages,
+      verdict: 'not-applicable',
+      findings: [],
+      notApplicableReason: first,
+      notApplicableReasons: [first, ...rest],
+    },
+    broken: 0,
   };
 }
 
@@ -236,7 +357,8 @@ export function evaluate(evidence: Evidence, ruleset: Ruleset, engine?: EngineSt
     probes: adjudicableProbes(evidence),
     classify: ruleset.classifier,
   };
-  const results = ruleset.rules.map((rule) => runRule(rule, shared, capabilities));
+  const runs = ruleset.rules.map((rule) => runRule(rule, shared, capabilities));
+  const results = runs.map((run) => run.result);
   const allFindings = results.flatMap((result) => [...result.findings]);
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -246,6 +368,6 @@ export function evaluate(evidence: Evidence, ruleset: Ruleset, engine?: EngineSt
     results,
     findings: allFindings,
     coverage: summarize(results),
-    brokenPromises: allFindings.filter((finding) => finding.verdict === 'fail').length,
+    brokenPromises: runs.reduce((sum, run) => sum + run.broken, 0),
   };
 }

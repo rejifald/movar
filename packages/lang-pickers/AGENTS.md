@@ -50,10 +50,14 @@ also works directly, e.g. `@movar/lang-pickers/extract`):
   `findLanguagePickers(root?)`, `pickerLayout(container, links)`.
 - **build-model** — `buildPickerModel(pickers, currentHref)`.
 - **detect-page-language** — `detectPickerActiveLanguage(model)`.
-- **redirect** — `pickRedirectTarget(pickers, priority)`. Returns the first
+- **redirect** — `pickRedirectTarget(pickers, priority, currentUrl?)`. Returns the first
   priority language with an _activatable_ entry; disclosure controls (dropdown
   toggles) never qualify, and a priority language that is present but inert
-  stops the search rather than falling through to a worse one.
+  stops the search rather than falling through to a worse one. An anchor that leads
+  to another site is ignored.
+- **same-site** — `isSameSiteUrl(a, b)`: one host once leading language and
+  `www`/`m` labels are set aside. Narrower than "same registrable domain" on
+  purpose, so it needs no Public Suffix List.
 - **gate** — `findGateOverlay(picker, viewport?)`, `MIN_GATE_COVERAGE`, type
   `GateViewport`. Answers "is this picker inside an overlay that blocks the page
   until you choose?" — the interstitial-modal pattern: either an ancestor is
@@ -81,6 +85,7 @@ packages/lang-pickers/
     build-model.ts            # buildPickerModel — above active+extract to avoid cycle
     detect-page-language.ts   # detectPickerActiveLanguage (thin getter)
     redirect.ts               # pickRedirectTarget
+    same-site.ts              # isSameSiteUrl
     gate.ts                   # findGateOverlay — blocking-interstitial detection
     index.ts                  # Re-exports everything above
     picker.test-utils.ts      # DOM fixture helpers (exported via subpath)

@@ -951,7 +951,7 @@ function RuleRow({
   /** The kernel's sentences, for a rule with findings but no card of its own. */
   orphanSummaries: readonly string[];
 }>): JSX.Element {
-  const count = result.findings.length;
+  const count = result.findingsTotal ?? result.findings.length;
   const title = headlineFor(locale, result.rule, result.title, result.findings);
   const why = whyLineFor(result, copy);
 

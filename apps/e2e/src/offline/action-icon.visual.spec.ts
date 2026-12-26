@@ -5,8 +5,8 @@
  * self-contained raster asset handed to `browser.action.setIcon`: one PNG that
  * must read on both light and dark toolbars, with NO CSS context. Its geometry
  * lives as a single SVG-string source of truth in `@movar/ui/action-icon-svg`,
- * which draws the kestrel head files from `@movar/logo` that this spec reads
- * from disk and passes in.
+ * which draws the kestrel head file from `@movar/logo` that this spec reads
+ * from disk and passes in, and adds the pause sign to it for `paused`.
  *
  * This spec lays the default and every state out on both toolbars at three
  * sizes, each as a data-URL image (the way the browser draws the PNG, and the
@@ -39,7 +39,7 @@ const SIZES = [96, 32, 16] as const;
 const readHead = (file: string): string =>
   readFileSync(fileURLToPath(import.meta.resolve(`@movar/logo/svg/${file}`)), 'utf8');
 
-const ART = { head: readHead('head-free.svg'), headIdle: readHead('head-free-idle.svg') };
+const ART = { head: readHead('head-free.svg') };
 
 /** An icon as the browser draws it: a data-URL image, never inlined markup. */
 function iconImage(state: ActionIconState | 'default', size: number): string {

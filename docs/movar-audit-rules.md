@@ -332,6 +332,12 @@ withholds that finding on the flag and reports `not-applicable` for the page, wh
 `pass`: nothing claims the target resolves either. Every rule that resolves a declared
 target owes the same question, and one check answers it for both ceilings.
 
+A declared target that redirects to another page the run collected is judged by that final
+page: `core/hreflang-target-wrong-language`, `core/hreflang-not-reciprocal`,
+`core/switch-no-effect` and `core/switch-loses-path` read it, and the finding names both the
+declared address and the final one. A redirect back to the declaring page is not judged this
+way.
+
 **`core/switch-loses-path`** is the everyday version: switching language from a product
 page dumps you on the homepage. It is a conversion bug as much as a language bug, which is
 what gets it prioritised.

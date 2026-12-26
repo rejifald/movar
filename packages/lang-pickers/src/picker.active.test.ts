@@ -151,6 +151,27 @@ describe('activeLanguageFromPicker — marker signals', () => {
     expect(activeLanguageFromPicker(p, 'https://shop.example/search?q=x')).toBeNull();
   });
 
+  it('reads a <li>-wrapped no-href anchor as the active language (turbosms.ua)', () => {
+    // turbosms.ua renders its picker as `<li><a href="/ua/">Українська</a></li>`
+    // for switchable locales but drops the href entirely on the CURRENT one:
+    // `<li><a>Русский</a></li>`. dedupNested keeps the `<li>` wrappers. Unlike
+    // yato's `href="#"` (which resolves to a real anchor and abstains), a `<li>`
+    // whose only anchor has NO href has no `a[href]` descendant, so it is a
+    // genuine "you are here" marker and must be read as active. Reading the FIRST
+    // `<li>` ('uk') instead would take this Russian page for a Ukrainian one.
+    // The active entry is the MIDDLE option, so this also guards ordering.
+    const p = pickerFromBody(
+      '<ul id="p">' +
+        '<li class="new-lang-li"><a href="/ua/">Українська</a></li>' +
+        '<li class="new-lang-li"><a>Русский</a></li>' +
+        '<li class="new-lang-li"><a href="/en/">English</a></li>' +
+        '</ul>',
+    );
+    // Guard: the classified links really are the `<li>` wrappers, not the anchors.
+    expect(p.links.map((l) => l.el.tagName)).toEqual(['LI', 'LI', 'LI']);
+    expect(activeLanguageFromPicker(p, 'https://turbosms.ua/')).toBe('ru');
+  });
+
   it('reads a <li> wrapping a self-link anchor as the active language', () => {
     // The wrapper resolves to its lone switcher: when that anchor is a real
     // self-link (href === current URL), the entry IS the active language. Guards

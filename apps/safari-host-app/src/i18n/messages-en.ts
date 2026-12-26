@@ -580,7 +580,7 @@ export const messagesEn: HostMessages = {
     privacy: {
       title: 'How an audit runs',
       items: [
-        'Requests go only to the site you name, from this device — there is no Movar server.',
+        'Requests go only to the site you name and wherever it redirects, from this device — there is no Movar server.',
         'No cookies, a fixed number of requests, and Movar names itself every time.',
         "A site that asks Movar to prove it isn't a robot is reported unaudited, never judged.",
       ],

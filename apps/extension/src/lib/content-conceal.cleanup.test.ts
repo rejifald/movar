@@ -3,6 +3,7 @@ import { concealNode, revealAllNodes } from './content-conceal';
 import type { PageContentModel } from '@movar/page-content/types';
 import { testContentPresenter } from './dom.test-utils';
 import { runFilter, setBody, makeNode } from './content-conceal.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -252,7 +253,7 @@ function setupNested(): Record<'outer' | 'wrap' | 'inner', HTMLElement> {
 /** The curtain's own "Show", which takes down this card's curtain and no other. */
 function pressShow(card: HTMLElement): void {
   const shadow = card.querySelector(':scope > [data-movar-curtain]')!.shadowRoot!;
-  [...shadow.querySelectorAll('button')].find((b) => b.textContent === 'Show')!.click();
+  trustedClick([...shadow.querySelectorAll('button')].find((b) => b.textContent === 'Show')!);
 }
 
 describe('concealNode — a wrapper that is itself out of sight', () => {

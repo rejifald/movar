@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { isStorableDomain, normaliseDomain } from '@movar/settings';
 import type { ConcealMode } from '@movar/settings';
+import { checkedHiddenSummary } from '../../lib/messaging';
 import type { HiddenSummary, SettingsChange } from '../../lib/messaging';
 import { activeTabId, activeTabUrl, reloadActiveTab } from '../../lib/active-tab';
 import { recallHeard } from '../../lib/heard-summary';
@@ -125,7 +126,8 @@ function usePopupSnapshot(): PopupSnapshot {
     // A page that has reported before and is silent now is read from its last
     // report, by the rule the toolbar follows (toolbar-icon.ts `resolveState`),
     // so the popup never asks for a reload under a button that doesn't.
-    setHidden(answer ?? (access === 'missing' ? null : await heardFromActiveTab(url)));
+    const summary = answer ?? (access === 'missing' ? null : await heardFromActiveTab(url));
+    setHidden(checkedHiddenSummary(summary));
     const host = hostOf(url);
     setAccessPromptDeclined(host == null ? false : await isAccessPromptDeclined(host));
   }, [refreshState]);
@@ -234,7 +236,7 @@ export function usePopupController(): PopupController {
 
   const handleRestore = async () => {
     const next = await sendToActiveTab<HiddenSummary>({ type: 'movar:restoreHidden' });
-    setHidden(next);
+    setHidden(checkedHiddenSummary(next));
   };
 
   // "Turn on for this site": clear whatever keeps Movar off this host, then

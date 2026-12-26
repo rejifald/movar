@@ -280,6 +280,31 @@ describe('onPause / onResume', () => {
   });
 });
 
+describe('language codes in a content-script reply', () => {
+  const reply = {
+    ...hiddenSummary,
+    languages: [{}, null, '[object Object]', 'ru'],
+    pageLang: {},
+  } as unknown as HiddenSummary;
+
+  it('keeps only well-formed codes, on load and after a restore', async () => {
+    sendMessageSpy.mockResolvedValue(reply);
+    const { result } = await mount();
+    await waitFor(() => {
+      expect(result.current.hidden).not.toBeNull();
+    });
+    expect(result.current.hidden?.languages).toEqual(['ru']);
+    expect(result.current.hidden?.pageLang).toBeNull();
+
+    act(() => {
+      result.current.onRestore();
+    });
+    await flushEffects();
+    expect(result.current.hidden?.languages).toEqual(['ru']);
+    expect(result.current.hidden?.pageLang).toBeNull();
+  });
+});
+
 describe('onRestore', () => {
   it('sends restoreHidden to the active tab and stores the returned snapshot', async () => {
     const restored: HiddenSummary = {

@@ -213,6 +213,22 @@ export function dominantSampleLanguage(
   classify: Classifier,
   page: PageEvidence,
 ): DominantLanguage | null {
+  let byPage = votes.get(classify);
+  if (byPage === undefined) {
+    byPage = new WeakMap();
+    votes.set(classify, byPage);
+  }
+  const known = byPage.get(page);
+  if (known !== undefined) return known;
+  const vote = countVote(classify, page);
+  byPage.set(page, vote);
+  return vote;
+}
+
+/** Each page's vote, once per classifier: many declared links can name one page. */
+const votes = new WeakMap<Classifier, WeakMap<PageEvidence, DominantLanguage | null>>();
+
+function countVote(classify: Classifier, page: PageEvidence): DominantLanguage | null {
   const counts = new Map<LanguageCode, number>();
   for (const { verdict } of classifySamples(classify, page.document.textNodes)) {
     counts.set(verdict.language, (counts.get(verdict.language) ?? 0) + 1);

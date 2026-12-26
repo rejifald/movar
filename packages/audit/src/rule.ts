@@ -21,7 +21,7 @@
 
 import type { Capability } from './capability';
 import type { Classifier } from './classifier';
-import type { Evidence, PageEvidence, ProbeEvidence } from './evidence';
+import type { CappedList, Evidence, PageEvidence, ProbeEvidence } from './evidence';
 import type { Citation, FindingDraft, Grounding, RuleScope } from './finding';
 
 /**
@@ -68,7 +68,7 @@ export function notApplicable(reason: string): RuleOutcome {
 }
 
 /** Report one or more findings. */
-export function findings(...drafts: FindingDraft[]): RuleOutcome {
+export function findings(drafts: readonly FindingDraft[]): RuleOutcome {
   return { status: 'findings', findings: drafts };
 }
 
@@ -83,6 +83,16 @@ interface RuleDefinition<S extends RuleScope> {
    * finding; the kernel rejects `via` from any other rule.
    */
   readonly hybrid?: true;
+  /**
+   * The capped lists this rule reads through. Where one was cut and the rule
+   * found nothing, the kernel answers `not-applicable` in place of `pass`.
+   */
+  readonly reads?: readonly CappedList[];
+  /**
+   * The rule follows declared targets. Where the collector chose not to read one
+   * and the rule found nothing, the kernel answers `not-applicable` likewise.
+   */
+  readonly followsTargets?: true;
   readonly scope: S;
   run(ctx: RuleContext<S>): RuleOutcome;
 }

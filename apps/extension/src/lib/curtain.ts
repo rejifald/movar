@@ -683,6 +683,8 @@ function buildPill(opts: CurtainOptions, ctx: ActionContext): HTMLElement {
       btn.className = `pill__action pill__action--${action.variant ?? 'ghost'}`;
       btn.textContent = action.label;
       btn.addEventListener('click', (e) => {
+        // Only the user's own click or key press, as in content-runtime.ts.
+        if (!e.isTrusted) return;
         // Stop the click from bubbling into the underlying target (cover mode)
         // or the curtain's parent (replace mode). Sites often have delegated
         // click handlers on container elements that we don't want to trigger.
@@ -710,6 +712,7 @@ function buildChip(opts: CurtainOptions, ctx: ActionContext): HTMLElement {
   if (primary) {
     (chip as HTMLButtonElement).type = 'button';
     chip.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
       // Sites often have delegated click handlers on header containers; the
       // chip sits sibling-before the picker, but the parent wrapper still
       // hears bubbled clicks. Same defence as the pill action.

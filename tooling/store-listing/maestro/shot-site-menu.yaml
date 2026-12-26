@@ -12,7 +12,8 @@ appId: com.apple.mobilesafari
     timeout: 60000
 - runFlow: _dismiss-tips.yaml
 # A tap can report success and leave the menu shut (CI run 16): confirm the
-# menu opened (V shows), else tap again.
+# menu opened, else tap again. V alone cannot tell: the closed button is itself
+# labelled «Мова: Українська». The English entry is only in the open menu.
 - retry:
     maxRetries: 3
     commands:
@@ -20,6 +21,7 @@ appId: com.apple.mobilesafari
           text: '.*(Мова|Language).*'
           retryTapIfNoChange: true
       - extendedWaitUntil:
-          visible: ${V}
+          visible: '.*English.*'
           timeout: 20000
+      - assertVisible: ${V}
 - assertNotVisible: ${A}

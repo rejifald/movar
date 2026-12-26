@@ -301,6 +301,12 @@ final class EngineHost: NSObject {
         handlers.removeValue(forKey: id)
     }
 
+    /// Give up on an audit: stop listening, and stop its requests.
+    func abandonAudit(_ id: String) {
+        cancel(id)
+        prober.stopRun()
+    }
+
     private func evaluate(request json: String) {
         guard let literalData = try? JSONSerialization.data(
             withJSONObject: json, options: .fragmentsAllowed),
@@ -368,7 +374,13 @@ extension EngineHost: WKScriptMessageHandler {
             let literalData = try? JSONSerialization.data(
                 withJSONObject: json, options: .fragmentsAllowed),
             let literal = String(data: literalData, encoding: .utf8)
-        else { return }
+        else {
+            // Every request ends: a reply that cannot be serialised is answered
+            // with a fixed refusal, which always can.
+            let refusal = #"'{"outcome":"error","refused":"unserialisable","status":0}'"#
+            webView.evaluateJavaScript("window.__movarProbeReply(\(id), \(refusal))")
+            return
+        }
         webView.evaluateJavaScript("window.__movarProbeReply(\(id), \(literal))")
     }
 }

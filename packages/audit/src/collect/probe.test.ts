@@ -74,12 +74,12 @@ describe('createProber', () => {
    */
   it('records the FIRST response’s headers, not the redirect destination’s', async () => {
     const { fetchImpl } = stubFetch({
-      [HOME]: { status: 302, headers: { location: 'https://example.com/uk/', 'x-leg': 'first' } },
-      'https://example.com/uk/': { status: 200, headers: { 'x-leg': 'final' }, body: 'uk' },
+      [HOME]: { status: 302, headers: { location: 'https://example.com/uk/', server: 'first' } },
+      'https://example.com/uk/': { status: 200, headers: { server: 'final' }, body: 'uk' },
     });
     const prober = createProber({ vantage: LOCAL_VANTAGE, fetchImpl });
     const { probe } = await prober.probe({ url: HOME, acceptLanguage: 'uk' });
-    expect(probe.responseHeaders['x-leg']).toBe('first');
+    expect(probe.responseHeaders['server']).toBe('first');
   });
 
   /**
@@ -89,12 +89,12 @@ describe('createProber', () => {
    */
   it('records the destination’s headers too, as a separate field', async () => {
     const { fetchImpl } = stubFetch({
-      [HOME]: { status: 302, headers: { location: 'https://example.com/uk/', 'x-leg': 'first' } },
-      'https://example.com/uk/': { status: 200, headers: { 'x-leg': 'final' }, body: 'uk' },
+      [HOME]: { status: 302, headers: { location: 'https://example.com/uk/', server: 'first' } },
+      'https://example.com/uk/': { status: 200, headers: { server: 'final' }, body: 'uk' },
     });
     const prober = createProber({ vantage: LOCAL_VANTAGE, fetchImpl });
     const { probe } = await prober.probe({ url: HOME, acceptLanguage: 'uk' });
-    expect(probe.finalResponseHeaders?.['x-leg']).toBe('final');
+    expect(probe.finalResponseHeaders?.['server']).toBe('final');
   });
 
   /**
@@ -205,12 +205,12 @@ describe('createProber', () => {
           status: 302,
           headers: { ...REDIRECT_HEADERS, location: 'https://example.com/uk/' },
         },
-        'https://example.com/uk/': { status: 200, headers: { 'x-leg': 'final' }, body: 'uk' },
+        'https://example.com/uk/': { status: 200, headers: { server: 'final' }, body: 'uk' },
       });
       const prober = createProber({ vantage: LOCAL_VANTAGE, fetchImpl });
       const { probe } = await prober.probe({ url: HOME, acceptLanguage: null });
 
-      expect(probe.finalResponseHeaders?.['x-leg']).toBe('final');
+      expect(probe.finalResponseHeaders?.['server']).toBe('final');
       expect(probe.finalResponseHeaders?.['link']).toBeUndefined();
     });
   });
@@ -480,6 +480,26 @@ describe('createProber', () => {
       expect(seen[2]?.headers['cookie']).toBeUndefined();
       // …and it does still come back to the path it was scoped to.
       expect(seen[3]?.headers['cookie']).toBe('lang=uk');
+    });
+
+    it.each([
+      ['past', '01 Jan 2020 00:00:00 GMT', undefined],
+      ['future', '01 Jan 2999 00:00:00 GMT', 'lang=uk'],
+      ['unreadable', 'someday', 'lang=uk'],
+    ])('reads a cookie with a %s Expires date', async (_name, date, sent) => {
+      const { fetchImpl, seen } = stubFetch({
+        [HOME]: {
+          status: 200,
+          headers: { 'set-cookie': `lang=uk; Path=/; Expires=${date}` },
+          body: 'ok',
+        },
+      });
+      const prober = createProber({ vantage: LOCAL_VANTAGE, fetchImpl, cookieState: 'warm' });
+
+      await prober.probe({ url: HOME, acceptLanguage: null });
+      await prober.probe({ url: HOME, acceptLanguage: 'uk' });
+
+      expect(seen[1]?.headers['cookie']).toBe(sent);
     });
 
     /** `Max-Age=0` is how a site deletes a cookie. Replaying one un-deletes it. */

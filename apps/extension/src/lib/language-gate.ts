@@ -27,11 +27,14 @@ import type { Picker, RedirectTarget } from '@movar/lang-pickers/types';
  *     because someone opened it;
  *   - only when the gate offers a BLOCKED language, which is what makes it
  *     Movar's business rather than a generic auto-clicker;
- *   - only when the gate also offers a language the visitor actually prefers;
+ *   - only when the gate also offers a language the visitor actually prefers,
+ *     through an option that stays on this site;
  *   - never when they already picked a language on this host by hand;
  *   - at most once per host per session, and only when that latch is durable.
  */
 export interface LanguageGateDeps {
+  /** URL of the page. An option that leads to another site is never clicked. */
+  currentUrl(): string;
   /** True once a trusted pointer/key event has reached the page. */
   hasUserInteracted(): boolean;
   /** True when a gate on this host was already satisfied this session. */
@@ -63,12 +66,16 @@ interface SatisfiableGate {
  *  preferred option to activate. Pickers are checked in DOM order; a page with
  *  two simultaneous gates is not a shape worth modelling beyond "take the
  *  first". */
-function findSatisfiableGate(pickers: Picker[], settings: MovarSettings): SatisfiableGate | null {
+function findSatisfiableGate(
+  pickers: Picker[],
+  settings: MovarSettings,
+  currentUrl: string,
+): SatisfiableGate | null {
   for (const picker of pickers) {
     if (findGateOverlay(picker) === null) continue;
     const blocked = picker.links.find((link) => settings.blocked.includes(link.language));
     if (!blocked) continue;
-    const picked = pickRedirectTarget([picker], settings.priority);
+    const picked = pickRedirectTarget([picker], settings.priority, currentUrl);
     if (!picked) continue;
     return { target: picked.target, language: picked.language, blocked: blocked.language };
   }
@@ -93,7 +100,7 @@ export async function trySatisfyLanguageGate(
   // They already told this site which language they want, by hand.
   if (deps.sessionChoice() !== null) return false;
 
-  const gate = findSatisfiableGate(pickers, settings);
+  const gate = findSatisfiableGate(pickers, settings, deps.currentUrl());
   if (gate === null) return false;
   // Latch BEFORE clicking, and bail if the latch didn't stick: the click can
   // navigate synchronously, so anything deferred past it may never run.

@@ -32,13 +32,7 @@ import { reactToSettingsChange } from './settings-reaction';
 import { createApplyPass } from './apply-pass';
 import { isCloudflareChallenge } from './challenge-page';
 import type { IsCurrent } from './apply-pass';
-import {
-  clearAttempt,
-  getAttemptedUrls,
-  hasAttemptedNavTo,
-  markAttempt,
-  recentlyAttemptedHere,
-} from './loop-guard';
+import { clearAttempt, getAttemptedUrls, isAttemptedUrl, markAttempt } from './loop-guard';
 import { clearPickerChoice, getPickerChoice, recordPickerChoice } from './session-choice';
 import { createSettingsWriter, onSettingsChange } from './settings';
 import {
@@ -396,7 +390,7 @@ async function persistConcealHide(): Promise<void> {
  *  navigation. `applyStrategy` merges this onto its default DOM-bound
  *  context, so we only override the predicate without restating every
  *  side-effect surface. */
-const loopGuardCtx: Partial<StrategyContext> = { isAttemptedUrl: hasAttemptedNavTo };
+const loopGuardCtx: Partial<StrategyContext> = { isAttemptedUrl };
 
 /** Engine that drove the current applyOnce tick's pageLang detection, or
  *  null when detection came from a sync tier. Set at the top of applyOnce
@@ -461,8 +455,7 @@ async function whenDomReady(): Promise<void> {
  *  hreflang → picker) lives in the unit-tested `lib/language-switch` module; this
  *  object is the only place those effects are wired to real browser/page state. */
 const switchDeps: LanguageSwitchDeps = {
-  recentlyAttemptedHere,
-  hasAttemptedNavTo,
+  isAttemptedUrl,
   markAttempt,
   record,
   applyStrategy,
@@ -530,7 +523,7 @@ const emptyRetryDeps: Omit<EmptyResultsRetryDeps, 'isActive'> = {
     }
     globalThis.addEventListener('load', fn, { once: true });
   },
-  recentlyAttemptedHere,
+  isAttemptedUrl,
   markAttempt,
   record,
   suspendRedirect: async () => {

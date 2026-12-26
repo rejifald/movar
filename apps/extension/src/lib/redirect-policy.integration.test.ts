@@ -18,13 +18,7 @@ import {
   tryStrategySwitch,
 } from './language-switch';
 import type { LanguageSwitchDeps } from './language-switch';
-import {
-  clearAttempt,
-  getAttemptedUrls,
-  hasAttemptedNavTo,
-  markAttempt,
-  recentlyAttemptedHere,
-} from './loop-guard';
+import { clearAttempt, getAttemptedUrls, isAttemptedUrl, markAttempt } from './loop-guard';
 import { RETRY_SETTLE_DELAY_MS, maybeScheduleEmptyResultsRetry } from './empty-results-retry';
 import type { EmptyResultsRetryDeps } from './empty-results-retry';
 
@@ -42,8 +36,7 @@ const loc = {
 
 /** The ladder wired as the content script wires it, with `loc` as the URL. */
 const deps: LanguageSwitchDeps = {
-  recentlyAttemptedHere: () => recentlyAttemptedHere(loc.href),
-  hasAttemptedNavTo,
+  isAttemptedUrl,
   markAttempt: (href = loc.href) => {
     markAttempt(href);
   },
@@ -54,7 +47,7 @@ const deps: LanguageSwitchDeps = {
     navigate: (url) => {
       loc.replace(url);
     },
-    isAttemptedUrl: hasAttemptedNavTo,
+    isAttemptedUrl,
   },
   declaredLanguage: () => null,
   location: loc,
@@ -229,7 +222,7 @@ describe('redirect loop policy', () => {
       whenSettled: (fn) => {
         fn();
       },
-      recentlyAttemptedHere,
+      isAttemptedUrl,
       markAttempt,
       record: async () => {},
       suspendRedirect: async () => {},

@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  clearAttempt,
-  getAttemptedUrls,
-  hasAttemptedNavTo,
-  markAttempt,
-  recentlyAttemptedHere,
-} from './loop-guard';
+import { clearAttempt, getAttemptedUrls, isAttemptedUrl, markAttempt } from './loop-guard';
 import { SUPPRESSION_TTL_MS } from './time';
 
 const URL_A = 'https://example.com/uk/foo';
@@ -21,43 +15,43 @@ beforeEach(() => {
 describe('loop-guard — single attempt', () => {
   it('returns true on the URL we marked, false elsewhere', () => {
     markAttempt(URL_A);
-    expect(recentlyAttemptedHere(URL_A)).toBe(true);
-    expect(recentlyAttemptedHere(URL_B)).toBe(false);
+    expect(isAttemptedUrl(URL_A)).toBe(true);
+    expect(isAttemptedUrl(URL_B)).toBe(false);
   });
 
-  it('hasAttemptedNavTo reads the same set', () => {
+  it('answers for any recorded URL', () => {
     markAttempt(URL_A);
-    expect(hasAttemptedNavTo(URL_A)).toBe(true);
-    expect(hasAttemptedNavTo(URL_B)).toBe(false);
+    expect(isAttemptedUrl(URL_A)).toBe(true);
+    expect(isAttemptedUrl(URL_B)).toBe(false);
   });
 });
 
 describe('loop-guard — multi-URL oscillation (spizhenko.clinic case)', () => {
   it('catches A → B → A bouncing on the third visit', () => {
     // First load at A: not yet seen.
-    expect(recentlyAttemptedHere(URL_A)).toBe(false);
+    expect(isAttemptedUrl(URL_A)).toBe(false);
     markAttempt(URL_A);
     // Redirect lands at B: not yet seen.
-    expect(recentlyAttemptedHere(URL_B)).toBe(false);
+    expect(isAttemptedUrl(URL_B)).toBe(false);
     markAttempt(URL_B);
     // Redirect bounces back to A: SHOULD trip the guard.
-    expect(recentlyAttemptedHere(URL_A)).toBe(true);
+    expect(isAttemptedUrl(URL_A)).toBe(true);
   });
 
   it('blocks navigation to a previously attempted-from URL', () => {
     markAttempt(URL_A);
     // From B, the hreflang would point at A — pre-check refuses it.
-    expect(hasAttemptedNavTo(URL_A)).toBe(true);
-    expect(hasAttemptedNavTo(URL_C)).toBe(false);
+    expect(isAttemptedUrl(URL_A)).toBe(true);
+    expect(isAttemptedUrl(URL_C)).toBe(false);
   });
 
   it('handles three-way cycles too', () => {
     markAttempt(URL_A);
     markAttempt(URL_B);
     markAttempt(URL_C);
-    expect(recentlyAttemptedHere(URL_A)).toBe(true);
-    expect(recentlyAttemptedHere(URL_B)).toBe(true);
-    expect(recentlyAttemptedHere(URL_C)).toBe(true);
+    expect(isAttemptedUrl(URL_A)).toBe(true);
+    expect(isAttemptedUrl(URL_B)).toBe(true);
+    expect(isAttemptedUrl(URL_C)).toBe(true);
   });
 });
 
@@ -86,7 +80,7 @@ describe('loop-guard — clear', () => {
     markAttempt(URL_B);
     clearAttempt();
     expect(getAttemptedUrls()).toEqual([]);
-    expect(recentlyAttemptedHere(URL_A)).toBe(false);
+    expect(isAttemptedUrl(URL_A)).toBe(false);
   });
 
   it('also sweeps the legacy binary flag from older builds', () => {
@@ -100,7 +94,7 @@ describe('loop-guard — legacy single-URL format migration', () => {
   it('reads a bare URL string written by older builds', () => {
     sessionStorage.setItem(ATTEMPT_KEY, URL_A);
     expect(getAttemptedUrls()).toEqual([URL_A]);
-    expect(recentlyAttemptedHere(URL_A)).toBe(true);
+    expect(isAttemptedUrl(URL_A)).toBe(true);
   });
 
   it('appending to legacy data upgrades the format to JSON', () => {
@@ -135,8 +129,8 @@ describe('loop-guard — persists migrated legacy entries (issue #304)', () => {
     markAttempt(URL_A);
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
     getAttemptedUrls();
-    recentlyAttemptedHere(URL_A);
-    hasAttemptedNavTo(URL_B);
+    isAttemptedUrl(URL_A);
+    isAttemptedUrl(URL_B);
     expect(setItemSpy).not.toHaveBeenCalled();
     setItemSpy.mockRestore();
   });
@@ -146,12 +140,12 @@ describe('loop-guard — persists migrated legacy entries (issue #304)', () => {
     try {
       sessionStorage.setItem(ATTEMPT_KEY, URL_A);
       // First read migrates the legacy shape and persists a fixed timestamp.
-      expect(recentlyAttemptedHere(URL_A)).toBe(true);
+      expect(isAttemptedUrl(URL_A)).toBe(true);
       // Pre-fix, `ts` was recomputed as `now` on every read (the bare-string
       // branch always re-stamps), so this would still read "true" no matter
       // how far time advances — the entry was effectively immortal.
       vi.advanceTimersByTime(SUPPRESSION_TTL_MS);
-      expect(recentlyAttemptedHere(URL_A)).toBe(false);
+      expect(isAttemptedUrl(URL_A)).toBe(false);
       expect(getAttemptedUrls()).toEqual([]);
     } finally {
       vi.useRealTimers();
@@ -178,13 +172,13 @@ describe('loop-guard — TTL expiry (never a permanent block)', () => {
   it('keeps an attempt within the TTL window', () => {
     markAttempt(URL_A);
     vi.advanceTimersByTime(SUPPRESSION_TTL_MS - 1);
-    expect(recentlyAttemptedHere(URL_A)).toBe(true);
+    expect(isAttemptedUrl(URL_A)).toBe(true);
   });
 
   it('drops an attempt once the TTL elapses, so the switch retries', () => {
     markAttempt(URL_A);
     vi.advanceTimersByTime(SUPPRESSION_TTL_MS);
-    expect(recentlyAttemptedHere(URL_A)).toBe(false);
+    expect(isAttemptedUrl(URL_A)).toBe(false);
     expect(getAttemptedUrls()).toEqual([]);
   });
 

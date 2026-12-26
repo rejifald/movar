@@ -2,6 +2,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { newestIosRuntime } from './ios-runtime';
+import type { SimRuntime } from './ios-runtime';
 import { retrySync } from './retry';
 import { out } from './sh';
 import type { Locale } from './shots';
@@ -15,16 +17,17 @@ export interface ThrowawaySim {
   readonly runtimeName: string;
 }
 
-/** Newest available iOS runtime identifier, e.g. `com.apple.CoreSimulator.SimRuntime.iOS-26-3`. */
-function latestIosRuntime(): { id: string; name: string } {
+/** Newest installed iOS runtime that can run `deviceType`. */
+function latestIosRuntime(deviceType: string): { id: string; name: string } {
   const listing = JSON.parse(simctl('list', 'runtimes', 'available', '--json')) as {
-    runtimes: { identifier: string; name: string; version: string; platform?: string }[];
+    runtimes: SimRuntime[];
   };
-  const ios = listing.runtimes
-    .filter((r) => r.identifier.includes('SimRuntime.iOS-'))
-    .toSorted((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
-  const best = ios[0];
-  if (!best) throw new Error('No iOS simulator runtime installed (Xcode ▸ Settings ▸ Components).');
+  const best = newestIosRuntime(listing.runtimes, deviceType);
+  if (!best) {
+    throw new Error(
+      `No installed iOS simulator runtime runs "${deviceType}" (Xcode ▸ Settings ▸ Components).`,
+    );
+  }
   return { id: best.identifier, name: best.name };
 }
 
@@ -38,7 +41,7 @@ const LOCALE_PREFS: Record<Locale, { languages: string; locale: string }> = {
  * one: the only device this module ever touches is the one it just created.
  */
 export function createThrowaway(deviceType: string, stamp: string): ThrowawaySim {
-  const runtime = latestIosRuntime();
+  const runtime = latestIosRuntime(deviceType);
   const name = `movar-listing-${stamp}`;
   const udid = simctl('create', name, deviceType, runtime.id).trim();
   return { udid, name, runtime: runtime.id, runtimeName: runtime.name };

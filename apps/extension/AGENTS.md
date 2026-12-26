@@ -176,7 +176,6 @@ src/
       display-names.ts    — Language display-name helpers
   components/
     LanguageSelector.tsx  — shared React language-selector primitive
-  public-safari/          — files that replace their `public/` namesakes in the Safari build only (the idle toolbar icons)
   test/
     browser-mock.ts       — WebExtension API mock (shared by Storybook + preview shim)
   styles/

@@ -1,5 +1,45 @@
 # @movar/extension
 
+## 1.11.0
+
+### Minor Changes
+
+- d26c8eb: Movar has a new logo: a kestrel. The name beside it follows your language: «Мовар» in Ukrainian, "Movar" in English. The toolbar button shows the bird's head. Its badge no longer counts hidden items: it shows only a `!`, when a tab needs a click. The popup still says what is hidden.
+- f89e72a: The toolbar button shows the same kestrel head on every tab, whether Movar is working there or standing down as you asked, and adds a pause sign while Movar is paused or snoozed for the site. The grey head is gone: Safari painted it blue.
+
+### Patch Changes
+
+- 23eec7b: The green on light screens is a little deeper, from buttons and switches to charts. Dark screens keep the green they had.
+- 8ce35cb: Google's AI Overview in Russian is hidden again, including when it appears after the page loads. Movar used to make up its mind about a card the first time it saw it. Google writes its AI Overview while the page is already open, so Movar often caught only the Ukrainian «Огляд від ШІ» header, kept the block, and never looked again while the Russian answer filled in. Movar now judges a card again whenever what it says changes. It reads the answer's own words, leaving out Google's header, buttons and sources list. It also recognises the newer layout where the sources sit inside the answer, which had hidden the answer from Movar altogether; each source is still judged on its own. An answer Google labels Russian but writes in Ukrainian is shown once its text arrives.
+- 02e3c53: The toolbar button no longer flashes its "needs a click" sign while a page finishes loading. Movar now checks a second time, a moment later, before it says a tab needs a reload.
+- c09932d: Movar Audit reads pages in the encoding they were written in. A page in windows-1251, still common on older Ukrainian sites, was read as if it were UTF-8 by the command-line audit, and by the Safari app when only the page's own markup named the encoding, so its text came out as unreadable characters and its language could not be judged. Both now check the byte-order mark, the response header and the page's `<meta>` tag, in that order, before falling back to UTF-8. A redirect to an address with unencoded Cyrillic in it is followed correctly too.
+- a7580b3: A saved Movar Audit report no longer contains cookie values or other response headers that describe whoever ran it, and the command-line report prints the audited site's text without control characters.
+- f587874: Chrome without site access: the popup's per-site actions (snooze, always skip, report) and the crash screen's "turn off for this site" work again, and the toolbar icon shows a snoozed or skipped site correctly. Chrome hides the tab's address without the optional grant, so the content script now reports the page's address itself.
+- 5cf80fa: Chrome without site access: when Movar works on a page but the browser hasn't given it access, the popup offers access for all sites or just this one, or lets you turn the offer down for this site. With access, Movar asks sites for your language before the page loads.
+- 809a387: Showing hidden content now puts the page back exactly as the site had it. Cards, language switcher entries and their separators keep the site's own layout after "Show", "Show everything", a change of hiding mode or turning Movar off, where some used to come back out of place. Pressing "Show" on a covered card that holds another covered card now brings back everything in it, where the part around the inner card used to stay missing. "Hide all" is now remembered when you press it on a card that a change of hiding mode had just covered. And when a site adds text inside a card Movar has already looked at, Movar now looks again, instead of waiting for something else on the page to change.
+- 28add12: Hide Russian product listings in Google's «Рекламовані товари» shopping carousel. Each product tile is now judged on its own title, so a Russian listing is concealed while its Ukrainian neighbours stay.
+- 84d71d9: The Mac app icon no longer has a thin dark outline around its rounded corners.
+- be19140: You can now bring back a hidden language from the keyboard. When Movar hides an entry in a site's language picker, a note on the remaining languages offers to show it again, but its button could only be reached at the very end of the page, where it was invisible. Now Tab goes from the last language to the button, the note stays open while you are on it, and the next Tab carries on through the page. Movar no longer adds invisible stops at the end of the page.
+- f22f1b5: A word on a page that only looks like a language marker, such as a class named `constructor`, is no longer read as a language, so the popup opens normally and Movar Audit completes on such pages.
+- 3e93fa4: When the browser hasn't given Movar access to the page, the popup now says so and offers "Allow access" (Chrome, Firefox) or the Safari setting to change, instead of asking you to reload a page that a reload won't fix. The toolbar icon shows the same "needs a click" badge.
+- 7db30f3: The Safari app's audit now limits how much of a response it reads and how long it waits, keeps a public site's redirects off local addresses, and shortens very long site text in the report.
+- c659077: Safari: Movar no longer crashes on page load when the page has no body yet (the error
+  "MutationObserver.observe must be an instance of Node"); it now watches the whole page
+  instead. The Accept-Language rule also stops failing with "Rule 1 does not have a unique
+  ID": rule updates run one at a time, and if Safari still refuses a one-step update, the
+  rule is removed and re-added in two steps.
+- f832435: The toolbar button no longer shows its "needs a click" sign on a tab whose page has already answered Movar and then goes quiet, and the popup no longer asks for a reload there. It was seen in Safari on GitHub.
+- 0d2fbb1: A setting changed just before you open a page now takes effect on that page. Movar read its settings when a page opened and started listening for changes a moment later, so a change that landed in between was missed until the page was reloaded. In Safari this could happen on the first page opened after turning on content hiding in the Movar app.
+- 4a699e7: Changing one setting no longer undoes another. The popup and the options page used to save every setting at once, as they stood when the page opened, so a change made meanwhile on another device, in a second tab or in the Movar app on Safari was lost at the next click. Now each click saves only the setting you changed, and an open popup or options page shows changes made elsewhere right away. A site you snooze also stays snoozed if Movar happens to be clearing out an expired snooze at that moment.
+- 58888ba: You can now add `localhost` to the sites Movar skips. One entry covers every port and every `*.localhost` address.
+- 3ae56a8: Snoozing a site, or turning it off from the crash screen, now covers the site's subdomains everywhere. Before, a break on `example.com` stopped Movar asking `news.example.com` for your language, yet Movar went on switching and hiding there, and the popup and the toolbar button said nothing about a break. Now `news.example.com` rests too, both say so, and "Resume now" or "Turn on for this site" pressed there ends the break for `example.com` as well. A break on `news.example.com` still leaves `example.com` working. A site turned off from the crash screen is also left alone from the very next request; before, Movar could keep asking it for your language until something else changed.
+- 9669933: Fix an endless reload loop on sites that send you back to the Russian page when Movar
+  follows their own language link (testerscommunity.com/ru, and other Next.js sites that
+  remember the last locale in a cookie). Movar now keeps track of where it already tried, so
+  the second attempt takes the site's language menu instead, and a slow background worker
+  can no longer hold up a language switch.
+- 81854fd: In Ukrainian the extension is now named «Мовар», in the browser's extension list and in the stores.
+
 ## 1.10.0
 
 ### Minor Changes

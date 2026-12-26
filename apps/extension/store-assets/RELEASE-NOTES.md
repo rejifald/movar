@@ -83,6 +83,54 @@ this block is parsed, so it never becomes a category.
 
 ---
 
+## 1.11.0
+
+A minor release: the new logo is the change every user sees, so it leads under
+Нове. The toolbar states are spelled out because the count badge people knew is
+gone. The Chrome access prompt is marked Chrome-only. The AI Overview and
+sponsored-tile fixes say «якщо ввімкнено приховування вмісту», since content
+hiding is off by default.
+
+### Українська (uk)
+
+```
+Що нового у версії 1.11.0
+
+Нове
+• У Мовара новий логотип — боривітер. Його голова тепер і на кнопці в панелі браузера. Коли Мовар на паузі, на ній є знак паузи, а коли чекає на ваш клік — знак оклику. Лічильника на кнопці більше немає: що приховано, видно у спливному вікні.
+• Chrome і Firefox: українською розширення тепер називається «Мовар».
+• Chrome: якщо Мовар не має доступу до сайтів, спливне вікно пропонує дати його — для всіх сайтів або лише для цього. Тоді Мовар просить сайт про вашу мову ще до завантаження сторінки.
+
+Виправлено
+• Якщо ввімкнено приховування вмісту, російський огляд від ШІ в Google знову ховається, навіть коли текст зʼявляється вже на відкритій сторінці. У каруселі «Рекламовані товари» ховаються лише російські картки.
+• Сайти, які після перемикання повертали на російську сторінку, більше не перезавантажуються по колу.
+• Зміна одного налаштування більше не скасовує іншу, зроблену на іншому пристрої чи в іншій вкладці.
+• Приховану мову в перемикачі можна повернути з клавіатури.
+• Safari: Мовар більше не збоїть під час відкриття деяких сторінок.
+• Пауза для сайту тепер діє й на його піддомени.
+• Після «Показати» сторінка знову має точно такий вигляд, як її зробив сайт.
+```
+
+### English (en)
+
+```
+What's new in 1.11.0
+
+New
+• Movar has a new logo: a kestrel. Its head is now on the toolbar button too, with a pause sign while Movar is paused and an exclamation mark when it is waiting for your click. The button no longer carries a count; the popup shows what is hidden.
+• Chrome and Firefox: in Ukrainian, the extension is now named «Мовар».
+• Chrome: when Movar has no access to sites, the popup offers it for all sites or just this one. Movar then asks the site for your language before the page loads.
+
+Fixed
+• With content hiding on, a Russian AI Overview in Google is hidden again, even when its text appears after the page opens. In the sponsored products carousel, only the Russian tiles are hidden.
+• Sites that sent you back to the Russian page after a switch no longer reload in a loop.
+• Changing one setting no longer undoes another made on a different device or in another tab.
+• A hidden language in a site's switcher can be brought back from the keyboard.
+• Safari: Movar no longer crashes while some pages are opening.
+• Pausing a site now covers its subdomains too.
+• "Show" now puts the page back exactly as the site had it.
+```
+
 ## 1.10.0
 
 A minor release because the Safari app changed shape; the two fixes ride along.

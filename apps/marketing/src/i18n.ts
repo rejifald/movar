@@ -50,6 +50,9 @@ interface HeroStrings {
   headlineLine1: string;
   headlineLine2: string;
   subhead: string;
+  /** Answers "will it work on my phone?" under the CTA, for every visitor.
+   *  Name only what the published listings support. */
+  phones: string;
 }
 
 interface CoverageCard {
@@ -219,10 +222,9 @@ interface HowItWorksStrings {
   steps: [HowItWorksDeclareStep, HowItWorksFilterStep];
   /** Label on the link to the `/how-movar-works` deep dive. */
   deepDiveLinkLabel: string;
-  /** What Movar deliberately does not do to the page. Kept separate from
-   *  `limitations` because these two are strictly about content handling,
-   *  and surface right where step 2 raises the "does it translate?"
-   *  question. */
+  /** What Movar deliberately does not do to the page. These two are strictly
+   *  about content handling, and surface right where step 2 raises the
+   *  "does it translate?" question. */
   refusals: {
     /** Eyebrow above the two refusals. */
     eyebrow: string;
@@ -232,20 +234,12 @@ interface HowItWorksStrings {
   };
 }
 
-interface LimitationsStrings {
-  sectionTitle: string;
-  sectionLead: string;
-  /** Each entry is one thing Movar deliberately does not do, with a brief why. */
-  items: string[];
-  /** Inline label for the source-code link appended after the final (privacy) item. */
-  sourceLink: string;
-}
-
 interface PrivacyChips {
   servers: string;
   accounts: string;
   analytics: string;
   speed: string;
+  optIn: string;
 }
 
 interface PrivacyStrings {
@@ -810,7 +804,6 @@ export interface Strings {
   howItWorks: HowItWorksStrings;
   drum: DrumStrings;
   beforeAfter: BeforeAfterStrings;
-  limitations: LimitationsStrings;
   privacy: PrivacyStrings;
   close: CloseStrings;
   contribute: ContributeStrings;
@@ -925,6 +918,8 @@ const en: Strings = {
     headlineLine2: tagline.en.line2,
     subhead:
       "You've set your language everywhere, and sites still hand you another one. Movar keeps putting your choice back.",
+    phones:
+      "Movar works on your phone too: in Safari on iPhone and iPad, and in Firefox on Android. Chrome on a phone can't run extensions.",
   },
   coverage: {
     sectionTitle: 'Where this works',
@@ -1083,19 +1078,6 @@ const en: Strings = {
       },
     },
   },
-  limitations: {
-    sectionTitle: "What Movar doesn't do",
-    sectionLead: "Here's what Movar doesn't do — for your privacy and your performance.",
-    items: [
-      "Doesn't translate content — never, not even as an option. It only blurs or hides the imposed language.",
-      "Doesn't check the language of media content.",
-      'Filters nothing without your say-so — on-page content filtering stays off until you turn it on.',
-      "Doesn't slow down page load. Its footprint is negligible — lighter than an ad blocker's.",
-      "Doesn't track you. No accounts, no analytics, no profile.",
-      'Sends nothing anywhere. Everything stays in your browser, and the code is open source — check it yourself.',
-    ],
-    sourceLink: 'Source code',
-  },
   privacy: {
     sectionTitle: 'Stays in your browser',
     sectionLead:
@@ -1105,6 +1087,7 @@ const en: Strings = {
       accounts: 'No accounts',
       analytics: 'No analytics',
       speed: "Doesn't slow pages down",
+      optIn: 'Hides nothing until you turn it on',
     },
     linkLabel: 'Read the full privacy policy',
     safeguardsLabel: "Why a future version can't change that quietly",
@@ -1232,7 +1215,7 @@ const en: Strings = {
         },
         permissions: {
           title: 'Movar never asks for the permission it would need to report on you',
-          body: 'Its manifest requests three narrow APIs: storage for your settings, alarms so a timed pause can end on its own, and declarativeNetRequest for the language preference it sends to sites. Access to the pages you visit is optional on Chrome and Firefox — you grant it during setup and can take it back. And the language rewrite is declarative: Movar hands the browser a rule and the browser applies it. Movar never sees the request, and never sees what came back.',
+          body: 'Its manifest requests three narrow APIs: storage for your settings, alarms so Movar comes back on its own after a timed pause, a site snooze or a retried Google search, and declarativeNetRequest for the language preference it sends to sites. Access to the pages you visit is optional on Chrome and Firefox — you grant it during setup and can take it back. And the language rewrite is declarative: Movar hands the browser a rule and the browser applies it. Movar never sees the request, and never sees what came back.',
         },
         permissionChange: {
           title: "A new permission can't arrive quietly",
@@ -1826,6 +1809,8 @@ const uk: Strings = {
     headlineLine2: tagline.uk.line2,
     subhead:
       'Ви скрізь налаштували свою мову, а сайти все одно показують іншу. Мовар невтомно повертає ваш вибір.',
+    phones:
+      'Мовар працює й на телефоні: у Safari на iPhone та iPad і у Firefox на Android. Chrome на телефоні розширень не запускає.',
   },
   coverage: {
     sectionTitle: 'Де це працює',
@@ -1983,19 +1968,6 @@ const uk: Strings = {
       },
     },
   },
-  limitations: {
-    sectionTitle: 'Чого Мовар не робить',
-    sectionLead: 'Ось чого Мовар не робить — заради вашої приватності та швидкодії.',
-    items: [
-      'Не перекладає вміст — ніколи, такої опції просто немає. Лише розмиває або ховає навʼязану мову.',
-      'Не перевіряє мову зображень, відео та звуку.',
-      'Нічого не фільтрує без вашого дозволу — фільтрування вмісту на сторінці вимкнене, доки ви самі його не ввімкнете.',
-      'Не сповільнює завантаження сторінок. Його вплив мізерний — менший, ніж у блокувальника реклами.',
-      'Не стежить за вами. Жодних акаунтів, аналітики чи профілю.',
-      'Нічого нікуди не надсилає. Усе — у вашому браузері, а код відкритий: перевірте самі.',
-    ],
-    sourceLink: 'Вихідний код',
-  },
   privacy: {
     sectionTitle: 'Залишається у вашому браузері',
     sectionLead: 'Ні ваші пошуки, ні відвідані сайти, ні налаштування не покидають ваш браузер.',
@@ -2004,6 +1976,7 @@ const uk: Strings = {
       accounts: 'Без акаунтів',
       analytics: 'Без аналітики',
       speed: 'Не сповільнює сторінки',
+      optIn: 'Нічого не ховає, доки не ввімкнете',
     },
     linkLabel: 'Повна політика приватності',
     safeguardsLabel: 'Чому майбутня версія не може змінити цього непомітно',
@@ -2132,7 +2105,7 @@ const uk: Strings = {
         },
         permissions: {
           title: 'Мовар ніколи не просить дозволу, який дав би змогу за вами стежити',
-          body: 'Його маніфест запитує три вузькі API: storage — для ваших налаштувань, alarms — щоб тимчасова пауза сама завершилася, і declarativeNetRequest — для мовних уподобань, які він повідомляє сайтам. Доступ до сторінок, які ви відвідуєте, у Chrome і Firefox необовʼязковий: ви надаєте його під час налаштування й можете забрати назад. А заміна мови — декларативна: Мовар передає браузерові правило, і застосовує його браузер. Мовар не бачить ні самого запиту, ні того, що прийшло у відповідь.',
+          body: 'Його маніфест запитує три вузькі API: storage — для ваших налаштувань, alarms — щоб Мовар сам повертався до роботи після тимчасової паузи, призупинення на окремому сайті чи повторного пошуку в Google, і declarativeNetRequest — для мовних уподобань, які він повідомляє сайтам. Доступ до сторінок, які ви відвідуєте, у Chrome і Firefox необовʼязковий: ви надаєте його під час налаштування й можете забрати назад. А заміна мови — декларативна: Мовар передає браузерові правило, і застосовує його браузер. Мовар не бачить ні самого запиту, ні того, що прийшло у відповідь.',
         },
         permissionChange: {
           title: 'Новий дозвіл не може зʼявитися непомітно',

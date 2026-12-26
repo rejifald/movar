@@ -252,20 +252,25 @@ Never crop, box, mirror, tilt, stretch, shadow or recolour the bird, and never d
 
 ## 5. Iconography
 
-### 5.1 Toolbar action icon — two birds and the browser's badge
+### 5.1 Toolbar action icon — one bird, a pause sign and the browser's badge
 
-Two heads and the browser's own badge. A colour head means Movar is working here; a grey head means it is not. Nothing is ever drawn on the bird.
+One head in every state. The colour head says Movar is installed; the popup says what it is doing on the tab. Two signs are added to it: a pause sign, drawn on the head while Movar is paused, and the browser's own badge on a tab that needs a click.
 
-| State                     | Head   | Browser's badge  | Meaning                                                 |
-| ------------------------- | ------ | ---------------- | ------------------------------------------------------- |
-| `default`, `active`       | colour | none             | Movar is on and the page is already in your language.   |
-| `blocking`                | colour | none             | Movar is hiding blocked-language content on this tab.   |
-| `attention`               | grey   | `!` on `#B91C1C` | The tab needs a click: reload or recover.               |
-| `paused`, `off`, `exempt` | grey   | none             | Paused, switched off, or told to leave this site alone. |
+| State               | Head   | Sign                                  | Meaning                                               |
+| ------------------- | ------ | ------------------------------------- | ----------------------------------------------------- |
+| `default`, `active` | colour | none                                  | Movar is on and the page is already in your language. |
+| `blocking`          | colour | none                                  | Movar is hiding blocked-language content on this tab. |
+| `exempt`, `off`     | colour | none                                  | Told to leave this site alone, or switched off.       |
+| `paused`            | colour | pause sign, drawn in the lower left   | Paused everywhere, or snoozed for this site.          |
+| `attention`         | colour | `!` on `#B91C1C`, the browser's badge | The tab needs a click: reload or recover.             |
 
-`paused`, `off` and `exempt` look the same on the toolbar; the popup says which. `default` is the look before a tab has reported, and it is the colour head with no badge so that a tab does not flash grey, then colour.
+`exempt` and `off` look the same as a working tab; the popup says which. `default` is the look before a tab has reported.
 
-The badge covers the bird's beak, so it is kept for the one state that asks for a click: never a count, never good news. Its colour is fixed, not a token: one badge has to read on light and dark toolbars, so `!` takes the dark-safe red. The head needs no tile: its hood is darker than a light toolbar and its cheek lighter than a dark one, so one file reads on both. See [`reference/07-toolbar.png`](design/kestrel-brand/reference/07-toolbar.png) and [`reference/11-toolbar-states.png`](design/kestrel-brand/reference/11-toolbar-states.png); both still draw the count and the `!` on the colour head, which [decision 24](design/kestrel-brand/anatomy.md) replaced.
+**The pause sign** is the one thing drawn on the bird: two near-white bars (`brand-white`) on an umber chip (`brand-umber`) with a linen keyline (`brand-linen`), in the icon's lower left, where it covers plain cheek and leaves the eye and the beak clear. It is drawn on a 32-unit grid with every edge on an even unit, so the 16 px icon gets whole pixels. `actionIconSvg` in `@movar/ui` adds it to the head; it is not a logo file, and no logo file changes.
+
+**The badge** covers the bird's beak, so it is kept for the one state that asks for a click: never a count, never good news. Its colour is fixed, not a token: one badge has to read on light and dark toolbars, so `!` takes the dark-safe red. Safari draws the badge in a red of its own.
+
+**No picture is grey.** Safari paints a toolbar icon with no colour in it in its accent colour, so a grey head showed there as a blue bird. The head needs no tile either: its hood is darker than a light toolbar and its cheek lighter than a dark one, so one file reads on both. See [`reference/07-toolbar.png`](design/kestrel-brand/reference/07-toolbar.png) and [`reference/11-toolbar-states.png`](design/kestrel-brand/reference/11-toolbar-states.png); both still draw a count, a grey head and nothing on the bird, which [decisions 24 and 29](design/kestrel-brand/anatomy.md) replaced.
 
 ### 5.2 Glyph sizes — the icon ladder
 

@@ -33,6 +33,7 @@ import {
   axHolds,
   fullMatch,
   phaseAxFailures,
+  strayAppPaths,
   systemPromptOwners,
 } from '../src/capture/desktop/safari';
 import { SHOTS } from '../src/capture/shots';
@@ -262,5 +263,31 @@ describe('MENU_AX', () => {
     for (const copy of Object.values(COPY)) {
       expect(new RegExp(`^${MENU_AX}$`).test(copy.menuLabel)).toBe(true);
     }
+  });
+});
+
+describe('strayAppPaths', () => {
+  const target = '/Applications/Movar.app';
+  const archived =
+    '/Users/runner/Library/Developer/Xcode/DerivedData/Movar-x/Build/Intermediates.noindex/ArchiveIntermediates/Movar (macOS)/InstallationBuildProductsLocation/Applications/Movar.app';
+
+  it('lists every other copy of the app once, its extension included', () => {
+    const dump = [
+      'bundle id:                  Movar (0x2a4)',
+      `path:                       ${archived} (0x33e8)`,
+      `path:                       ${archived}/Contents/PlugIns/Movar Extension.appex (0x33f0)`,
+      'path:                       /Users/runner/work/_temp/devid-mac/Movar.app (0x3400)',
+      `path:                       ${target} (0x3410)`,
+      `path:                       ${target}/Contents/PlugIns/Movar Extension.appex (0x3420)`,
+      'path:                       /Applications/Safari.app (0x100)',
+      'path:                       /Applications/NotMovar.app (0x104)',
+    ].join('\n');
+    expect(strayAppPaths(dump, target)).toEqual([
+      archived,
+      '/Users/runner/work/_temp/devid-mac/Movar.app',
+    ]);
+  });
+  it('is empty when only the installed app is registered', () => {
+    expect(strayAppPaths(`path:   ${target} (0x1)`, target)).toEqual([]);
   });
 });

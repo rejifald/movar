@@ -149,6 +149,25 @@ export function setAppleLanguages(locale: DesktopLocale): Cleanup {
   };
 }
 
+const LSREGISTER =
+  '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
+
+/**
+ * Copies of the app that `lsregister -dump` lists anywhere but at `target`.
+ * `xcodebuild archive` registers the app inside DerivedData and then moves it
+ * away; Safari finds the extension of that dead entry, gets no URL for it and
+ * aborts on launch (`+[NSBundle bundleWithURL:]` with nil, run 51682033702).
+ */
+export function strayAppPaths(dump: string, target: string): string[] {
+  const name = `/${path.basename(target)}`;
+  const paths = dump
+    .split('\n')
+    .filter((line) => line.startsWith('path:') && line.includes(name))
+    .map((line) => line.slice('path:'.length, line.indexOf(name) + name.length).trim())
+    .filter((p) => p !== target);
+  return [...new Set(paths)];
+}
+
 /** Copy the app into /Applications (Safari only lists extensions of registered apps). */
 export function installApp(appPath: string): string {
   const target = '/Applications/Movar.app';
@@ -156,10 +175,14 @@ export function installApp(appPath: string): string {
     out('sudo', ['-n', 'rm', '-rf', target]);
     out('sudo', ['-n', 'ditto', appPath, target]);
   }
-  out(
-    '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister',
-    ['-f', target],
-  );
+  const strays = (): string[] => strayAppPaths(out(LSREGISTER, ['-dump', 'Bundle']), target);
+  for (const stray of strays()) {
+    out(LSREGISTER, ['-u', stray]);
+    log(`▸ unregistered ${stray}`);
+  }
+  const left = strays();
+  if (left.length > 0) throw new Error(`Safari would still see: ${left.join(', ')}`);
+  out(LSREGISTER, ['-f', target]);
   const appex = path.join(target, 'Contents/PlugIns');
   if (existsSync(appex)) {
     for (const plugin of out('ls', [appex]).split('\n').filter(Boolean)) {

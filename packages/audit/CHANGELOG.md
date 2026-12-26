@@ -22,6 +22,8 @@
 - beff57a: A Ukrainian version a page declares but the audit did not open is now said so. When that declaration is what keeps a Ukrainian rule from failing, the rule still passes and carries a note naming what was not checked. In the Mac and iPhone app, such notes have their own headlines instead of the rule's failure title.
 - af87b13: Every classification in the audit now runs against every language the classifier has a profile for. The serving, switch and `ua/state-language-not-default` rules used to limit it to the languages a site declares, which read Russian text on a Ukrainian and English site as Ukrainian. A language the site does not declare is now reported as that language, and `inventoryCandidates` is no longer exported. `core/serving-declared-never-served` now names only the languages its own requests were answered in, not every language the page served.
 - f22f1b5: A word on a page that only looks like a language marker, such as a class named `constructor`, is no longer read as a language, so the popup opens normally and Movar Audit completes on such pages.
+- c4f0e5c: The audit now stays responsive on very large pages: it shortens long quoted values and lists a limited number of findings per rule, while still counting them all.
+- 2ff8bdd: Movar Audit now reads no more than 4 MB of a page and says so when a page is larger, and the command-line audit no longer follows a site's redirects or language links to addresses on your own machine or local network.
 
 ## 0.2.2
 

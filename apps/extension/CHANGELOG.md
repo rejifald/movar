@@ -39,6 +39,13 @@
   the second attempt takes the site's language menu instead, and a slow background worker
   can no longer hold up a language switch.
 - 81854fd: In Ukrainian the extension is now named «Мовар», in the browser's extension list and in the stores.
+- c4f0e5c: The audit now stays responsive on very large pages: it shortens long quoted values and lists a limited number of findings per rule, while still counting them all.
+- 2ff8bdd: Movar Audit now reads no more than 4 MB of a page and says so when a page is larger, and the command-line audit no longer follows a site's redirects or language links to addresses on your own machine or local network.
+- 9440036: Once the on-device record of corrections is full, a site that already holds a quarter of it, subdomains included, replaces only its own oldest entries.
+- cc071f7: The "Show" and "Hide all" buttons on a hidden item now respond only to your own click or key press. The same now holds for the "Show hidden options" button on a filtered language picker.
+- e18f64f: Movar now switches language only within the site you are on, keeps nothing in its log from private windows, and stays quick on pages with very many links.
+- d59d21f: The Safari app's audit privacy note now says that the audit follows the site's redirects.
+- 4f2ec03: Tidying the separators next to a hidden language entry now takes time in proportion to the length of the text.
 
 ## 1.10.0
 

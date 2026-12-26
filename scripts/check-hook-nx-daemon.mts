@@ -4,16 +4,22 @@
  * which also checks the live `lefthook.yml`, is part of `pnpm test:scripts`.
  *
  * Every hook command in `lefthook.yml` that reaches Nx must set
- * `env: NX_DAEMON: 'false'` (issue #693, docs/pitfalls.md): an Nx daemon started
- * inside a hook inherits git's `GIT_INDEX_FILE` and can overwrite the index
- * with another repository's files (nrwl/nx#37436, fixed in Nx 24.0.1; the
+ * `env: NX_DAEMON: 'false'`, or start with `NX_DAEMON=false` (issue #693,
+ * docs/pitfalls.md): an Nx daemon that a hook starts or talks to takes on git's
+ * `GIT_INDEX_FILE` and can overwrite the index with another repository's files (nrwl/nx#37436, fixed in Nx 24.0.1; the
  * setting and this guard can go once the repo is on it).
  *
  * "Reaches Nx" is read from what the command runs, not from a list of names: it
  * names `nx` itself, or it runs a package.json script that does, followed
  * through nested `pnpm <script>` and `pnpm --filter <member> <script>` calls.
- * A shell or TypeScript file that spawns Nx is not followed. A lefthook
- * `script:` entry cannot be read at all, so it needs the setting regardless.
+ * A lefthook `script:` entry cannot be read at all, so it needs the setting
+ * regardless.
+ *
+ * Not followed, so set it by hand: a shell or TypeScript file that spawns Nx, a
+ * `pre<name>` or `post<name>` script, a pnpm shorthand (`pnpm t`), and the root
+ * package named by `--filter`. A command that runs in a member through
+ * `pnpm -C <dir>`, `cd <dir>` or lefthook's `root:` is looked up among the root
+ * scripts, so it can be missed or reported for nothing.
  *
  * The config is parsed by lefthook itself (`lefthook dump`), since the repo has
  * no YAML parser of its own.
@@ -50,13 +56,21 @@ interface Hook {
 export type LefthookConfig = Record<string, unknown>;
 
 const PACKAGE_MANAGERS = new Set(['pnpm', 'npm', 'yarn']);
-const FLAGS_WITH_VALUE = new Set(['--filter', '-F', '--dir', '-C']);
+const FLAGS_WITH_VALUE = new Set(['--filter', '-F', '--dir', '-C', '--reporter', '--loglevel']);
+/** `nx`, `nx@22` or `nx.js`, with or without a path. */
+const NX_BINARY = /^nx(?:@.+|\.js)?$/;
 
 /** The shell words of each simple command in a command line. */
 function segments(command: string): string[][] {
   return command
     .split(/&&|\|\||[;|&\n()]/)
     .map((segment) => segment.split(/[\s'"`]+/).filter((word) => word !== ''));
+}
+
+/** Whether the command starts with its own `NX_DAEMON=false`. */
+function isDaemonOff(words: string[]): boolean {
+  const command = words.findIndex((word) => !/^\w+=/.test(word));
+  return words.slice(0, command === -1 ? undefined : command).includes('NX_DAEMON=false');
 }
 
 /** The script maps a `pnpm …` call made in `scope` may run from, and the
@@ -92,16 +106,18 @@ function resolveCall(
   return { from: [isWorkspaceRoot ? workspace.root : scope], name };
 }
 
-/** Whether running `command` in `scope` can start Nx. `seen` breaks cycles. */
+/** Whether running `command` in `scope` can start Nx with its daemon. `seen`
+ *  breaks cycles. */
 export function reachesNx(
   command: string,
   workspace: Workspace,
   scope: Scripts = workspace.root,
   seen = new Map<Scripts, Set<string>>(),
 ): boolean {
-  return segments(command).some((words) =>
-    words.some((word, index) => {
-      if (nodePath.basename(word) === 'nx') return true;
+  return segments(command).some((words) => {
+    if (isDaemonOff(words)) return false;
+    return words.some((word, index) => {
+      if (NX_BINARY.test(nodePath.basename(word))) return true;
       if (!PACKAGE_MANAGERS.has(word)) return false;
       const { from, name } = resolveCall(words.slice(index + 1), scope, workspace);
       if (name === undefined) return false;
@@ -112,8 +128,8 @@ export function reachesNx(
         seen.set(scripts, visited.add(name));
         return reachesNx(body, workspace, scripts, seen);
       });
-    }),
-  );
+    });
+  });
 }
 
 interface Entry {

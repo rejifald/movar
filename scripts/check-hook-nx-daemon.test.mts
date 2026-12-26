@@ -23,6 +23,7 @@ const workspace: Workspace = {
     filtered: 'pnpm --filter @x/app gen',
     harmless: 'pnpm lint:root',
     loop: 'pnpm loop',
+    offline: 'NX_DAEMON=false nx build',
   },
   members: { '@x/app': { gen: 'pnpm build', build: 'nx build app' }, '@x/lib': { gen: 'tsc' } },
 };
@@ -37,6 +38,15 @@ const reaching = [
   'pnpm --filter=@x/app run gen',
   'pnpm -r gen',
   'echo ok; NODE_OPTIONS=--x pnpm direct',
+  'pnpm --reporter silent direct',
+  'pnpm --loglevel error direct',
+  'npx nx@22 build',
+  'pnpm dlx nx@latest build',
+  'node node_modules/nx/bin/nx.js build',
+  'NX_DAEMON=true pnpm direct',
+  // The setting reaches the first command only.
+  'NX_DAEMON=false pnpm direct && pnpm direct',
+  'echo NX_DAEMON=false nx build',
 ];
 for (const command of reaching) assert.ok(reachesNx(command, workspace), command);
 
@@ -45,6 +55,10 @@ const quiet = [
   'pnpm --filter @x/lib gen',
   'pnpm exec prettier --write {staged_files}',
   'pnpm loop',
+  'NX_DAEMON=false pnpm direct',
+  'CI=1 NX_DAEMON=false nx build',
+  'pnpm offline',
+  'cat nx.json',
 ];
 for (const command of quiet) assert.ok(!reachesNx(command, workspace), command);
 

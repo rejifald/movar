@@ -1273,7 +1273,7 @@ manifest's `icon_variants`.
 
 ---
 
-## 18. A git hook's variables outlive the hook in a daemon it started ("hijacked index")
+## 18. A git hook's variables outlive the hook in a daemon it used ("hijacked index")
 
 > _Tags: git-hooks, lefthook, nx, worktree_
 
@@ -1281,15 +1281,17 @@ manifest's `icon_variants`.
 fails with `unable to read <sha>`, `git ls-files` shows a few hundred paths that are not in this
 repository (for example `generated/.agents/…`), or a hook fails with ENOENT on such a path. The
 index holds far fewer entries than the repository has files. It looks random: it needs a command
-in the hook to have started the Nx daemon, and Nx's config repository to have moved. Your working
+in a hook to have used the Nx daemon, and Nx's config repository to have moved. Your working
 files are untouched.
 
 **Blast radius.** Every git hook command that reaches `nx`, directly or through a package.json
 script: in `lefthook.yml`, lint, typecheck, test, build and e2e. More widely, any long-lived
 process started from a hook keeps the hook's `GIT_DIR` / `GIT_INDEX_FILE`.
 
-**Root cause.** Git exports `GIT_INDEX_FILE` (and friends) to its hooks. The Nx daemon, started by
-an `nx` command inside the hook, inherits them and keeps them for its whole life. Its AI-agent
+**Root cause.** Git exports `GIT_INDEX_FILE` (and friends) to its hooks. An Nx daemon started by
+an `nx` command inside the hook inherits them. One that was already running, from your terminal
+say, takes them on too: each `nx` command sends its environment, and the daemon copies it into its
+own. Either way it keeps them until another command changes them or it stops. Its AI-agent
 configuration check runs `git clone` of Nx's config repository with that environment, so the
 clone writes its files into your index, during the hook or any time later (nrwl/nx#37436, fixed
 in Nx 24.0.1).
@@ -1299,18 +1301,23 @@ in Nx 24.0.1).
 1. Every hook command that reaches Nx sets `env: NX_DAEMON: 'false'` in `lefthook.yml`. Nx then
    neither starts a daemon from the hook nor asks one for the check.
 2. `scripts/check-hook-nx-daemon.mts` (in `pnpm test:scripts`) follows each hook command through
-   the package.json scripts and fails one that reaches Nx without the setting. It does not follow
-   shell or TypeScript files that spawn Nx, so set it by hand for those.
+   the package.json scripts and fails one that reaches Nx without the setting. Its header lists
+   what it does not follow (shell and TypeScript files that spawn Nx, among others), so set it by
+   hand for those.
 3. Once the repo is on Nx 24.0.1 or later, the setting and the guard can go.
 
 **Repair** (run in the damaged worktree):
 
-1. `pnpm exec nx daemon --stop`. A daemon already started from a hook still holds the variables
-   and can overwrite the index again; the setting does not stop it.
-2. `git read-tree HEAD`. It keeps your files and empties the staging area, so stage again. In a
-   merge, run `git status` afterwards and re-stage the resolved files before committing.
-3. If `read-tree` fails, delete the index (`rm "$(git rev-parse --git-path index)"`) and run
-   `git reset`.
+1. `pnpm exec nx daemon --stop`. A daemon that has the variables can overwrite the index again,
+   whoever started it; the setting does not stop it.
+2. `git read-tree HEAD`. It keeps your files and empties the staging area. If it fails, delete the
+   index (`rm "$(git rev-parse --git-path index)"`) and run it again. Not `git reset`: during a
+   merge that drops `MERGE_HEAD`, and the commit then loses its second parent.
+3. Stage again. **During a merge, stage everything the merge changed, not only the files you
+   resolved.** The files that merged cleanly are unstaged now too, and a commit without them
+   silently undoes the other branch's work. Read `git status`, move anything that is not part of
+   the merge out of the way, then `git add -A`. Before you commit, `git diff --cached MERGE_HEAD`
+   must show only your own branch's changes.
 
 **Instances.**
 

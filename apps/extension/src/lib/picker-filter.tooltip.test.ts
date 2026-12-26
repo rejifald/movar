@@ -8,6 +8,7 @@ import {
 } from '@movar/lang-pickers/picker.test-utils';
 import { filterWithTestPresenter as filterPickers } from './picker-filter.test-utils';
 import { detachAllTooltips } from './tooltip';
+import { trustedClick } from '../test/trusted-click';
 
 /** Assert that the '#picker' container was left fully visible and uncurtained
  *  after a blocked-mode filterPickers call. */
@@ -76,7 +77,7 @@ describe('filterPickers — survivor hover tooltip', () => {
     const ua = document.querySelector<HTMLAnchorElement>('#ua')!;
     (ua as HTMLElement).focus();
     const action = getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!;
-    action.click();
+    trustedClick(action);
     // Hidden link is back, container is marked restored, tooltip is gone.
     expect(ru.style.display).toBe('');
     expect(ru.hasAttribute('data-movar-hidden')).toBe(false);
@@ -96,7 +97,7 @@ describe('filterPickers — survivor hover tooltip', () => {
     filterPickers(findLanguagePickers(), ['ru']);
     const ua = document.querySelector<HTMLAnchorElement>('#ua')!;
     (ua as HTMLElement).focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     // Re-run the filter — equivalent to a MutationObserver tick.
     filterPickers(findLanguagePickers(), ['ru']);
@@ -125,7 +126,7 @@ describe('filterPickers — survivor hover tooltip', () => {
     // Click "Show hidden options" on EN's survivor tooltip.
     const en = document.querySelector<HTMLAnchorElement>('#en')!;
     en.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     // Marker spans are gone; original text nodes are back.
     expect(container.querySelectorAll('[data-movar-kind="text-divider"]')).toHaveLength(0);
@@ -153,7 +154,7 @@ describe('filterPickers — survivor hover tooltip', () => {
     expect(activeSpan.getAttribute('data-movar-original-text')).toBe(originalText);
     // Open + click restore on the UA-span tooltip.
     activeSpan.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
     // Original text is restored and the snapshot attribute is cleared.
     expect(activeSpan.textContent).toBe(originalText);
     expect(activeSpan.hasAttribute('data-movar-original-text')).toBe(false);

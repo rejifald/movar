@@ -16,6 +16,7 @@ import {
   setBody,
   makeNode,
 } from './content-conceal.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 /** A presenter whose curtain attachment always fails — exercises the
  *  hard-hide fallback taken when presentation can't be provided. */
@@ -209,7 +210,7 @@ describe('curtain "Hide all" action', () => {
     const hideAllBtn = [...host.shadowRoot!.querySelectorAll('button')].find(
       (btn) => btn.textContent === 'Hide all',
     )!;
-    hideAllBtn.click();
+    trustedClick(hideAllBtn);
 
     expect(document.querySelectorAll('[data-movar-content-blurred]')).toHaveLength(0);
     expect(document.querySelectorAll('[data-movar-curtain]')).toHaveLength(0);

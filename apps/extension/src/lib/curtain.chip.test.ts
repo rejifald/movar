@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { attachCurtain } from './curtain';
 import type { ActionContext, CurtainOptions } from './curtain';
 import { setBody, getHost, getShadow } from './dom.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 // Global setup in test-setup.ts clears body/head/lang before each test and
 // invokes detachAllCurtains in afterEach when a [data-movar-curtain] host
@@ -91,7 +92,7 @@ describe('attachCurtain — chip skin', () => {
     });
 
     const chip = getShadow(getHost()!).querySelector<HTMLButtonElement>('button.chip')!;
-    chip.click();
+    trustedClick(chip);
 
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[data-movar-curtain]')).toBeNull();
@@ -133,7 +134,7 @@ describe('attachCurtain — chip skin', () => {
       actions: [{ label: 'Show', onClick: vi.fn() }],
     });
     const chip = getShadow(getHost()!).querySelector<HTMLButtonElement>('button.chip')!;
-    chip.click();
+    trustedClick(chip);
 
     expect(parentHandler).not.toHaveBeenCalled();
   });

@@ -17,7 +17,7 @@
  * retried again. "Exactly once" rides the loop guard's per-tab, TTL'd URL set:
  * the FROM URL is marked so this page never re-retries, and the retried URL is
  * pre-marked so the enforce rewrite (`tryStrategySwitch` bails on
- * `recentlyAttemptedHere`) doesn't immediately re-add the filter and bounce
+ * `isAttemptedUrl`) doesn't immediately re-add the filter and bounce
  * back. A fresh query mints a fresh URL, so the next search gets the filter
  * as usual — suppression is per-URL, not per-session.
  *
@@ -48,7 +48,7 @@ export interface EmptyResultsRetryDeps {
    *  window `load`. */
   whenSettled(fn: () => void): void;
   /** Loop-guard read: true when `href` is already in this tab's attempted set. */
-  recentlyAttemptedHere(href: string): boolean;
+  isAttemptedUrl(href: string): boolean;
   /** Loop-guard write: add `href` to this tab's attempted set (TTL'd). */
   markAttempt(href: string): void;
   /** Correction-event logger (content-runtime's `record`). */
@@ -95,7 +95,7 @@ function isConfirmedEmpty(retry: EmptyResultsRetry, deps: EmptyResultsRetryDeps)
 /** The world moved on between schedule and confirm: paused/snoozed/settings
  *  changed, an SPA navigation swapped the URL, or this URL already retried. */
 function isSuperseded(deps: EmptyResultsRetryDeps, href: string): boolean {
-  return !deps.isActive() || deps.location.href !== href || deps.recentlyAttemptedHere(href);
+  return !deps.isActive() || deps.location.href !== href || deps.isAttemptedUrl(href);
 }
 
 /** Whether this page still calls for the retry: asked at confirm time and again
@@ -126,10 +126,10 @@ async function confirmAndRetry(
   // Waiting for the worker comes before the marks, not after: a retry cancelled
   // meanwhile must not leave marks, or it could never run again in this tab.
   if (!isRetryWanted(retry, deps, href)) return;
-  // Mark BOTH sides before navigating (same order as tryStrategySwitch:
-  // mark → record → navigate). The FROM mark makes this page once-only; the
-  // target mark makes the enforce rewrite bail on the retried page instead of
-  // re-adding the filter param and bouncing straight back.
+  // Mark BOTH sides before navigating (suspend → re-check → mark → record →
+  // navigate). The FROM mark makes this page once-only; the target mark makes
+  // the enforce rewrite bail on the retried page instead of re-adding the filter
+  // param and bouncing straight back.
   deps.markAttempt(href);
   deps.markAttempt(retryHref);
   await deps.record('search-retry', target, target);
@@ -155,7 +155,7 @@ export function maybeScheduleEmptyResultsRetry(
 ): void {
   const href = deps.location.href;
   if (deps.pending.href === href && deps.pending.isActive?.() === true) return;
-  if (deps.recentlyAttemptedHere(href)) return;
+  if (deps.isAttemptedUrl(href)) return;
   if (retryTargetUrl(href, retry.dropParam) == null) return;
   // Results already visible — the common healthy-SERP case. Skip without
   // arming a timer; a later mutation tick re-enters if the page empties.

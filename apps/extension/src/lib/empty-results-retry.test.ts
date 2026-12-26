@@ -63,7 +63,7 @@ function makeDeps(
       if (settled) fn();
       else settleCallbacks.push(fn);
     }),
-    recentlyAttemptedHere: (h) => attempted.has(h),
+    isAttemptedUrl: (h) => attempted.has(h),
     markAttempt: (h) => attempted.add(h),
     record: vi.fn(async () => {}),
     suspendRedirect: vi.fn(async () => {}),

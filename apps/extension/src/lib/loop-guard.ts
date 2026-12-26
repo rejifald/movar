@@ -1,10 +1,21 @@
 /**
- * URL-scoped loop guard for the language-switch flow. Each navigation we
- * initiate is recorded against the page we redirected FROM. If we wake up on
- * a URL already in that history, the previous attempt led us back — bail
- * before kicking off another bounce. Used together with the navigation
- * pre-check (`hasAttemptedNavTo`) so we can also refuse to start a redirect
- * to a URL we've already tried.
+ * URL-scoped loop guard for the language-switch flow: the tab's set of URLs
+ * already tried. A redirect adds the page it leaves and, on some paths, the
+ * target it goes to. The guard only stores and answers ({@link isAttemptedUrl});
+ * what to check and what to remember is each caller's policy:
+ *
+ * | Path | Blocked if already tried | Remembers |
+ * | --- | --- | --- |
+ * | Site rule (`tryStrategySwitch`) | this page; an hreflang step also skips tried targets | this page, only if the page will unload |
+ * | hreflang (`tryHreflangRedirect`) | this page and the target | this page |
+ * | Locale parameter (`tryBlockedLocaleParam`) | the target | this page and the target |
+ * | Picker link (`tryAnchorRedirect`) | the target | this page and the target |
+ * | Picker button (`tryButtonRedirect`) | this page | this page |
+ * | Empty search results (`confirmAndRetry`) | this page | this page and the target |
+ *
+ * The site rule and hreflang mark after navigating (the same task, before the
+ * page can unload); the others mark before. The reasons sit beside each caller,
+ * and `redirect-policy.integration.test.ts` pins one case per row.
  *
  * Why a set, not a single URL: sites with a misconfigured `<html lang>`
  * (every locale path serves `lang="ru"`, with hreflang pointing at sibling
@@ -25,7 +36,7 @@
 
 import { SUPPRESSION_TTL_MS } from './time';
 
-/** One recorded redirect attempt: the URL we redirected FROM and when. */
+/** One recorded redirect attempt: a URL left or targeted, and when. */
 interface Attempt {
   url: string;
   ts: number;
@@ -127,20 +138,15 @@ export function getAttemptedUrls(): string[] {
   return readEntries().map((e) => e.url);
 }
 
-/** True if the current URL is one we previously redirected FROM. The
- *  redirect bounced us back — every redirect path should bail. */
-export function recentlyAttemptedHere(href: string = location.href): boolean {
+/** True if `href` is in this tab's attempted set: a page we redirected from,
+ *  or a target a caller recorded. */
+export function isAttemptedUrl(href: string): boolean {
   return getAttemptedUrls().includes(href);
 }
 
-/** True if `href` is a URL we previously redirected FROM. Used pre-nav to
- *  skip candidate targets that would re-enter the loop. */
-export function hasAttemptedNavTo(href: string): boolean {
-  return getAttemptedUrls().includes(href);
-}
-
-/** Record the current URL as one we just initiated a redirect from, stamped
- *  with the current time for TTL expiry. Re-marking an already-tracked URL is a
+/** Add `href` to the attempted set — by default the current URL, the page a
+ *  redirect leaves; pass a target to remember it too. Stamped with the current
+ *  time for TTL expiry. Re-marking an already-tracked URL is a
  *  no-op (its original timestamp stands, so the backoff counts from the first
  *  attempt). Writing here also persists the migrated/pruned entries. */
 export function markAttempt(href: string = location.href): void {

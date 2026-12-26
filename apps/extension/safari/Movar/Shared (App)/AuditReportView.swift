@@ -951,7 +951,7 @@ struct AuditRuleRow: View {
                 } else {
                     MovarVerdictBadge(
                         AuditVerdictStyle.badgeKind(for: result.verdict),
-                        text: HostStrings.auditFindingCount(result.findings.count))
+                        text: HostStrings.auditFindingCount(result.findingsTotal ?? result.findings.count))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -4,6 +4,7 @@ import { applyContentFilter, curtainAllHidden, revealAllNodes } from './content-
 import { teardownContentModification } from './content-modification';
 import { testContentPresenter } from './dom.test-utils';
 import { directClassify, FILTER_LANGS, makeNode, setBody } from './content-conceal.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 const RUSSIAN = 'Всё о программировании на русском языке';
 const UKRAINIAN = 'Як писати тести українською мовою, щоб їх було легко читати';
@@ -93,7 +94,7 @@ describe('"Hide all" on a card the mode switch curtained', () => {
     curtainAllHidden(document, testContentPresenter, onHideAll);
 
     const shadow = card.querySelector('[data-movar-curtain]')!.shadowRoot!;
-    [...shadow.querySelectorAll('button')].find((b) => b.textContent === 'Hide all')!.click();
+    trustedClick([...shadow.querySelectorAll('button')].find((b) => b.textContent === 'Hide all')!);
 
     expect(displayOf(card)).toBe('none !important');
     expect(onHideAll).toHaveBeenCalledTimes(1);

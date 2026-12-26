@@ -13,6 +13,7 @@ import {
   setupListboxPicker,
 } from '@movar/lang-pickers/picker.test-utils';
 import { filterWithTestPresenter as filterPickers } from './picker-filter.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 describe('filterPickers — a dropdown that opens without touching the DOM', () => {
   /** jsdom ships no ResizeObserver, so the slot watcher is never built unless
@@ -265,7 +266,7 @@ describe('restorePickerInPlace — a text-divider wrapper with no snapshot', () 
     const orphan = document.querySelector<HTMLElement>('[data-movar-kind="text-divider"]')!;
     expect(orphan.hasAttribute('data-movar-original-text')).toBe(false);
 
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
 
     expect(document.querySelector('[data-movar-kind="text-divider"]')).toBeNull();
     expect(document.querySelector<HTMLElement>('#ru')!.style.display).toBe('');

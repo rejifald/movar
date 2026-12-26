@@ -17,9 +17,11 @@ import type { FindingDraft } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import type { InventorySource, LanguageInventory } from '../inventory';
 import { alternateLanguage, pageInventory, pickerOptionLanguage } from '../inventory';
-import { pagesReachedBehindLink } from '../response-reading';
+import { pagesReachedBehindLink, targetLeftUnread } from '../response-reading';
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
+import { INVENTORY_LISTS, inventoryWasCut, listWasCut, sourceWasCut } from '../list-cut';
+import { quoted, quotedList, quotedUrl } from '../quote';
 
 const DECLARED = 'declared' as const;
 const PAGE = 'page' as const;
@@ -51,7 +53,7 @@ function byCode(left: string, right: string): number {
 /** Sorted and human-readable; never a bare empty string. */
 function describeSet(languages: Iterable<string>): string {
   const list = [...languages].toSorted(byCode);
-  return list.length === 0 ? 'no languages' : list.join(', ');
+  return list.length === 0 ? 'no languages' : quotedList(list);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -70,6 +72,8 @@ const SOURCE_LABEL: Readonly<Record<InventorySource, string>> = {
 function disagreementDrafts(page: PageEvidence, inv: LanguageInventory): readonly FindingDraft[] {
   const drafts: FindingDraft[] = [];
   for (const [source, declared] of inv.bySource) {
+    // A source read only in part cannot be said to omit a language.
+    if (sourceWasCut(page, source)) continue;
     const missing = [...inv.languages].filter((language) => !declared.has(language));
     if (missing.length === 0) continue;
     drafts.push({
@@ -88,6 +92,7 @@ const inventorySourcesDisagree: CoreRule<'page'> = {
   title: 'hreflang, picker and sitemap declare different language sets',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: INVENTORY_LISTS,
   scope: PAGE,
   run(ctx) {
     const inv = pageInventory(ctx.page);
@@ -95,7 +100,7 @@ const inventorySourcesDisagree: CoreRule<'page'> = {
       return notApplicable('the page declares no language inventory from any source');
     }
     const drafts = disagreementDrafts(ctx.page, inv);
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -115,6 +120,8 @@ interface PageGroup {
 function groupBySignature(pages: readonly PageEvidence[]): readonly PageGroup[] {
   const groups = new Map<string, PageGroup>();
   for (const page of pages) {
+    // A page whose declarations were read only in part has no set to compare.
+    if (inventoryWasCut(page)) continue;
     const languages = pageInventory(page).languages;
     const signature = [...languages].toSorted(byCode).join('|');
     const existing = groups.get(signature);
@@ -139,6 +146,7 @@ const inventoryVariesAcrossPages: CoreRule<'site'> = {
   title: 'Pages of the same site declare different inventories',
   capabilities: SITE_ONLY,
   grounding: DECLARED,
+  reads: INVENTORY_LISTS,
   scope: SITE,
   run(ctx) {
     const groups = groupBySignature(ctx.pages);
@@ -148,7 +156,7 @@ const inventoryVariesAcrossPages: CoreRule<'site'> = {
     const drafts: FindingDraft[] = groups
       .filter((group) => group !== baseline)
       .map((group) => varianceDraft(group, baseline, ctx.pages.length));
-    return findings(...drafts);
+    return findings(drafts);
   },
 };
 
@@ -170,44 +178,40 @@ function undeterminedDraft(
   };
 }
 
+/** The alternates' draft, when the whole list was read and none of it resolves. */
+function undeterminedAlternates(page: PageEvidence): readonly FindingDraft[] {
+  const { alternates } = page.document;
+  if (alternates.length === 0 || listWasCut(page, 'alternates')) return [];
+  if (alternates.some((alternate) => alternateLanguage(alternate) !== null)) return [];
+  return [
+    undeterminedDraft(page, undefined, `The page declares ${alternates.length} alternate link(s)`),
+  ];
+}
+
+/** The picker's draft, under the same condition. */
+function undeterminedPicker(page: PageEvidence): readonly FindingDraft[] {
+  const { picker } = page.document;
+  if (picker === null || picker.options.length === 0) return [];
+  if (listWasCut(page, 'pickerOptions')) return [];
+  if (picker.options.some((option) => pickerOptionLanguage(option.label) !== null)) return [];
+  const signal = `The page exposes a ${picker.kind} picker with ${picker.options.length} option(s)`;
+  return [undeterminedDraft(page, picker.nodePath, signal)];
+}
+
 const inventoryUndetermined: CoreRule<'page'> = {
   id: 'core/inventory-undetermined',
   title: 'Multilingual signals present, no inventory derivable',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { alternates, picker } = ctx.page.document;
     if (alternates.length === 0 && picker === null) {
       return notApplicable('the page carries no alternate links and no language picker');
     }
-    const drafts: FindingDraft[] = [];
-    if (
-      alternates.length > 0 &&
-      alternates.every((alternate) => alternateLanguage(alternate) === null)
-    ) {
-      drafts.push(
-        undeterminedDraft(
-          ctx.page,
-          undefined,
-          `The page declares ${alternates.length} alternate link(s)`,
-        ),
-      );
-    }
-    if (
-      picker !== null &&
-      picker.options.length > 0 &&
-      picker.options.every((option) => pickerOptionLanguage(option.label) === null)
-    ) {
-      drafts.push(
-        undeterminedDraft(
-          ctx.page,
-          picker.nodePath,
-          `The page exposes a ${picker.kind} picker with ${picker.options.length} option(s)`,
-        ),
-      );
-    }
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    const drafts = [...undeterminedAlternates(ctx.page), ...undeterminedPicker(ctx.page)];
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -231,10 +235,16 @@ const pickerOptionUndeclared: CoreRule<'page'> = {
   title: 'Picker offers a language nothing else declares',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { picker } = ctx.page.document;
     if (picker === null) return notApplicable('the page exposes no language picker');
+    if (listWasCut(ctx.page, 'alternates')) {
+      return notApplicable(
+        "the collector kept only part of this page's alternates, so no language can be called undeclared",
+      );
+    }
     const declared = declaredElsewhere(pageInventory(ctx.page));
     if (declared.size === 0) {
       return notApplicable(
@@ -251,11 +261,11 @@ const pickerOptionUndeclared: CoreRule<'page'> = {
           WARN,
           ctx.page,
           option,
-          `The picker offers "${option.label}" (${language}), but no hreflang or Link header on this page declares ${language}. Sitemaps are not read: unless one declares ${language}, search engines have no declared way to discover this version.`,
+          `The picker offers "${quoted(option.label)}" (${language}), but no hreflang or Link header on this page declares ${language}. Sitemaps are not read: unless one declares ${language}, search engines have no declared way to discover this version.`,
         ),
       );
     }
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    return drafts.length === 0 ? pass() : findings(drafts);
   },
 };
 
@@ -264,10 +274,16 @@ const pickerOmitsDeclaredLanguage: CoreRule<'page'> = {
   title: 'A declared language is absent from the picker',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['alternates', 'pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { picker } = ctx.page.document;
     if (picker === null) return notApplicable('the page exposes no language picker');
+    if (listWasCut(ctx.page, 'pickerOptions')) {
+      return notApplicable(
+        "the collector kept only part of this picker's entries, so no language can be called missing from it",
+      );
+    }
     const inv = pageInventory(ctx.page);
     const declared = declaredElsewhere(inv);
     const offered = inv.bySource.get('picker') ?? new Set<string>();
@@ -278,9 +294,9 @@ const pickerOmitsDeclaredLanguage: CoreRule<'page'> = {
       verdict: WARN,
       subject: subjectOf(ctx.page, picker.nodePath),
       evidence: [pageRef(ctx.page), nodeRef(ctx.page, picker.nodePath)],
-      summary: `Another source on this page declares a ${language} version, but the picker offers no entry for it, so a visitor has no manual way to switch to it.`,
+      summary: `Another source on this page declares a ${quoted(language)} version, but the picker offers no entry for it, so a visitor has no manual way to switch to it.`,
     }));
-    return findings(...drafts);
+    return findings(drafts);
   },
 };
 
@@ -293,6 +309,7 @@ const pickerNoNavigableTarget: CoreRule<'page'> = {
   title: 'Picker entry exposes no URL — no href, no hreflang, no navigable target',
   capabilities: STATIC_ONLY,
   grounding: DECLARED,
+  reads: ['pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { picker } = ctx.page.document;
@@ -306,10 +323,10 @@ const pickerNoNavigableTarget: CoreRule<'page'> = {
         FAIL,
         ctx.page,
         option,
-        `The picker's "${option.label}" entry exposes no href, so search engines cannot discover this language version and assistive technology cannot navigate to it — only a mouse-driven script could.`,
+        `The picker's "${quoted(option.label)}" entry exposes no href, so search engines cannot discover this language version and assistive technology cannot navigate to it — only a mouse-driven script could.`,
       ),
     );
-    return findings(...drafts);
+    return findings(drafts);
   },
 };
 
@@ -328,27 +345,37 @@ const pickerTargetUnresolvable: CoreRule<'page'> = {
    */
   capabilities: TRAVERSAL_ONLY,
   grounding: DECLARED,
+  reads: ['pickerOptions'],
   scope: PAGE,
   run(ctx) {
     const { picker } = ctx.page.document;
     if (picker === null) return notApplicable('the page exposes no language picker');
     const drafts: FindingDraft[] = [];
     let checked = 0;
+    let unread = 0;
     for (const option of picker.options) {
       if (option.href === null) continue;
       checked += 1;
       if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, option.href).length > 0) continue;
+      if (targetLeftUnread(ctx.evidence.source, ctx.page, option.href)) {
+        unread += 1;
+        continue;
+      }
       drafts.push(
         pickerOptionDraft(
           FAIL,
           ctx.page,
           option,
-          `The picker's "${option.label}" entry points to ${option.href}, but no page in the collected set resolves to it, so the target cannot be confirmed reachable.`,
+          `The picker's "${quoted(option.label)}" entry points to ${quotedUrl(option.href)}, but no page in the collected set resolves to it, so the target cannot be confirmed reachable.`,
         ),
       );
     }
     if (checked === 0) return notApplicable('no picker entry declares an href to resolve');
-    return drafts.length === 0 ? pass() : findings(...drafts);
+    if (drafts.length > 0) return findings(drafts);
+    // Never `pass` about a target nobody read.
+    return unread > 0
+      ? notApplicable('the collector did not request or read a picker target')
+      : pass();
   },
 };
 

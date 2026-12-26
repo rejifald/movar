@@ -615,6 +615,8 @@ export function attachTooltip(anchor: HTMLElement, opts: TooltipOptions): Toolti
     const action = opts.action;
     actionBtn.addEventListener('blur', scheduleClose);
     actionBtn.addEventListener('click', (e) => {
+      // Only the user's own click or key press, as in curtain.ts.
+      if (!e.isTrusted) return;
       e.stopPropagation();
       e.preventDefault();
       action.onClick({

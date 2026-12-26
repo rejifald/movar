@@ -17,7 +17,7 @@
 
 import type { Capability } from './capability';
 import type { CollectorStamp, Vantage } from './evidence';
-import type { Finding, Grounding, RuleScope, Verdict } from './finding';
+import type { Finding, FindingSubject, Grounding, RuleScope, Verdict } from './finding';
 
 /**
  * The `Report` wire-format version.
@@ -47,6 +47,12 @@ import type { Finding, Grounding, RuleScope, Verdict } from './finding';
  */
 export const REPORT_SCHEMA_VERSION = 1;
 
+/** How many `fail` findings about one subject are counted but not listed. */
+export interface UnlistedFailures {
+  readonly subject: FindingSubject;
+  readonly count: number;
+}
+
 /** What one rule reported, whether or not it ran. */
 export interface RuleResult {
   readonly rule: string;
@@ -57,6 +63,16 @@ export interface RuleResult {
   readonly capabilities: readonly Capability[];
   readonly verdict: Verdict;
   readonly findings: readonly Finding[];
+  /**
+   * How many findings the rule reached, present only when {@link findings}
+   * lists fewer. The verdict and `brokenPromises` are read from all of them.
+   */
+  readonly findingsTotal?: number;
+  /**
+   * The `fail` findings {@link findings} leaves out, counted per page. Present
+   * with {@link findingsTotal}.
+   */
+  readonly unlistedFailures?: readonly UnlistedFailures[];
   /**
    * The first of {@link notApplicableReasons}, for a one-line render. Present
    * iff `verdict` is `not-applicable`. Read the list, not this, to learn what
@@ -187,7 +203,7 @@ export interface Report {
    */
   readonly engine?: EngineStamp;
   readonly results: readonly RuleResult[];
-  /** Every graded finding, flattened in rule order. */
+  /** Every listed finding, flattened in rule order. */
   readonly findings: readonly Finding[];
   readonly coverage: CoverageSummary;
   /** The headline: how many `fail` findings. Observations are not scored. */

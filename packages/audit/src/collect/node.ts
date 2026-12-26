@@ -26,6 +26,7 @@ import { EVIDENCE_SCHEMA_VERSION } from '../evidence';
 import type {
   CookiePosture,
   Evidence,
+  NetworkSource,
   PageEvidence,
   ProbeEvidence,
   RobotsPosture,
@@ -45,6 +46,7 @@ import { createProber, EMPTY_ROBOTS, parseRobots, robotsAllows, sha256 } from '.
 import type { Prober, RobotsRules } from './probe';
 
 export * from './assemble';
+export type { ResolveHost } from './destination';
 export * from './digest';
 export * from './probe';
 
@@ -52,6 +54,18 @@ export * from './probe';
 export const DEFAULT_MATRIX_HEADERS: readonly (string | null)[] = [null, 'uk', 'ru', 'en', 'de'];
 
 const COLLECTOR_ID = 'node-fetch-jsdom';
+
+/**
+ * Declared targets one run considers. A refused one costs no request, so the
+ * request budget alone does not bound them.
+ */
+export const MAX_DECLARED_TARGETS = 200;
+
+const BYTES_PER_KIB = 1024;
+const ROBOTS_CEILING_KIB = 500;
+
+/** RFC 9309 §2.5 asks a crawler to parse at least this much of a `robots.txt`. */
+export const MAX_ROBOTS_BYTES = ROBOTS_CEILING_KIB * BYTES_PER_KIB;
 
 export interface NetworkCollectOptions {
   readonly url: string;
@@ -70,6 +84,37 @@ export interface NetworkCollectOptions {
   readonly now?: string;
   readonly prober?: Prober;
   readonly fetchImpl?: Parameters<typeof createProber>[0]['fetchImpl'];
+  readonly resolveHost?: Parameters<typeof createProber>[0]['resolveHost'];
+}
+
+/** The run's own prober, when the caller handed none in. */
+function proberFor(options: NetworkCollectOptions, vantage: Vantage): Prober {
+  return createProber({
+    vantage,
+    operatorUrls: [options.url],
+    ...(options.resolveHost === undefined ? {} : { resolveHost: options.resolveHost }),
+    ...(options.budget === undefined ? {} : { budget: options.budget }),
+    ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+  });
+}
+
+/** The matrix itself: the URL the operator typed, once per header. */
+async function collectColdLeg(
+  prober: Prober,
+  pages: PageSet,
+  probes: ProbeEvidence[],
+  options: NetworkCollectOptions,
+): Promise<void> {
+  for (const header of options.headers ?? DEFAULT_MATRIX_HEADERS) {
+    if (prober.remaining() === 0) break;
+    const { probe, body } = await prober.probe({ url: options.url, acceptLanguage: header });
+    // The requested URL may 302 to the locale it prefers, so the page this leg
+    // produced is the chain's destination — not the URL we asked for. Digesting
+    // the redirect stub instead would make `core/serving-declared-never-served`
+    // claim a language is never served when it plainly is.
+    const pageId = body === null ? null : addPage(pages, probe, body, 'requested');
+    probes.push(pageId === null ? probe : { ...probe, pageId });
+  }
 }
 
 /**
@@ -83,13 +128,7 @@ export interface NetworkCollectOptions {
  */
 export async function collectNetwork(options: NetworkCollectOptions): Promise<Evidence> {
   const vantage = options.vantage ?? LOCAL_VANTAGE;
-  const prober =
-    options.prober ??
-    createProber({
-      vantage,
-      ...(options.budget === undefined ? {} : { budget: options.budget }),
-      ...(options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
-    });
+  const prober = options.prober ?? proberFor(options, vantage);
 
   const probes: ProbeEvidence[] = [];
   // The page set links each probe to the document its body produced. Without
@@ -97,16 +136,7 @@ export async function collectNetwork(options: NetworkCollectOptions): Promise<Ev
   // actually serve?" and silently degrade to `not-applicable`.
   const pages = createPageSet(digestDocument);
 
-  for (const header of options.headers ?? DEFAULT_MATRIX_HEADERS) {
-    if (prober.remaining() === 0) break;
-    const { probe, body } = await prober.probe({ url: options.url, acceptLanguage: header });
-    // The requested URL may 302 to the locale it prefers, so the page this leg
-    // produced is the chain's destination — not the URL we asked for. Digesting
-    // the redirect stub instead would make `core/serving-declared-never-served`
-    // claim a language is never served when it plainly is.
-    const pageId = body === null ? null : addPage(pages, probe, body, 'requested');
-    probes.push(pageId === null ? probe : { ...probe, pageId });
-  }
+  await collectColdLeg(prober, pages, probes, options);
 
   // Before declared-target expansion, deliberately: see {@link collectWarmLeg}
   // for what a budget too small for both buys, and why this way round.
@@ -115,9 +145,10 @@ export async function collectNetwork(options: NetworkCollectOptions): Promise<Ev
   }
 
   const robots = robotsPostureOf(options);
-  if (options.followDeclaredTargets === true) {
-    await followDeclared(prober, pages, probes, createRobotsGate(prober, robots));
-  }
+  const declaredTargetsCut =
+    options.followDeclaredTargets === true
+      ? await followDeclared(prober, pages, probes, createRobotsGate(prober, robots))
+      : undefined;
 
   return {
     schemaVersion: EVIDENCE_SCHEMA_VERSION,
@@ -129,6 +160,7 @@ export async function collectNetwork(options: NetworkCollectOptions): Promise<Ev
       robots,
       cookies: cookiePostureOf(options, probes),
       requestedUrls: [options.url],
+      ...(declaredTargetsCut === undefined ? {} : { declaredTargetsCut }),
     },
     collectedAt: options.now ?? new Date().toISOString(),
     collector: { id: COLLECTOR_ID, version: '1' },
@@ -156,6 +188,7 @@ function addPage(
   body: string,
   reach: PageEvidence['reach'],
 ): string | null {
+  if (probe.bodyTruncated === true) return null;
   const headers = documentHeadersOf(probe);
   return pages.add({
     url: finalUrlOf(probe),
@@ -335,9 +368,14 @@ async function fetchRobots(prober: Prober, origin: string): Promise<RobotsRules>
     const { probe, body } = await prober.probe({
       url: `${origin}/robots.txt`,
       acceptLanguage: null,
+      maxBodyBytes: MAX_ROBOTS_BYTES,
     });
     const served = probe.outcome === 'ok' && isServedResource(probe.status);
-    return served && body !== null ? parseRobots(body) : EMPTY_ROBOTS;
+    if (!served || body === null) return EMPTY_ROBOTS;
+    // A cut file's last line may be half a path, which would disallow more than
+    // the site wrote: it is dropped.
+    const whole = probe.bodyTruncated === true ? body.slice(0, body.lastIndexOf('\n') + 1) : body;
+    return parseRobots(whole);
   } catch {
     return EMPTY_ROBOTS;
   }
@@ -452,19 +490,24 @@ function robotsSubjectOf(target: string): string {
   return `${pathname}${search}`;
 }
 
-/** Follow only what the collected pages' own markup declares. Never discovery. */
+/**
+ * Follow only what the collected pages' own markup declares. Never discovery.
+ * Answers with the cut, when the markup declares more targets than one run
+ * considers.
+ */
 async function followDeclared(
   prober: Prober,
   pages: PageSet,
   probes: ProbeEvidence[],
   allows: (target: string) => Promise<boolean>,
-): Promise<void> {
+): Promise<NetworkSource['declaredTargetsCut']> {
   // Snapshotted before the loop: the targets are the ones the MATRIX revealed,
   // and following a target's own declarations too would be crawling.
   const entries = pages.entries();
   const declared = budgetOrderOf(declaredTargetsOf(entries), entries);
+  const considered = declared.slice(0, MAX_DECLARED_TARGETS);
 
-  for (const target of declared) {
+  for (const target of considered) {
     if (prober.remaining() === 0) break;
     if (!(await allows(target))) continue;
     // Re-read, never reserved: the gate may have bought this origin's
@@ -477,6 +520,9 @@ async function followDeclared(
     const pageId = body === null ? null : addPage(pages, probe, body, 'declared-target');
     probes.push(pageId === null ? probe : { ...probe, pageId });
   }
+  return declared.length === considered.length
+    ? undefined
+    : { declared: declared.length, considered: considered.length };
 }
 
 function safeUrl(href: string, base: string | undefined): string | null {

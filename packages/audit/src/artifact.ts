@@ -268,7 +268,7 @@ function ruleNote(result: RuleResult): string {
     return result.notApplicableReason ?? 'the rule found nothing to adjudicate';
   }
   if (result.findings.length === 0) return '';
-  return plural(result.findings.length, 'finding');
+  return plural(result.findingsTotal ?? result.findings.length, 'finding');
 }
 
 /** One row of the per-rule table, keyed by rule id so the table stays machine-readable. */

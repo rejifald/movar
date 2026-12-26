@@ -99,13 +99,15 @@ describe('page iteration', () => {
     id: 'core/fails-on-about',
     run: (ctx) =>
       ctx.page.id === 'page-2'
-        ? findings({
-            grounding: 'declared',
-            verdict: 'fail',
-            subject: { url: ctx.page.url ?? '' },
-            evidence: [{ kind: 'page', pageId: ctx.page.id }],
-            summary: 'the about page is broken',
-          })
+        ? findings([
+            {
+              grounding: 'declared',
+              verdict: 'fail',
+              subject: { url: ctx.page.url ?? '' },
+              evidence: [{ kind: 'page', pageId: ctx.page.id }],
+              summary: 'the about page is broken',
+            },
+          ])
         : pass(),
   };
 
@@ -189,13 +191,15 @@ describe('per-page adjudication', () => {
       id: 'core/fails-on-page-two',
       run: (ctx) =>
         ctx.page.id === 'page-2'
-          ? findings({
-              grounding: 'declared',
-              verdict: 'fail',
-              subject: { path: ctx.page.path ?? '' },
-              evidence: [{ kind: 'page', pageId: ctx.page.id }],
-              summary: 'the about page is broken',
-            })
+          ? findings([
+              {
+                grounding: 'declared',
+                verdict: 'fail',
+                subject: { path: ctx.page.path ?? '' },
+                evidence: [{ kind: 'page', pageId: ctx.page.id }],
+                summary: 'the about page is broken',
+              },
+            ])
           : notApplicable(`no subject on ${ctx.page.id}`),
     };
     const result = only(filesystemEvidence(threePages), failsOnPageTwo);
@@ -263,15 +267,17 @@ describe('grading inside evaluate', () => {
     id: 'core/hybrid-rule',
     hybrid: true,
     run: (ctx) =>
-      findings({
-        grounding: 'declared',
-        verdict: 'fail',
-        via: 'classified',
-        denominator: { examined: 812, matched: 47 },
-        subject: { url: ctx.page.url ?? '' },
-        evidence: [],
-        summary: '47 of 812 text nodes classified ru',
-      }),
+      findings([
+        {
+          grounding: 'declared',
+          verdict: 'fail',
+          via: 'classified',
+          denominator: { examined: 812, matched: 47 },
+          subject: { url: ctx.page.url ?? '' },
+          evidence: [],
+          summary: '47 of 812 text nodes classified ru',
+        },
+      ]),
   };
 
   it('downgrades a classifier-grounded accusation to an observation', () => {
@@ -287,14 +293,16 @@ describe('grading inside evaluate', () => {
       ...hybrid,
       id: 'core/uncounted',
       run: (ctx) =>
-        findings({
-          grounding: 'declared',
-          verdict: 'warn',
-          via: 'classified',
-          subject: { url: ctx.page.url ?? '' },
-          evidence: [],
-          summary: 'some text nodes classified ru',
-        }),
+        findings([
+          {
+            grounding: 'declared',
+            verdict: 'warn',
+            via: 'classified',
+            subject: { url: ctx.page.url ?? '' },
+            evidence: [],
+            summary: 'some text nodes classified ru',
+          },
+        ]),
     };
     expect(() => evaluate(networkEvidence([makePage()]), rulesetOf(uncounted))).toThrow(
       RuleContractError,
@@ -313,14 +321,16 @@ describe('the classifier seam', () => {
         if (sample === undefined) return notApplicable('no text nodes were sampled');
         const verdict = ctx.classify(sample.text, ['uk', 'ru']);
         if (verdict === null) return notApplicable('the classifier abstained');
-        return findings({
-          grounding: 'classified',
-          verdict: 'observation',
-          denominator: { examined: ctx.page.document.textNodes.length, matched: 1 },
-          subject: { node: sample.nodePath },
-          evidence: [{ kind: 'node', pageId: ctx.page.id, nodePath: sample.nodePath }],
-          summary: `1 of 1 text nodes classified ${verdict.language}`,
-        });
+        return findings([
+          {
+            grounding: 'classified',
+            verdict: 'observation',
+            denominator: { examined: ctx.page.document.textNodes.length, matched: 1 },
+            subject: { node: sample.nodePath },
+            evidence: [{ kind: 'node', pageId: ctx.page.id, nodePath: sample.nodePath }],
+            summary: `1 of 1 text nodes classified ${verdict.language}`,
+          },
+        ]);
       },
     };
     const page = makePage({

@@ -12,6 +12,7 @@ import {
   setupListboxPicker,
 } from '@movar/lang-pickers/picker.test-utils';
 import { filterWithTestPresenter as filterPickers } from './picker-filter.test-utils';
+import { trustedClick } from '../test/trusted-click';
 
 /** What a teardown does to the page: drop every injected host, leaving the
  *  module-level bookkeeping behind exactly as the real sweeps do. */
@@ -121,7 +122,7 @@ describe('filterPickers — list-shaped pickers get an in-row chip, never toolti
     filterPickers(findLanguagePickers(), ['ru']);
 
     const host = expectEntryCurtained('#opt-ru');
-    host.shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!.click();
+    trustedClick(host.shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!);
 
     const entry = document.querySelector<HTMLElement>('#opt-ru')!;
     // Back to the site's own display value, not the `none !important` the chip
@@ -339,7 +340,7 @@ describe('filterPickers — restore covers rows the Picker snapshot never saw', 
     filterPickers(findLanguagePickers(), ['ru', 'be']);
     expect(getEntryCurtainHosts()).toHaveLength(2);
 
-    first.shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!.click();
+    trustedClick(first.shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!);
 
     // Both rows are back and NO chip is left behind claiming otherwise.
     expect(getEntryCurtainHosts()).toHaveLength(0);
@@ -472,9 +473,9 @@ describe('filterPickers — one chip of several restores the whole list', () => 
     filterPickers(findLanguagePickers(), ['ru', 'be']);
     expect(getEntryCurtainHosts()).toHaveLength(2);
 
-    expectEntryCurtained('#opt-ru')
-      .shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!
-      .click();
+    trustedClick(
+      expectEntryCurtained('#opt-ru').shadowRoot!.querySelector<HTMLButtonElement>('button.chip')!,
+    );
 
     expect(getEntryCurtainHosts()).toHaveLength(0);
     for (const id of ['#opt-ru', '#opt-be']) {

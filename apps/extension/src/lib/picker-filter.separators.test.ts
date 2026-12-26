@@ -10,6 +10,7 @@ import {
   describeNodes,
 } from './picker-filter.test-utils';
 import { restoreElement } from './concealment';
+import { trustedClick } from '../test/trusted-click';
 
 describe('filterPickers — orphan edge-border cleanup', () => {
   // The fourth divider shape: the separator is not a node at all but a CSS
@@ -142,7 +143,7 @@ describe('filterPickers — orphan edge-border cleanup', () => {
     filterPickers(findLanguagePickers(), ['ru']);
     const ua = document.querySelector<HTMLElement>('#ua')!;
     ua.focus();
-    getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!.click();
+    trustedClick(getTooltipHosts()[0]!.shadowRoot!.querySelector<HTMLButtonElement>('.action')!);
     expect(ua.style.getPropertyValue('border-right-width')).toBe('2px');
     expect(ua.hasAttribute(BORDER_ATTR)).toBe(false);
   });
@@ -389,4 +390,17 @@ describe('filterPickers — an edge-border snapshot survives a later pass', () =
     expect(ua.style.getPropertyValue('border-right-width')).toBe('1px');
     expect(ua.style.getPropertyPriority('border-right-width')).toBe('');
   });
+});
+
+describe('filterPickers — separator trimming in long container text', () => {
+  // Far more separators than a real switcher holds, followed by a letter: the
+  // timeout is generous, and only a pass that rereads the run would miss it.
+  const run = '|'.repeat(400_000);
+
+  it('trims the edge facing the hidden entry and keeps the rest of the text', () => {
+    setBody(`<div id="picker"><a hreflang="uk">UA</a>${run}x | <a hreflang="ru">RU</a></div>`);
+    filterPickers(findLanguagePickers(), ['ru']);
+    const divider = document.querySelector('[data-movar-kind="text-divider"]');
+    expect(divider?.textContent).toBe(`${run}x`);
+  }, 30_000);
 });

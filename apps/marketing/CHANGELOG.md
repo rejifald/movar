@@ -12,6 +12,8 @@
 - 23eec7b: The green on light screens is a little deeper, from buttons and switches to charts. Dark screens keep the green they had.
 - 05b99a3: The Discord link works again: it now uses an invite that never expires.
 - 81854fd: In Ukrainian the extension is now named «Мовар», in the browser's extension list and in the stores.
+- 7172832: The privacy policy now says all the things the alarms permission is used for.
+- 321b378: The tablet pictures on the home page show the new kestrel logo.
 
 ## 0.1.1
 

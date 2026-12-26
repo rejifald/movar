@@ -6,6 +6,7 @@
 
 - 3fe61af: The audit no longer mistakes an answer to `Accept-Language: en` for what a site shows by default. A site that opens in Ukrainian and switches to English on request used to fail `ua/state-language-not-default` or `ua/state-language-absent`; those rules now judge only what the site served to a request that stated no language and carried no cookies, at the address the audit was given. An English page the audit reached by following the site's own link to `/en/` is no longer reported as the default either; for this, evidence now records which addresses the audit was asked for (`requestedUrls`, `schemaVersion` 7), and older evidence is judged as before. `ua/state-language-not-default-by-ip` compares the same kind of response between network locations, and now also notices a site that redirects each location to a different language. Rules that follow a declared language link (`core/hreflang-target-wrong-language`, `core/hreflang-not-reciprocal`, `core/switch-no-effect` and the volume check in `ua/state-language-version-lesser`) read the page that link opens by default, not the first one the audit happened to collect there. `core/switch-bounces` and `core/hreflang-target-unresolvable` likewise read the request that stated no language, so a redirect given to a stated preference is no longer reported as a language version nobody can reach.
 - a7580b3: A saved Movar Audit report no longer contains cookie values or other response headers that describe whoever ran it, and the command-line report prints the audited site's text without control characters.
+- 2ff8bdd: Movar Audit now reads no more than 4 MB of a page and says so when a page is larger, and the command-line audit no longer follows a site's redirects or language links to addresses on your own machine or local network.
 - Updated dependencies [c09932d]
 - Updated dependencies [c51b1c9]
 - Updated dependencies [3fe61af]
@@ -15,6 +16,8 @@
 - Updated dependencies [beff57a]
 - Updated dependencies [af87b13]
 - Updated dependencies [f22f1b5]
+- Updated dependencies [c4f0e5c]
+- Updated dependencies [2ff8bdd]
   - @movar/audit@0.2.3
 
 ## 0.2.0

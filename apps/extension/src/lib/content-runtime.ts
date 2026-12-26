@@ -30,6 +30,7 @@ import { resolveNeeds } from './capabilities';
 import type { CapabilityNeeds } from './capabilities';
 import { reactToSettingsChange } from './settings-reaction';
 import { createApplyPass } from './apply-pass';
+import { isCloudflareChallenge } from './challenge-page';
 import type { IsCurrent } from './apply-pass';
 import {
   clearAttempt,
@@ -656,6 +657,10 @@ async function applyContentCapabilities(
 // fallow-ignore-next-line complexity
 async function applyOnceInner(settings: MovarSettings, isCurrent: IsCurrent): Promise<boolean> {
   if (userOverride) return false;
+  // A bot gate is left as it is: nothing detected, navigated, clicked or hidden,
+  // and the loop guard neither cleared nor marked, so the page behind it finds
+  // the guard as it was. Asked on every pass, as the page builds itself up.
+  if (isCloudflareChallenge(document)) return false;
   // Build the model once — one DOM walk covers both pageLang detection and
   // picker filtering; remembering the containers here also powers the
   // capture-phase click listener's "is this a real picker click" check.

@@ -15,6 +15,7 @@ fixtures/
   youtube/          YouTube results/feed pages   → YOUTUBE_EXTRACTOR + classifyBySnippet
   pickers/          Language-picker captures     → @movar/lang-pickers classification
   redirect-sites/   bing / ddg / electrica-shop  → getRuleForHost (+ picker for electrica)
+  challenge/        Cloudflare challenge page           → isCloudflareChallenge (leave the page alone)
 ```
 
 Each fixture is a pair:
@@ -33,6 +34,8 @@ so its tsconfig carries no node types):
   `google-serp/` and `youtube/`.
 - `apps/extension/src/lib/corpus-pickers.test.ts` — routes `pickers/` and
   `redirect-sites/` through `@movar/lang-pickers` + `getRuleForHost`.
+- `apps/extension/src/lib/content-runtime.challenge.test.ts` — the content runtime
+  over `challenge/`.
 - `apps/extension/src/lib/bosch-regression.test.ts` — the bosch picker
   regression, repointed here.
 

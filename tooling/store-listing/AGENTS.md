@@ -24,7 +24,8 @@ extension and Movar.app from the checked-out commit and runs every capture unatt
 `production` approval, and `capture-mac` waits for it. A run that cannot assert a shot's state
 fails instead of writing it. `frame` and `frame-desktop` frame what was captured, then `place`
 places every framed set with `src/publish/place.ts`, and `propose` pushes a
-`listing/refresh-<run id>` branch and links a pre-filled PR from the run summary:
+`listing/refresh-<run id>` branch and links a pre-filled PR from the run summary (a restarted run
+adds to the branch its earlier attempt pushed, `scripts/push-listing-refresh.sh`):
 `app-store/{iphone-6.9,ipad-13,mac}/<locale>` (the Mac host-app shots 05–07 stay),
 `firefox/<locale>` (AMO), `chrome/<locale>` (the Chrome bundle), and the movar.fyi drum WebPs. Review
 the contact sheets in the run's artifacts before merging; you open the PR from that link, which
@@ -134,6 +135,9 @@ machine you own, then pass `--local-proxy-already-set`.
   writes its own copy of `Extensions.plist` back and can undo the "Allow" Settings just stored.
   The enable flow still passes; the next shot fails with Safari's «Запитано додатковий дозвіл»
   banner on the page. `runSetupSteps` in `src/capture/setup.ts` closes it first.
+- **The Mac capture turns content hiding on in the host app's own window, or fails.** Never write
+  the App Group store instead: that step is the only one that looks at Movar's Mac window, and with
+  a fallback the job stayed green while the window opened empty (run 51991260042).
 - iOS 26 Settings switches ignore taps on their labels; flows tap them by position. The host
   app's content toggle has no accessibility identifier yet.
 - **Flow budgets are sized for CI, not a fast Mac:** one hierarchy read takes ~10 s on the macOS

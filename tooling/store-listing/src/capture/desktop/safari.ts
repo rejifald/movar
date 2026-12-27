@@ -18,7 +18,6 @@ import { X509Certificate } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { defaultSettings } from '@movar/settings';
 import { PACKAGE_ROOT } from '../build';
 import { hostSettingsSummary } from '../gates';
 import { sleepSync } from '../retry';
@@ -505,7 +504,10 @@ export class SafariUi {
 
   // ── host app ──
 
-  /** Turn content hiding on in the host app (its real toggle); falls back to the App Group store. */
+  /**
+   * Turn content hiding on with the host app's own toggle. An app whose window shows no
+   * toggle fails the capture: this is the only step that looks at that window (AGENTS.md).
+   */
   enableContentHiding(appPath: string): void {
     out('open', ['-a', appPath, '--args', '-AppleLanguages', '(en)']);
     sleepSync(5000);
@@ -542,13 +544,9 @@ export class SafariUi {
       });
       log(`▸ host app ▸ ${HOST_CONTENT_TOGGLE}: ${String(r.before)} → ${String(r.after)}`);
       this.evidence('host-content-hiding', HOST_APP_BUNDLE);
-    } catch (error) {
-      log(
-        `▸ host app toggle not reachable (${String(error)}); writing the App Group store instead`,
-      );
-      writeAppGroupContentHiding();
+    } finally {
+      this.quitApp(HOST_APP_BUNDLE, 'Movar', HOST_QUIT);
     }
-    this.quitApp(HOST_APP_BUNDLE, 'Movar', HOST_QUIT);
     sleepSync(1500);
     log(`▸ host settings: ${hostSettingsSummary(readAppGroup())}`);
   }
@@ -670,25 +668,4 @@ function readAppGroup(): string {
   } catch (error) {
     return `unreadable (${String(error)})`;
   }
-}
-
-/** The extension adopts host-app settings when `settingsRev` moves (MovarAppGroup contract). */
-function writeAppGroupContentHiding(): void {
-  const plist = appGroupPlist();
-  let current: Record<string, unknown> = { ...defaultSettings };
-  let rev = 0;
-  try {
-    current = JSON.parse(out('defaults', ['read', plist, 'settings'])) as Record<string, unknown>;
-    rev = Number.parseInt(out('defaults', ['read', plist, 'settingsRev']).trim(), 10) || 0;
-  } catch {
-    // nothing stored yet
-  }
-  out('defaults', [
-    'write',
-    plist,
-    'settings',
-    '-string',
-    JSON.stringify({ ...current, contentModification: true }),
-  ]);
-  out('defaults', ['write', plist, 'settingsRev', '-int', String(rev + 1)]);
 }

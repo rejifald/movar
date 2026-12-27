@@ -108,7 +108,7 @@ export function evaluateGates(input: GateInput): string[] {
 const RAW_DUMP_CHARS = 300;
 
 export function hostSettingsSummary(dump: string): string {
-  const hiding = /contentModification\\?"\s*:\s*(true|false)/.exec(dump)?.[1] ?? '?';
+  const hiding = /contentModification\\*"\s*:\s*(true|false)/.exec(dump)?.[1] ?? '?';
   // `settingsRev = 3;` in a defaults dump, `"settingsRev" : 3` in plutil JSON.
   const rev = /settingsRev"?\s*[=:]\s*(\d+)/.exec(dump)?.[1] ?? '?';
   const summary = `contentModification=${hiding} rev=${rev}`;

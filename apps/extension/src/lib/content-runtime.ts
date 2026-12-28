@@ -17,6 +17,8 @@ import {
   languageFromSelfHreflang,
 } from '@movar/page-language';
 import { sampleVisibleText } from './page-text';
+import { onPauseStorageChange } from './pause';
+import type { StoredPauses } from './pause';
 import type { ContentCorrection, ContentModificationContext } from '../dynamic/features/conceal';
 import type { ProvisionedContentPresenter } from '../dynamic/features/curtain-ui';
 // Import the pure resolver from the `/resolve` subpath, NOT the package barrel:
@@ -38,10 +40,10 @@ import { createSettingsWriter, onSettingsChange } from './settings';
 import {
   isOffBySettings,
   LIVE_REASONS,
-  onStandDownChange,
   readStandDown,
   RELOAD_REASONS,
   standDownFor,
+  standDownStateFrom,
 } from './stand-down';
 import type { StandDownState } from './stand-down';
 import { applyStrategy, isInSearchParamsScope } from './strategy';
@@ -504,6 +506,17 @@ const gateDeps: LanguageGateDeps = {
   },
 };
 
+/** The worker's reply, or null when it cannot be reached (SW mid-teardown, etc.).
+ *  The retry then navigates anyway: without the suspend the DNR rule may re-add
+ *  the filter param, no worse than before that guard existed. */
+async function askWorker(message: MovarMessage): Promise<unknown> {
+  try {
+    return await browser.runtime.sendMessage(message);
+  } catch {
+    return null;
+  }
+}
+
 /** Side-effect surface for the empty-results retry (see
  *  `lib/empty-results-retry.ts`), minus the per-tick `isActive` staleness
  *  check — applyOnceInner spreads that in, since each pass has its own. DOM
@@ -528,15 +541,10 @@ const emptyRetryDeps: Omit<EmptyResultsRetryDeps, 'isActive'> = {
   markAttempt,
   record,
   suspendRedirect: async () => {
-    try {
-      await browser.runtime.sendMessage({
-        type: 'movar:suspendGoogleRedirect',
-      } satisfies MovarMessage);
-    } catch {
-      // Background unreachable (SW mid-teardown, etc.): navigate anyway. Without
-      // the suspend the DNR rule may re-add the filter param — no worse than
-      // before this guard existed.
-    }
+    const hold = await askWorker({ type: 'movar:suspendGoogleRedirect' });
+    return () => {
+      if (typeof hold === 'string') void askWorker({ type: 'movar:releaseGoogleRedirect', hold });
+    };
   },
 };
 
@@ -561,6 +569,11 @@ const ADDRESS_POLL_MS = 1000;
  *  out of date or runs again is decided in `lib/apply-pass.ts`; the listeners
  *  below only tell it what happened. */
 const applyPass = createApplyPass(async (settings, isLatest) => {
+  // Half a page misleads a pass: a challenge whose script is still to come looks
+  // like an ordinary page, and would clear the loop guard. main() runs a pass once
+  // the page is parsed. Ask the document, don't wait for DOMContentLoaded: a load
+  // that the user stops never fires it.
+  if (document.readyState === 'loading') return false;
   // Compare the address too, not only wait to be told of a change: a poll can
   // report it long after detection has answered.
   const startHref = location.href;
@@ -1150,20 +1163,63 @@ function installLocationChangeListener(live: LiveSettings, ctx: ContentScriptCon
   });
 }
 
-/** React live to a pause or a snooze starting or ending on this host. On a
- *  start: abort any in-flight tick, tear down concealment and make applyOnce
- *  inert, so the redirect ladder and concealment stop in this already-open tab
- *  (the background's DNR rules only affect new requests). On an end: re-evaluate
- *  the page with the latest settings. The other reasons to stand down take
- *  effect on the next load, so a change to one of them changes nothing here. */
+/** The reasons that keep an already open tab inert. "Until the next update" is
+ *  among them although it is read once per load: the crash screen reloads the tab
+ *  right after storing it, and until then no pass may touch the page. */
+const OPEN_TAB_REASONS = [...LIVE_REASONS, 'until-update'] as const;
+
+/** {@link readStandDown}, tried twice while `isWanted`. Null when both fail. */
+async function tryReadStandDown(isWanted: () => boolean): Promise<StandDownState | null> {
+  try {
+    return await readStandDown();
+  } catch {
+    if (!isWanted()) return null;
+  }
+  try {
+    return await readStandDown();
+  } catch {
+    // The caller goes by what the change itself said.
+    return null;
+  }
+}
+
+/** React live to a change of the pause, the snoozes or the crash-screen list. When
+ *  it covers this host: abort any in-flight tick, tear down concealment and make
+ *  applyOnce inert, so the redirect ladder and concealment stop in this
+ *  already-open tab (the background's DNR rules only affect new requests). When
+ *  it no longer does: re-evaluate the page with the latest settings.
+ *
+ *  Passes stop before the read that tells whether this host is concerned: a
+ *  detection answer in those milliseconds would still switch the page. When it is
+ *  not concerned, the resume runs the pass that was dropped, unless the settings
+ *  turn Movar off here: then nothing follows.
+ *
+ *  A settings change is not listened for: off and exempt take effect on the next
+ *  load. */
 function installStandDownListener(live: LiveSettings): void {
-  onStandDownChange(() => {
+  let changeCount = 0;
+  // For a read that fails. Nothing covered this host while the tab worked, so
+  // from then on every reason to stop has come through here, in `told`. A tab
+  // that never worked has a reason that no change told it about.
+  let hasWorked = false;
+  let told: StoredPauses = {};
+  onPauseStorageChange((changed) => {
+    if (applyPass.standDown()) hasWorked = true;
+    told = { ...told, ...changed };
+    changeCount += 1;
+    const thisChange = changeCount;
+    const isLatest = (): boolean => changeCount === thisChange;
     void (async () => {
-      const state = await readStandDown();
-      if (standDownFor(state, location.hostname, LIVE_REASONS) === null) {
-        applyPass.resume(live.current);
-      } else if (applyPass.standDown()) {
+      const read = await tryReadStandDown(isLatest);
+      // A later change is being read, and its answer is the one that counts.
+      if (!isLatest()) return;
+      const state = read ?? standDownStateFrom(live.current, told);
+      const host = location.hostname;
+      if (standDownFor(state, host, OPEN_TAB_REASONS)) {
         teardownContentModification();
+      } else if (read || hasWorked) {
+        const isOff = isOffBySettings(state.settings, host) || isOffBySettings(live.current, host);
+        applyPass.resume(isOff ? null : live.current);
       }
     })();
   });

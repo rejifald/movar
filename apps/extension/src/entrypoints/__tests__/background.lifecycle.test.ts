@@ -325,7 +325,7 @@ describe('onStartup', () => {
     release();
 
     await vi.waitFor(() => {
-      expect(sendResponse).toHaveBeenCalledWith(true);
+      expect(sendResponse).toHaveBeenCalledWith(expect.any(String));
     });
     expect(googleRedirectRule()).toBeUndefined();
   });

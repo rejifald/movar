@@ -175,9 +175,10 @@ function assertBackgroundModuleType(outDir: string): void {
  * counterpart in apps/extension/scripts/check-content-bundle.mts measures the
  * esbuild-metafile import graph (80 KB budget) and prints the per-package
  * contributor breakdown + does the precise franc-in-graph check; this guard runs
- * on every `wxt build` and is the one that gates CI. The 56 KB artifact budget
- * sits ~8 KB over the real ~48.5 KB content.js — enough headroom for normal
- * growth, tight enough that a moderately heavy dep (let alone franc) trips it.
+ * on every `wxt build` and is the one that gates CI. It prints the current size
+ * and what is left. The 56 KB artifact budget was set ~8 KB over the content.js of
+ * the time — enough headroom for normal growth, tight enough that a moderately
+ * heavy dep (let alone franc) trips it.
  *
  * This budget is a tripwire for an accidental heavy dep, NOT a device-derived
  * performance limit — hence the franc-shaped error message below. Bump it

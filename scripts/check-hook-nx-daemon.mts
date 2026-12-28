@@ -6,8 +6,9 @@
  * Every hook command in `lefthook.yml` that reaches Nx must set
  * `env: NX_DAEMON: 'false'`, or start with `NX_DAEMON=false` (issue #693,
  * docs/pitfalls.md): an Nx daemon that a hook starts or talks to takes on git's
- * `GIT_INDEX_FILE` and can overwrite the index with another repository's files (nrwl/nx#37436, fixed in Nx 24.0.1; the
- * setting and this guard can go once the repo is on it).
+ * `GIT_INDEX_FILE` and can overwrite the index with another repository's files
+ * (nrwl/nx#37436, fixed in Nx 24.0.1; the setting and this guard can go once the
+ * repo is on it).
  *
  * "Reaches Nx" is read from what the command runs, not from a list of names: it
  * names `nx` itself, or it runs a package.json script that does, followed
@@ -15,9 +16,16 @@
  * A lefthook `script:` entry cannot be read at all, so it needs the setting
  * regardless.
  *
- * Not followed, so set it by hand: a shell or TypeScript file that spawns Nx, a
- * `pre<name>` or `post<name>` script, a pnpm shorthand (`pnpm t`), and the root
- * package named by `--filter`. A command that runs in a member through
+ * Not followed, so set it by hand:
+ *   - a shell or TypeScript file that spawns Nx;
+ *   - a `pre<name>` or `post<name>` script;
+ *   - a shorthand or alias (`pnpm t`, `npm run-script`), and `npm --prefix <dir>`;
+ *   - the root package named by `--filter`;
+ *   - a pnpm flag with a separate value that `FLAGS_WITH_VALUE` lacks
+ *     (`pnpm --workspace-concurrency 1 lint`);
+ *   - a command continued on the next line with a backslash;
+ *   - lefthook's hook-level `setup:`.
+ * A command that runs in a member through
  * `pnpm -C <dir>`, `cd <dir>` or lefthook's `root:` is looked up among the root
  * scripts, so it can be missed or reported for nothing.
  *

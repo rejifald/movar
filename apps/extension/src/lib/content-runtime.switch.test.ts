@@ -11,6 +11,7 @@ import { browser } from 'wxt/browser';
 import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import type { CorrectionEvent } from '@movar/events';
+import { RETRY_SETTLE_DELAY_MS } from './empty-results-retry';
 import { getAttemptedUrls, markAttempt } from './loop-guard';
 import { getPickerChoice, recordPickerChoice } from './session-choice';
 import { getCorrectionEvents } from './events';
@@ -23,6 +24,7 @@ import {
 import {
   recordBackgroundMessages,
   stubLocation,
+  stubMutationObserver,
   useContentRuntime,
 } from './content-runtime.test-utils';
 
@@ -227,6 +229,30 @@ describe('switch side effects', () => {
   });
 });
 
+/** Holds the runtime's storage reads until the returned function is called. */
+function holdStorageReads(): () => void {
+  let release: () => void = vi.fn();
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const read = fakeBrowser.storage.local.get.bind(fakeBrowser.storage.local);
+  vi.spyOn(fakeBrowser.storage.local, 'get').mockImplementation(async (keys) => {
+    await released;
+    return read(keys as never);
+  });
+  return () => {
+    release();
+  };
+}
+
+const otherSnoozed = { 'movar:snoozedHosts': { 'other.example': Date.now() + 3_600_000 } };
+
+/** The listener reads in the background. By now it has read twice and acted. */
+async function listenerIsDone(): Promise<void> {
+  await readStandDown().catch(() => null);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 describe('a pass overtaken during text detection', () => {
   const page = 'https://shop.example/catalog';
 
@@ -306,6 +332,115 @@ describe('a pass overtaken during text detection', () => {
     expect(await pass).toBe(false);
     expect(loc.replace).not.toHaveBeenCalled();
     expect(getAttemptedUrls()).toEqual([]);
+  });
+
+  it.each([
+    ['a pause', { 'movar:pausedIndefinitely': true }],
+    ['a snooze', { 'movar:snoozedHosts': { 'shop.example': Date.now() + 3_600_000 } }],
+  ])('does not switch while %s is still being read', async (_what, stored) => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+    h.runtime.installStandDownListener({ current: ukFirst });
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    const releaseReads = holdStorageReads();
+    await fakeBrowser.storage.local.set(stored);
+    detection.answer('ru');
+    expect(await pass).toBe(false);
+    // Nor does a pass the page asks for meanwhile, which needs no detection here.
+    document.documentElement.lang = 'ru';
+    expect(await h.runtime.applyOnce(ukFirst)).toBe(false);
+
+    releaseReads();
+    await readStandDown();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(loc.replace).not.toHaveBeenCalled();
+    expect(getAttemptedUrls()).toEqual([]);
+  });
+
+  it('switches after all when the change turns out to be about another site', async () => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+    h.runtime.installStandDownListener({ current: ukFirst });
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    await fakeBrowser.storage.local.set({
+      'movar:snoozedHosts': { 'other.example': Date.now() + 3_600_000 },
+    });
+    detection.answer('ru');
+    expect(await pass).toBe(false);
+
+    await detection.asked(2);
+    detection.answer('ru');
+    await vi.waitFor(() => {
+      expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://shop.example/uk/catalog');
+    });
+  });
+
+  it.each([
+    [
+      'turned off until the next update',
+      { 'movar:disabledUntilUpdateHosts': ['shop.example'] },
+      {},
+    ],
+    ['exempt, and another site is snoozed', otherSnoozed, { allowlist: ['shop.example'] }],
+    ['off with Movar, and another site is snoozed', otherSnoozed, { enabled: false }],
+  ])('is followed by nothing when this site is %s', async (_what, stored, settings) => {
+    const loc = stubLocation(page);
+    const detection = holdDetection();
+    h.runtime.installStandDownListener({ current: ukFirst });
+
+    const pass = h.runtime.applyOnce(ukFirst);
+    await detection.asked(1);
+    await fakeBrowser.storage.sync.set({ settings: { ...ukFirst, ...settings } });
+    await fakeBrowser.storage.local.set(stored);
+    // A second pass would need no detection, only this.
+    document.documentElement.lang = 'ru';
+    detection.answer('ru');
+
+    expect(await pass).toBe(false);
+    await listenerIsDone();
+    expect(loc.replace).not.toHaveBeenCalled();
+    expect(getAttemptedUrls()).toEqual([]);
+  });
+
+  it('is followed by nothing on a page that keeps changing, once the site is turned off', async () => {
+    const loc = stubLocation(page);
+    document.documentElement.lang = 'ru';
+    h.runtime.installStandDownListener({ current: ukFirst });
+
+    await fakeBrowser.storage.local.set({ 'movar:disabledUntilUpdateHosts': ['shop.example'] });
+    await listenerIsDone();
+
+    // What the mutation observer asks for until the crash screen's reload arrives.
+    expect(await h.runtime.applyOnce(ukFirst)).toBe(false);
+    expect(loc.replace).not.toHaveBeenCalled();
+  });
+
+  it('goes by the last change when the reads answer out of order', async () => {
+    const loc = stubLocation(page);
+    document.documentElement.lang = 'ru';
+    h.runtime.installStandDownListener({ current: ukFirst });
+    const answers: ((stored: Record<string, unknown>) => void)[] = [];
+    vi.spyOn(fakeBrowser.storage.local, 'get').mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+
+    await fakeBrowser.storage.local.set({ 'movar:pausedUntil': Date.now() - 1 });
+    const readsOfFirst = answers.length;
+    await fakeBrowser.storage.local.set({ 'movar:pausedIndefinitely': true });
+    expect(answers.length).toBe(2 * readsOfFirst);
+    for (const answer of answers.slice(readsOfFirst)) answer({ 'movar:pausedIndefinitely': true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const answer of answers.slice(0, readsOfFirst)) answer({});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(loc.replace).not.toHaveBeenCalled();
   });
 
   it('does not switch, or detect again, after "Show everything"', async () => {
@@ -477,6 +612,120 @@ describe('a pass overtaken during text detection', () => {
   });
 });
 
+/** Make the next `count` reads of the stand-down state fail. */
+function failReads(count: number): void {
+  const get = vi.spyOn(fakeBrowser.storage.sync, 'get');
+  for (let i = 0; i < count; i += 1) get.mockRejectedValueOnce(new Error('storage is gone'));
+}
+
+describe('a stored change that cannot be read', () => {
+  const page = 'https://shop.example/catalog';
+  const hereSnoozed = { 'movar:snoozedHosts': { 'shop.example': Date.now() + 3_600_000 } };
+
+  function openPage(): ReturnType<typeof stubLocation> {
+    const loc = stubLocation(page);
+    document.documentElement.lang = 'ru';
+    document.head.innerHTML =
+      '<link rel="alternate" hreflang="uk" href="https://shop.example/uk/catalog">';
+    return loc;
+  }
+
+  afterEach(() => {
+    document.head.innerHTML = '';
+  });
+
+  it.each([
+    ['once', 1],
+    ['twice', 2],
+  ])('leaves Movar working when it is about another site and fails %s', async (_what, count) => {
+    const loc = openPage();
+    h.runtime.installStandDownListener({ current: ukFirst });
+    failReads(count);
+
+    await fakeBrowser.storage.local.set(otherSnoozed);
+    await listenerIsDone();
+
+    expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://shop.example/uk/catalog');
+  });
+
+  it.each([
+    ['a pause', { 'movar:pausedIndefinitely': true }],
+    ['a timed pause', { 'movar:pausedUntil': Date.now() + 3_600_000 }],
+    ['a snooze of this site', hereSnoozed],
+    ['a snooze of its parent', { 'movar:snoozedHosts': { example: Date.now() + 3_600_000 } }],
+    ['turning this site off', { 'movar:disabledUntilUpdateHosts': ['shop.example'] }],
+  ])('stands down for %s all the same', async (_what, stored) => {
+    const loc = openPage();
+    document.documentElement.lang = 'uk';
+    const conceal = installConceal();
+    const filtering = { ...ukFirst, contentModification: true };
+    h.runtime.installStandDownListener({ current: filtering });
+    await h.runtime.applyOnce(filtering);
+    failReads(2);
+
+    await fakeBrowser.storage.local.set(stored);
+    await listenerIsDone();
+
+    expect(conceal.teardownContentModification).toHaveBeenCalledOnce();
+    document.documentElement.lang = 'ru';
+    expect(await h.runtime.applyOnce(filtering)).toBe(false);
+    expect(loc.replace).not.toHaveBeenCalled();
+  });
+
+  it('remembers a snooze of this site when a change to another key follows', async () => {
+    const loc = openPage();
+    h.runtime.installStandDownListener({ current: ukFirst });
+    failReads(4);
+
+    await fakeBrowser.storage.local.set(hereSnoozed);
+    await fakeBrowser.storage.local.set({ 'movar:disabledUntilUpdateHosts': ['other.example'] });
+    await listenerIsDone();
+
+    expect(loc.replace).not.toHaveBeenCalled();
+  });
+
+  it('leaves the site off when it was turned off before', async () => {
+    const loc = openPage();
+    h.runtime.installStandDownListener({ current: ukFirst });
+    await fakeBrowser.storage.local.set({ 'movar:disabledUntilUpdateHosts': ['shop.example'] });
+    await listenerIsDone();
+    failReads(2);
+
+    await fakeBrowser.storage.local.set(otherSnoozed);
+    await listenerIsDone();
+
+    expect(loc.replace).not.toHaveBeenCalled();
+  });
+
+  it('works again when the change ends the snooze', async () => {
+    const loc = openPage();
+    h.runtime.installStandDownListener({ current: ukFirst });
+    await fakeBrowser.storage.local.set(hereSnoozed);
+    await listenerIsDone();
+    expect(loc.replace).not.toHaveBeenCalled();
+    failReads(2);
+
+    await fakeBrowser.storage.local.set({ 'movar:snoozedHosts': {} });
+    await listenerIsDone();
+
+    expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://shop.example/uk/catalog');
+  });
+
+  it('keeps a tab that opened paused as it was', async () => {
+    const loc = openPage();
+    await fakeBrowser.storage.sync.set({ settings: ukFirst });
+    await fakeBrowser.storage.local.set({ 'movar:pausedIndefinitely': true });
+    stubMutationObserver();
+    await h.runtime.main();
+    failReads(2);
+
+    await fakeBrowser.storage.local.set(otherSnoozed);
+    await listenerIsDone();
+
+    expect(loc.replace).not.toHaveBeenCalled();
+  });
+});
+
 describe('a pass overtaken while it hides content', () => {
   it('leaves the last word to "Show everything" for screen readers', async () => {
     document.documentElement.lang = 'uk';
@@ -520,5 +769,40 @@ describe('an armed empty-results retry', () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://www.google.com/search?q=a&hl=uk');
+  });
+
+  it('survives a settings change that lands while it waits for the worker', async () => {
+    const loc = stubLocation('https://www.google.com/search?q=a&hl=uk&lr=lang_uk');
+    document.documentElement.lang = 'uk';
+    document.body.innerHTML = '<div id="search"><div id="rso"></div></div>';
+    const sent: string[] = [];
+    const answers: ((hold: string) => void)[] = [];
+    recordBackgroundMessages((msg) => {
+      sent.push(msg.type === 'movar:releaseGoogleRedirect' ? `release ${msg.hold}` : msg.type);
+      if (msg.type !== 'movar:suspendGoogleRedirect') return correctionSink(msg);
+      return new Promise((resolve) => {
+        answers.push(resolve);
+      });
+    });
+    h.runtime.installSettingsListener({ current: ukFirst });
+    vi.useFakeTimers();
+
+    await h.runtime.applyOnce(ukFirst);
+    await vi.advanceTimersByTimeAsync(RETRY_SETTLE_DELAY_MS);
+    expect(answers).toHaveLength(1);
+    void fakeBrowser.storage.onChanged.trigger(
+      { settings: { newValue: { ...ukFirst, allowlist: ['other.example'] } } },
+      'sync',
+    );
+    answers[0]?.('first');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loc.replace).not.toHaveBeenCalled();
+    expect(sent).toContain('release first');
+
+    await vi.advanceTimersByTimeAsync(RETRY_SETTLE_DELAY_MS);
+    answers[1]?.('second');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loc.replace).toHaveBeenCalledExactlyOnceWith('https://www.google.com/search?q=a&hl=uk');
+    expect(sent).not.toContain('release second');
   });
 });

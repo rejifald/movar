@@ -240,7 +240,7 @@ describe('redirect loop policy', () => {
       isAttemptedUrl,
       markAttempt,
       record: async () => {},
-      suspendRedirect: async () => {},
+      suspendRedirect: vi.fn().mockResolvedValue(vi.fn()),
       isActive: () => true,
       pending: { href: null },
     };

@@ -8,6 +8,7 @@ import {
   getDisabledUntilUpdateHosts,
   getPauseState,
   getSnoozedHosts,
+  onPauseStorageChange,
   pauseFor,
   RESUME_ALARM,
   resume,
@@ -222,5 +223,30 @@ describe('disabled until update (crash screen)', () => {
   it('clearDisabledUntilUpdateHosts is a no-op when nothing was disabled', async () => {
     await clearDisabledUntilUpdateHosts();
     expect(await getDisabledUntilUpdateHosts()).toEqual([]);
+  });
+});
+
+describe('onPauseStorageChange', () => {
+  it('hands over the new value of each of its keys that changed, and of no other', async () => {
+    const handler = vi.fn();
+    const unsubscribe = onPauseStorageChange(handler);
+
+    await fakeBrowser.storage.local.set({
+      'movar:snoozedHosts': { 'a.example': NOW + 1 },
+      'movar:other': 1,
+    });
+    await fakeBrowser.storage.local.set({ 'movar:other': 2 });
+    await fakeBrowser.storage.sync.set({ 'movar:snoozedHosts': {} });
+    await fakeBrowser.storage.local.remove('movar:snoozedHosts');
+    unsubscribe();
+    await fakeBrowser.storage.local.set({ 'movar:pausedIndefinitely': true });
+
+    const [first, second, ...rest] = handler.mock.calls.map(([changed]) => changed as object);
+    expect(first).toEqual({ 'movar:snoozedHosts': { 'a.example': NOW + 1 } });
+    // A removed key is reported too, as holding nothing.
+    expect(Object.entries(second ?? {})).toEqual([
+      ['movar:snoozedHosts', expect.toSatisfy((v) => v == null)],
+    ]);
+    expect(rest).toEqual([]);
   });
 });

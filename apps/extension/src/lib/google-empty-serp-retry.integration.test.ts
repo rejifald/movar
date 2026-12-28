@@ -116,7 +116,7 @@ function makeRetryDeps(
     pending: { href: null },
     // The DNR redirect rule is suspended (via the background) before the retry
     // navigates, so it can't re-add the dropped filter param; a no-op here.
-    suspendRedirect: vi.fn(async () => {}),
+    suspendRedirect: vi.fn().mockResolvedValue(vi.fn()),
   };
 }
 

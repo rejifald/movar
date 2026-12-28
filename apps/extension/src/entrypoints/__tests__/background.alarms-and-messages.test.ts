@@ -6,6 +6,7 @@ import type { DetectedLanguage, SnippetVerdict } from '@movar/lang-detect';
 import type { CorrectionEvent } from '@movar/events';
 import { getPauseState, RESUME_ALARM, SNOOZE_ALARM } from '../../lib/pause';
 import { getCorrectionEvents } from '../../lib/events';
+import type { MovarMessage } from '../../lib/messaging';
 import {
   GOOGLE_RULE_ID,
   installDnr,
@@ -228,7 +229,7 @@ describe('worker-wake respects an active empty-SERP-retry suspension (#301)', ()
   it('does NOT re-install rule 2 on wake while the suspension flag is set', async () => {
     // A retry suspended rule 2 in a prior SW lifetime; the flag persists in
     // session storage, so it survives the very SW restart the wake implies.
-    await fakeBrowser.storage.session.set({ [GOOGLE_REDIRECT_SUSPENDED_KEY]: true });
+    await fakeBrowser.storage.session.set({ [GOOGLE_REDIRECT_SUSPENDED_KEY]: ['a-hold'] });
 
     await loadBackground(); // main()'s wake IIFE runs resumeIfExpired → resync
 
@@ -252,7 +253,7 @@ describe('worker-wake respects an active empty-SERP-retry suspension (#301)', ()
   });
 
   it('restore alarm clears the suspension and re-installs rule 2', async () => {
-    await fakeBrowser.storage.session.set({ [GOOGLE_REDIRECT_SUSPENDED_KEY]: true });
+    await fakeBrowser.storage.session.set({ [GOOGLE_REDIRECT_SUSPENDED_KEY]: ['a-hold'] });
     await loadBackground();
     // The wake resync respected the suspension: rule 1 present, rule 2 absent.
     await vi.waitFor(() => {
@@ -454,6 +455,16 @@ describe('franc onMessage dispatch', () => {
   });
 });
 
+/** Send a request as a tab would, and resolve to the worker's reply. */
+async function ask(message: MovarMessage): Promise<unknown> {
+  const sendResponse = vi.fn();
+  await triggerMessage(sendResponse, message);
+  await vi.waitFor(() => {
+    expect(sendResponse).toHaveBeenCalledOnce();
+  });
+  return sendResponse.mock.calls[0]?.[0];
+}
+
 describe('movar:suspendGoogleRedirect', () => {
   it('suspends rule 2 (no addRules) and arms the self-healing restore alarm', async () => {
     await loadBackground();
@@ -470,7 +481,7 @@ describe('movar:suspendGoogleRedirect', () => {
 
     expect(keepOpen).toBe(true);
     await vi.waitFor(() => {
-      expect(sendResponse).toHaveBeenCalledWith(true);
+      expect(sendResponse).toHaveBeenCalledWith(expect.any(String));
     });
     const suspendCall = update.mock.calls[0]![0] as {
       removeRuleIds?: number[];
@@ -481,5 +492,25 @@ describe('movar:suspendGoogleRedirect', () => {
     expect(googleRedirectRule()).toBeUndefined();
     // Self-healing restore: a same-named alarm is armed to reinstall the rule.
     expect(await fakeBrowser.alarms.get('movar:restore-google-redirect')).toBeTruthy();
+  });
+
+  it('brings the rule back when a retry gives up, but not under another tab', async () => {
+    await loadBackground();
+    await vi.waitFor(() => {
+      expect(googleRedirectRule()).toBeDefined();
+    });
+    const firstTab = (await ask({ type: 'movar:suspendGoogleRedirect' })) as string;
+    const secondTab = (await ask({ type: 'movar:suspendGoogleRedirect' })) as string;
+
+    await ask({ type: 'movar:releaseGoogleRedirect', hold: firstTab });
+    // The second tab is about to navigate: a rule back now would send it to the
+    // pinned address (#301), also from an unrelated resync.
+    expect(googleRedirectRule()).toBeUndefined();
+    await fakeBrowser.runtime.onStartup.trigger();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(googleRedirectRule()).toBeUndefined();
+
+    await ask({ type: 'movar:releaseGoogleRedirect', hold: secondTab });
+    expect(googleRedirectRule()).toBeDefined();
   });
 });

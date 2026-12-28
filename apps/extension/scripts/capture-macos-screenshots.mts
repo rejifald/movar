@@ -28,12 +28,12 @@
  * Store Connect would reject weeks later.
  *
  * THE AUDIT SCENE IS PRE-RUN, and cannot be otherwise. Its report needs the
- * network; the consent sheet the app raises first never enters the accessibility
- * tree, so no test can click it; its confirm is a tinted row rather than a default
- * button, so Return does not fire it; and `AuditModel` keeps runs in memory only,
- * so one cannot be performed once and photographed later. Each of those is a
- * deliberate decision in the app and none should be changed for a screenshot. A
- * populated report has to be photographed by hand.
+ * network, and a capture that needs the network fails on a plane; and
+ * `AuditModel` keeps runs in memory only, so one cannot be performed once and
+ * photographed later. Both are deliberate decisions in the app and neither
+ * should be changed for a screenshot. A populated report has to be photographed
+ * by hand. (The Mac's consent sheet is no longer in the way: since the window
+ * was rebuilt it is in the accessibility tree and Return confirms it.)
  *
  * APPEARANCE. The test refuses to run when the system appearance does not match
  * the set being captured — macOS goes dark in the evening, and the first run after

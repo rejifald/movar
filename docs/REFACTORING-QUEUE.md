@@ -2,7 +2,7 @@
 type: queue
 id: REFACTORING-QUEUE
 status: live
-date: 2026-12-24
+date: 2026-12-26
 summary: Auto-generated agent task queue from fallow refactoring targets.
 ---
 
@@ -37,7 +37,7 @@ To run a batch in parallel, use the `dispatch` skill with this file as input.
 
 ## Tasks
 
-### REFACTOR-001 · 💥 high impact · medium effort · efficiency 10
+### REFACTOR-001 · 💥 high impact · medium effort · efficiency 10.6
 
 **File:** `packages/lang-pickers/src/classify.ts`  
 **Action:** Split high-impact file (268 LOC) — 8 dependents amplify every change  
@@ -56,7 +56,7 @@ Task REFACTOR-001.
 
 **Target file:** `packages/lang-pickers/src/classify.ts`
 **Issue:** Split high-impact file (268 LOC) — 8 dependents amplify every change
-**Category:** high impact · **Effort:** medium · **Confidence:** medium · **Efficiency:** 10
+**Category:** high impact · **Effort:** medium · **Confidence:** medium · **Efficiency:** 10.6
 
 Constraints:
 - Do not commit; the orchestrator commits after verification.

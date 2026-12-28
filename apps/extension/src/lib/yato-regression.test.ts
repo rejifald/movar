@@ -90,8 +90,7 @@ type MockedDeps = Omit<LanguageSwitchDeps, 'record' | 'location'> & {
  *  it points — which flows through `location.replace`, a spy here. */
 function makeDeps(href: string): MockedDeps {
   return {
-    recentlyAttemptedHere: vi.fn(() => false),
-    hasAttemptedNavTo: vi.fn(() => false),
+    isAttemptedUrl: vi.fn(() => false),
     markAttempt: vi.fn(),
     record: vi.fn(async () => {}),
     applyStrategy: vi.fn(() => ({ navigated: false, needsReload: false, appliedSteps: 0 })),

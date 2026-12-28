@@ -99,10 +99,10 @@ lane** that is planned now but built later.
   `apps/diagnostics`, a private, never-published dev extension that re-runs
   `@movar/lang-detect` over **generic** page text and records
   classifier-vs-franc-oracle divergences.
-- **Calibration harness exists.** `packages/lang-detect/scripts/calibrate.mts`
-  sweeps a labeled residual corpus → recommends `(lengthFloor, hideMargin)` vs
-  the current `(24, 0.22)`. Today the loop from "a corrected snippet" to "new
-  thresholds" is manual.
+- **Calibration harness is designed, not built.** The design is a
+  `packages/lang-detect/scripts/calibrate.mts` that sweeps a labeled residual
+  corpus → recommends `(lengthFloor, hideMargin)` vs the current `(24, 0.22)`.
+  Today the loop from "a corrected snippet" to "new thresholds" is manual.
 
 ---
 
@@ -192,7 +192,7 @@ The deferred half of the diagnostics work: let a maintainer **override** a
 per-item language verdict in the panel and **back-feed** it into the classifier.
 Intended shape (decided 2026-06-05) — override sets the correct gold label →
 corrections accumulate on-device → an export emits `CalibrationSample[]` in the
-exact shape `calibrate.mts` already consumes → feed the corpus and run the sweep
+shape the planned `calibrate.mts` would consume → feed the corpus and run the sweep
 → commit `thresholds.ts` if leak/false-hide improves (`maxFalseHide = 0`).
 Depends on the card-scoped view ([#57](https://github.com/rejifald/movar/issues/57)); additive, and best tuned once
 there's real card-scoped observation data. Full design: [#58](https://github.com/rejifald/movar/issues/58).
@@ -212,6 +212,5 @@ there's real card-scoped observation data. Full design: [#58](https://github.com
 
 - **Diagnostics architecture:** [docs/diagnostics-devtools-panel.md](diagnostics-devtools-panel.md)
 - **Per-snippet detection & oracle:** [docs/per-snippet-language-detection.md](per-snippet-language-detection.md)
-- **Calibration harness:** [docs/rung3-threshold-calibration-harness.md](rung3-threshold-calibration-harness.md)
 - **Page-language detection tiers:** [docs/on-device-language-detection.md](on-device-language-detection.md)
 - **Shipping:** [deployment-checklist.md](../deployment-checklist.md), [docs/release-credentials.md](release-credentials.md)

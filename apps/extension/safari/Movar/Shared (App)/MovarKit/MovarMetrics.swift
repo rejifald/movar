@@ -40,22 +40,68 @@ enum MovarMetrics {
 
     /// The numbered-step disc.
     static let stepBadge: CGFloat = Space.xl
-    /// The status dot.
-    static let statusDot: CGFloat = Space.xs
     /// The glyph tile on the setup card.
     static let tile: CGFloat = Space.xxl
     /// The tile's corner radius. Cards and lists use the platform's own radius.
     static let cornerTile: CGFloat = Space.xs
 
-    /// The macOS sidebar column: never narrower than `sidebarMin`, opens at
-    /// `sidebarIdeal`.
-    static let sidebarMin: CGFloat = 200
-    static let sidebarIdeal: CGFloat = 240
-
-    /// A hairline stroke, and the dash of the «not collected» badge.
     static let stroke: CGFloat = 1
     static let dash: [CGFloat] = [3, 2]
 
-    /// How much of the real row a ghost keeps.
     static let ghostOpacity: Double = 0.45
+
+#if os(macOS)
+    // MARK: Mac window (docs/design/host-app/mac/anatomy.md §5.0)
+
+    /// Corner radii, smallest to largest: a control or field, a sidebar row or
+    /// picture, a group box, the sidebar panel.
+    enum Radius {
+        static let control: CGFloat = 6
+        static let row: CGFloat = 8
+        static let group: CGFloat = 12
+        static let sidebar: CGFloat = 16
+    }
+
+    /// The window opens at `width` × `height` and never goes below the minimums.
+    enum Window {
+        static let width: CGFloat = 940
+        static let height: CGFloat = 640
+        static let minWidth: CGFloat = 720
+        static let minHeight: CGFloat = 480
+    }
+
+    /// A sheet's width; its height follows its content.
+    enum Sheet {
+        static let width: CGFloat = 440
+        /// What a sheet leaves of its window above and below itself, so a long
+        /// one scrolls inside the window instead of hanging under its edge.
+        static let windowInset: CGFloat = Space.xxl * 2
+    }
+
+    /// The sidebar panel's fixed width.
+    static let sidebarWidth: CGFloat = 240
+    /// Clear space above the sidebar's first row, where the traffic lights sit.
+    static let sidebarTopInset: CGFloat = Space.xxl + Space.sm
+    /// Blur and drop of the sidebar panel's shadow where the app draws it.
+    static let sidebarShadowRadius: CGFloat = 5
+    static let sidebarShadowDrop: CGFloat = 2
+
+    /// The least a group's row is tall.
+    static let rowMin: CGFloat = 36
+    /// A glyph in the sidebar or a row.
+    static let icon: CGFloat = 16
+    /// The app icon in the sidebar's first row.
+    static let appIcon: CGFloat = 32
+    /// The ring around a chosen picture, and its gap.
+    static let ring: CGFloat = 2
+    /// The visible track of the system's linear progress bar.
+    static let progressTrackHeight: CGFloat = 8
+    /// A row or control that cannot be used now.
+    static let disabledOpacity: Double = 0.5
+    /// The report lays out in two columns from this column width up. The
+    /// styleguide draws the threshold at the default window's own column (644);
+    /// a Mac set to always show its scroll bars gives the pane 17 pt less, so
+    /// the token sits below that, or the default window would fall to one.
+    static let reportTwoColumnMin: CGFloat = 620
+#endif
 }

@@ -109,6 +109,29 @@
 		3B701D070000000000000119 /* MovarStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000019 /* MovarStatusCard.swift */; };
 		3B701D070000000000000120 /* MovarStepList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000020 /* MovarStepList.swift */; };
 		3B701D070000000000000121 /* MovarVerdictBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000021 /* MovarVerdictBadge.swift */; };
+		3B701D080000000000000101 /* HostStrings+Mac.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000001 /* HostStrings+Mac.swift */; };
+		3B701D080000000000000102 /* AuditReportPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000002 /* AuditReportPresentation.swift */; };
+		3B701D080000000000000103 /* MacStatusPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000003 /* MacStatusPane.swift */; };
+		3B701D080000000000000104 /* MacAuditComposerPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000004 /* MacAuditComposerPane.swift */; };
+		3B701D080000000000000105 /* MacAuditProgressPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000005 /* MacAuditProgressPane.swift */; };
+		3B701D080000000000000106 /* MacAuditReportPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000006 /* MacAuditReportPane.swift */; };
+		3B701D080000000000000107 /* MacAuditSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000007 /* MacAuditSheets.swift */; };
+		3B701D080000000000000108 /* MacLanguagePriorityPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000008 /* MacLanguagePriorityPane.swift */; };
+		3B701D080000000000000109 /* MacSkippedSitesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000009 /* MacSkippedSitesPane.swift */; };
+		3B701D080000000000000110 /* MacHideContentPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000010 /* MacHideContentPane.swift */; };
+		3B701D080000000000000111 /* MacAboutPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000011 /* MacAboutPane.swift */; };
+		3B701D080000000000000112 /* MovarType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000012 /* MovarType.swift */; };
+		3B701D080000000000000113 /* MovarPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000013 /* MovarPane.swift */; };
+		3B701D080000000000000114 /* MovarGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000014 /* MovarGroup.swift */; };
+		3B701D080000000000000115 /* MovarLineRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000015 /* MovarLineRow.swift */; };
+		3B701D080000000000000116 /* MovarExpandableRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000016 /* MovarExpandableRow.swift */; };
+		3B701D080000000000000117 /* MovarFieldRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000017 /* MovarFieldRow.swift */; };
+		3B701D080000000000000118 /* MovarNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000018 /* MovarNotice.swift */; };
+		3B701D080000000000000119 /* MovarStepRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000019 /* MovarStepRow.swift */; };
+		3B701D080000000000000120 /* MovarProgressRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000020 /* MovarProgressRow.swift */; };
+		3B701D080000000000000121 /* MovarButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000021 /* MovarButtons.swift */; };
+		3B701D080000000000000122 /* MovarChoiceTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000022 /* MovarChoiceTiles.swift */; };
+		3B701D080000000000000123 /* MovarOrderedRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000023 /* MovarOrderedRows.swift */; };
 		3B701D070000000000000201 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000001 /* HomeView.swift */; };
 		3B701D070000000000000202 /* MacSidebarShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000002 /* MacSidebarShell.swift */; };
 		3B701D070000000000000203 /* AuditHomeSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000003 /* AuditHomeSection.swift */; };
@@ -130,6 +153,29 @@
 		3B701D070000000000000219 /* MovarStatusCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000019 /* MovarStatusCard.swift */; };
 		3B701D070000000000000220 /* MovarStepList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000020 /* MovarStepList.swift */; };
 		3B701D070000000000000221 /* MovarVerdictBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000021 /* MovarVerdictBadge.swift */; };
+		3B701D080000000000000201 /* HostStrings+Mac.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000001 /* HostStrings+Mac.swift */; };
+		3B701D080000000000000202 /* AuditReportPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000002 /* AuditReportPresentation.swift */; };
+		3B701D080000000000000203 /* MacStatusPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000003 /* MacStatusPane.swift */; };
+		3B701D080000000000000204 /* MacAuditComposerPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000004 /* MacAuditComposerPane.swift */; };
+		3B701D080000000000000205 /* MacAuditProgressPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000005 /* MacAuditProgressPane.swift */; };
+		3B701D080000000000000206 /* MacAuditReportPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000006 /* MacAuditReportPane.swift */; };
+		3B701D080000000000000207 /* MacAuditSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000007 /* MacAuditSheets.swift */; };
+		3B701D080000000000000208 /* MacLanguagePriorityPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000008 /* MacLanguagePriorityPane.swift */; };
+		3B701D080000000000000209 /* MacSkippedSitesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000009 /* MacSkippedSitesPane.swift */; };
+		3B701D080000000000000210 /* MacHideContentPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000010 /* MacHideContentPane.swift */; };
+		3B701D080000000000000211 /* MacAboutPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000011 /* MacAboutPane.swift */; };
+		3B701D080000000000000212 /* MovarType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000012 /* MovarType.swift */; };
+		3B701D080000000000000213 /* MovarPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000013 /* MovarPane.swift */; };
+		3B701D080000000000000214 /* MovarGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000014 /* MovarGroup.swift */; };
+		3B701D080000000000000215 /* MovarLineRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000015 /* MovarLineRow.swift */; };
+		3B701D080000000000000216 /* MovarExpandableRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000016 /* MovarExpandableRow.swift */; };
+		3B701D080000000000000217 /* MovarFieldRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000017 /* MovarFieldRow.swift */; };
+		3B701D080000000000000218 /* MovarNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000018 /* MovarNotice.swift */; };
+		3B701D080000000000000219 /* MovarStepRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000019 /* MovarStepRow.swift */; };
+		3B701D080000000000000220 /* MovarProgressRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000020 /* MovarProgressRow.swift */; };
+		3B701D080000000000000221 /* MovarButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000021 /* MovarButtons.swift */; };
+		3B701D080000000000000222 /* MovarChoiceTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000022 /* MovarChoiceTiles.swift */; };
+		3B701D080000000000000223 /* MovarOrderedRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000023 /* MovarOrderedRows.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -258,6 +304,29 @@
 		3B701D070000000000000019 /* MovarStatusCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarStatusCard.swift"; sourceTree = "<group>"; };
 		3B701D070000000000000020 /* MovarStepList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarStepList.swift"; sourceTree = "<group>"; };
 		3B701D070000000000000021 /* MovarVerdictBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarVerdictBadge.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000001 /* HostStrings+Mac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HostStrings+Mac.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000002 /* AuditReportPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AuditReportPresentation.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000003 /* MacStatusPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacStatusPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000004 /* MacAuditComposerPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacAuditComposerPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000005 /* MacAuditProgressPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacAuditProgressPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000006 /* MacAuditReportPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacAuditReportPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000007 /* MacAuditSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacAuditSheets.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000008 /* MacLanguagePriorityPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacLanguagePriorityPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000009 /* MacSkippedSitesPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacSkippedSitesPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000010 /* MacHideContentPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacHideContentPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000011 /* MacAboutPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacAboutPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000012 /* MovarType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarType.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000013 /* MovarPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarPane.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000014 /* MovarGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarGroup.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000015 /* MovarLineRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarLineRow.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000016 /* MovarExpandableRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarExpandableRow.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000017 /* MovarFieldRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarFieldRow.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000018 /* MovarNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarNotice.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000019 /* MovarStepRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarStepRow.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000020 /* MovarProgressRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarProgressRow.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000021 /* MovarButtons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarButtons.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000022 /* MovarChoiceTiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarChoiceTiles.swift"; sourceTree = "<group>"; };
+		3B701D080000000000000023 /* MovarOrderedRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MovarOrderedRows.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -342,6 +411,17 @@
 				3B701D030000000000000001 /* HostStrings.swift */,
 				3B701D070000000000000001 /* HomeView.swift */,
 				3B701D070000000000000002 /* MacSidebarShell.swift */,
+				3B701D080000000000000001 /* HostStrings+Mac.swift */,
+				3B701D080000000000000002 /* AuditReportPresentation.swift */,
+				3B701D080000000000000003 /* MacStatusPane.swift */,
+				3B701D080000000000000004 /* MacAuditComposerPane.swift */,
+				3B701D080000000000000005 /* MacAuditProgressPane.swift */,
+				3B701D080000000000000006 /* MacAuditReportPane.swift */,
+				3B701D080000000000000007 /* MacAuditSheets.swift */,
+				3B701D080000000000000008 /* MacLanguagePriorityPane.swift */,
+				3B701D080000000000000009 /* MacSkippedSitesPane.swift */,
+				3B701D080000000000000010 /* MacHideContentPane.swift */,
+				3B701D080000000000000011 /* MacAboutPane.swift */,
 				3B701D070000000000000003 /* AuditHomeSection.swift */,
 				3B701D070000000000000004 /* AuditProgressView.swift */,
 				3B701D070000000000000005 /* LanguagePriorityView.swift */,
@@ -463,6 +543,18 @@
 				3B701D070000000000000019 /* MovarStatusCard.swift */,
 				3B701D070000000000000020 /* MovarStepList.swift */,
 				3B701D070000000000000021 /* MovarVerdictBadge.swift */,
+				3B701D080000000000000012 /* MovarType.swift */,
+				3B701D080000000000000013 /* MovarPane.swift */,
+				3B701D080000000000000014 /* MovarGroup.swift */,
+				3B701D080000000000000015 /* MovarLineRow.swift */,
+				3B701D080000000000000016 /* MovarExpandableRow.swift */,
+				3B701D080000000000000017 /* MovarFieldRow.swift */,
+				3B701D080000000000000018 /* MovarNotice.swift */,
+				3B701D080000000000000019 /* MovarStepRow.swift */,
+				3B701D080000000000000020 /* MovarProgressRow.swift */,
+				3B701D080000000000000021 /* MovarButtons.swift */,
+				3B701D080000000000000022 /* MovarChoiceTiles.swift */,
+				3B701D080000000000000023 /* MovarOrderedRows.swift */,
 			);
 			path = MovarKit;
 			sourceTree = "<group>";
@@ -743,6 +835,29 @@
 				3B701D070000000000000119 /* MovarStatusCard.swift in Sources */,
 				3B701D070000000000000120 /* MovarStepList.swift in Sources */,
 				3B701D070000000000000121 /* MovarVerdictBadge.swift in Sources */,
+				3B701D080000000000000101 /* HostStrings+Mac.swift in Sources */,
+				3B701D080000000000000102 /* AuditReportPresentation.swift in Sources */,
+				3B701D080000000000000103 /* MacStatusPane.swift in Sources */,
+				3B701D080000000000000104 /* MacAuditComposerPane.swift in Sources */,
+				3B701D080000000000000105 /* MacAuditProgressPane.swift in Sources */,
+				3B701D080000000000000106 /* MacAuditReportPane.swift in Sources */,
+				3B701D080000000000000107 /* MacAuditSheets.swift in Sources */,
+				3B701D080000000000000108 /* MacLanguagePriorityPane.swift in Sources */,
+				3B701D080000000000000109 /* MacSkippedSitesPane.swift in Sources */,
+				3B701D080000000000000110 /* MacHideContentPane.swift in Sources */,
+				3B701D080000000000000111 /* MacAboutPane.swift in Sources */,
+				3B701D080000000000000112 /* MovarType.swift in Sources */,
+				3B701D080000000000000113 /* MovarPane.swift in Sources */,
+				3B701D080000000000000114 /* MovarGroup.swift in Sources */,
+				3B701D080000000000000115 /* MovarLineRow.swift in Sources */,
+				3B701D080000000000000116 /* MovarExpandableRow.swift in Sources */,
+				3B701D080000000000000117 /* MovarFieldRow.swift in Sources */,
+				3B701D080000000000000118 /* MovarNotice.swift in Sources */,
+				3B701D080000000000000119 /* MovarStepRow.swift in Sources */,
+				3B701D080000000000000120 /* MovarProgressRow.swift in Sources */,
+				3B701D080000000000000121 /* MovarButtons.swift in Sources */,
+				3B701D080000000000000122 /* MovarChoiceTiles.swift in Sources */,
+				3B701D080000000000000123 /* MovarOrderedRows.swift in Sources */,
 				3B701C552FCE1FC200E8A5FF /* AppDelegate.swift in Sources */,
 				3B701C572FCE1FC200E8A5FF /* SceneDelegate.swift in Sources */,
 			);
@@ -789,6 +904,29 @@
 				3B701D070000000000000219 /* MovarStatusCard.swift in Sources */,
 				3B701D070000000000000220 /* MovarStepList.swift in Sources */,
 				3B701D070000000000000221 /* MovarVerdictBadge.swift in Sources */,
+				3B701D080000000000000201 /* HostStrings+Mac.swift in Sources */,
+				3B701D080000000000000202 /* AuditReportPresentation.swift in Sources */,
+				3B701D080000000000000203 /* MacStatusPane.swift in Sources */,
+				3B701D080000000000000204 /* MacAuditComposerPane.swift in Sources */,
+				3B701D080000000000000205 /* MacAuditProgressPane.swift in Sources */,
+				3B701D080000000000000206 /* MacAuditReportPane.swift in Sources */,
+				3B701D080000000000000207 /* MacAuditSheets.swift in Sources */,
+				3B701D080000000000000208 /* MacLanguagePriorityPane.swift in Sources */,
+				3B701D080000000000000209 /* MacSkippedSitesPane.swift in Sources */,
+				3B701D080000000000000210 /* MacHideContentPane.swift in Sources */,
+				3B701D080000000000000211 /* MacAboutPane.swift in Sources */,
+				3B701D080000000000000212 /* MovarType.swift in Sources */,
+				3B701D080000000000000213 /* MovarPane.swift in Sources */,
+				3B701D080000000000000214 /* MovarGroup.swift in Sources */,
+				3B701D080000000000000215 /* MovarLineRow.swift in Sources */,
+				3B701D080000000000000216 /* MovarExpandableRow.swift in Sources */,
+				3B701D080000000000000217 /* MovarFieldRow.swift in Sources */,
+				3B701D080000000000000218 /* MovarNotice.swift in Sources */,
+				3B701D080000000000000219 /* MovarStepRow.swift in Sources */,
+				3B701D080000000000000220 /* MovarProgressRow.swift in Sources */,
+				3B701D080000000000000221 /* MovarButtons.swift in Sources */,
+				3B701D080000000000000222 /* MovarChoiceTiles.swift in Sources */,
+				3B701D080000000000000223 /* MovarOrderedRows.swift in Sources */,
 				3B701C662FCE1FC200E8A5FF /* AppDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

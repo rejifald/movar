@@ -2,9 +2,9 @@
 //  AuditHomeSection.swift
 //  Shared (App)
 //
-//  Movar Audit as a part of the one-list home screen: the field, the law-pack
-//  row, this session's audits, and — on macOS — the sidebar group and the «Новий
-//  аудит» pane built from the same pieces.
+//  Movar Audit as a part of the iPhone's one-list home screen: the field, the
+//  law-pack row and this session's audits. The history items and the consent
+//  sheet's modifier also serve the Mac window.
 //
 
 import SwiftUI
@@ -16,7 +16,7 @@ import SwiftUI
 /// The in-flight run is listed as a row of its own, carrying the id its report
 /// will have, so that the row — and the link that opens it — is the SAME row
 /// before and after the audit finishes.
-private struct AuditHistoryItem: Identifiable {
+struct AuditHistoryItem: Identifiable {
     let id: String
     let target: String
     /// `nil` while the run is still in flight.
@@ -25,7 +25,7 @@ private struct AuditHistoryItem: Identifiable {
 
 extension AuditModel {
 
-    fileprivate var historyItems: [AuditHistoryItem] {
+    var historyItems: [AuditHistoryItem] {
         var items: [AuditHistoryItem] = []
         if let pending = pendingRun, !runs.contains(where: { $0.id == pending.id }) {
             items.append(AuditHistoryItem(id: pending.id, target: pending.target, run: nil))
@@ -33,6 +33,10 @@ extension AuditModel {
         items.append(contentsOf: runs.map { AuditHistoryItem(id: $0.id, target: $0.target, run: $0) })
         return items
     }
+}
+
+#if os(iOS)
+extension AuditModel {
 
     /// Swipe-to-remove. The in-flight row is not removable: there is no run to
     /// drop yet, and the engine cannot be stopped.
@@ -43,27 +47,22 @@ extension AuditModel {
     }
 }
 
-// MARK: - Shared form rows
+// MARK: - Form rows
 
 /// The field row: the address, and a compact «Перевірити» beside it. Return in
 /// the field submits too.
 private struct AuditFieldRow: View {
 
     @ObservedObject var model: AuditModel
-    /// The macOS pane has its own run button under the form; the home list
-    /// (iOS) needs this one, since an audit needs a visible submit (D3).
-    var showsCheckButton = true
-
     var body: some View {
         HStack(spacing: MovarMetrics.Space.sm) {
             TextField(HostStrings.auditHomePlaceholder, text: $model.url, onCommit: model.runTyped)
                 .movarURLField()
                 .disabled(model.isRunning)
-            if showsCheckButton {
-                MovarTintedAction(HostStrings.auditHomeCheck, size: .compact, action: model.runTyped)
-                    .disabled(model.isRunning)
-                    .fixedSize()
-            }
+            // An audit needs a visible submit (D3).
+            MovarTintedAction(HostStrings.auditHomeCheck, size: .compact, action: model.runTyped)
+                .disabled(model.isRunning)
+                .fixedSize()
         }
         .frame(minHeight: MovarMetrics.Control.regular)
         .movarHiddenSeparator()
@@ -187,7 +186,7 @@ private struct AuditHistoryLink<Label: View>: View {
     }
 }
 
-// MARK: - The home section (iOS rows; also compiles on macOS)
+// MARK: - The home section
 
 /// The Audit part of the home `List`: field → law-pack row → history → footer.
 /// Empty history shows `MovarEmptyState` instead.
@@ -245,6 +244,8 @@ struct AuditHomeSection: View {
     }
 }
 
+#endif
+
 // MARK: - The confirmation
 
 extension View {
@@ -263,14 +264,27 @@ private struct AuditConfirmSheetModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(isPresented: presented) {
             if let target = model.confirming {
-                AuditConfirmSheet(
-                    target: target,
-                    onCancel: { model.confirming = nil },
-                    onProceed: { model.confirmRun(target) })
-                    // The accent does not cross a presentation; see `movarDetailSheet`.
+                sheet(for: target)
+                    // A sheet is presented, not nested, and the accent does not cross that
+                    // boundary, so it is applied again.
                     .movarTint()
             }
         }
+    }
+
+    /// Each platform draws its own acknowledgement; the actions are the same.
+    private func sheet(for target: String) -> some View {
+#if os(macOS)
+        MacAuditConfirmSheet(
+            target: target,
+            onCancel: { model.confirming = nil },
+            onProceed: { model.confirmRun(target) })
+#else
+        AuditConfirmSheet(
+            target: target,
+            onCancel: { model.confirming = nil },
+            onProceed: { model.confirmRun(target) })
+#endif
     }
 
     /// `confirming` is a target, not a flag, so the sheet's `isPresented` is
@@ -281,116 +295,3 @@ private struct AuditConfirmSheetModifier: ViewModifier {
             set: { shown in if !shown { model.confirming = nil } })
     }
 }
-
-#if os(macOS)
-
-// MARK: - macOS: sidebar group
-
-/// The sidebar's Audit group: «Новий аудит», then this session's runs (count in
-/// `secondaryLabel`, no badge). Its links bind to the model's selection, so the
-/// detail column shows `AuditComposerPane` or the run, and a finished run takes
-/// the selection.
-///
-/// The shell should set `model.openedRunID = AuditModel.newAuditTag` as its
-/// default selection when the extension is enabled.
-struct AuditSidebarGroup: View {
-
-    @ObservedObject var model: AuditModel
-
-    var body: some View {
-        let items = model.historyItems
-        return MovarSection(HostStrings.auditHomeSidebarHeader) {
-            NavigationLink(
-                destination: AuditComposerPane(model: model),
-                tag: AuditModel.newAuditTag,
-                selection: $model.openedRunID
-            ) {
-                Label(HostStrings.auditHomeNewAudit, systemImage: "plus.circle")
-                    .foregroundColor(MovarPalette.label)
-            }
-            .accessibilityIdentifier(MovarSidebarID.newAudit)
-            ForEach(items) { item in
-                AuditHistoryLink(model: model, item: item) {
-                    AuditSidebarRow(item: item)
-                }
-                .contextMenu {
-                    if item.run != nil {
-                        Button(HostStrings.settingsRemove) { model.remove(id: item.id) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct AuditSidebarRow: View {
-
-    let item: AuditHistoryItem
-
-    var body: some View {
-        HStack(spacing: MovarMetrics.Space.xs) {
-            Text(AuditModel.hostOf(item.target))
-                .foregroundColor(MovarPalette.label)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer(minLength: MovarMetrics.Space.xs)
-            if let run = item.run {
-                Text("\(run.outcome.report.brokenPromises)")
-                    .foregroundColor(MovarPalette.secondaryLabel)
-            } else {
-                ProgressView().controlSize(.small)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: - macOS: the «Новий аудит» pane
-
-/// The «Новий аудит» detail form: field, law-pack row, the «Що таке Мовар Аудит»
-/// explainer and the run button. Capped by `movarColumnMeasure`.
-struct AuditComposerPane: View {
-
-    @ObservedObject var model: AuditModel
-    @State private var showingAbout = false
-
-    var body: some View {
-        List {
-            MovarSection(footer: HostStrings.auditUaPackHint) {
-                AuditFieldRow(model: model, showsCheckButton: false)
-                AuditUaPackRow(model: model)
-                AuditFailureRows(activity: model.activity)
-            }
-            Section {
-                Button {
-                    showingAbout = true
-                } label: {
-                    Label(HostStrings.auditAboutTitle, systemImage: "info.circle")
-                        .contentShape(Rectangle())
-                }
-                .movarRowButtonStyle()
-            }
-        }
-        .movarListStyle()
-        .movarColumnMeasure()
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .movarActionBar {
-            MovarCallToAction(
-                model.isRunning ? HostStrings.auditRunning : HostStrings.auditRun,
-                action: model.runTyped
-            )
-            .disabled(model.isRunning)
-        }
-        .padding(.top, MovarMetrics.Space.md)
-        .navigationTitle(HostStrings.auditHomeNewAudit)
-        .movarDetailSheet(
-            isPresented: $showingAbout,
-            title: HostStrings.auditAboutTitle,
-            measure: .explainer
-        ) {
-            AuditAboutView()
-        }
-    }
-}
-
-#endif

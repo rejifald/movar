@@ -40,7 +40,7 @@ export async function getCorrectionEvents(): Promise<CorrectionEvent[]> {
 // `storage.local` is shared extension-wide, but content scripts are per-tab (and
 // may be different origins), so a per-tab read-modify-write can interleave across
 // tabs and drop an append: tab A get, tab B get, A set, B set → A's append lost
-// (#310). An in-tab guard (`applyingInFlight` in content-runtime) only serializes
+// (#310). An in-tab guard (one pass at a time, apply-pass.ts) only serializes
 // within one tab. The background service worker is a single instance for the
 // whole extension, so appends are funnelled here (via `movar:logCorrections`) and
 // chained onto one promise so their read-modify-writes can't overlap.

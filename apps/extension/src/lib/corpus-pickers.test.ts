@@ -48,7 +48,7 @@ import {
 } from '@movar/page-language';
 import { applyStrategy } from './strategy';
 import { attemptLanguageSwitch } from './language-switch';
-import { clearAttempt, hasAttemptedNavTo, markAttempt, recentlyAttemptedHere } from './loop-guard';
+import { clearAttempt, isAttemptedUrl, markAttempt } from './loop-guard';
 import { getRuleForHost } from '../sites/registry';
 
 const FIXTURES_ROOT = path.resolve(__dirname, '../../../../packages/page-content/fixtures');
@@ -220,8 +220,7 @@ async function runSwitchLadder(
   const pageLang = detectPageLanguage(document, loc);
   const navigated = await attemptLanguageSwitch(
     {
-      recentlyAttemptedHere: () => recentlyAttemptedHere(page.url),
-      hasAttemptedNavTo,
+      isAttemptedUrl,
       markAttempt: (href?: string) => {
         markAttempt(href ?? page.url);
       },

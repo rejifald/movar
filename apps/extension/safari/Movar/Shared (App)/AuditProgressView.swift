@@ -21,9 +21,17 @@ struct AuditOpenedDestination: View {
 
     var body: some View {
         if let run = model.runs.first(where: { $0.id == runID }) {
-            AuditReportView(run: run, model: model, onBack: nil)
+#if os(macOS)
+            MacAuditReportPane(run: run, model: model)
+#else
+            AuditReportView(run: run, model: model)
+#endif
         } else if let pending = model.pendingRun, pending.id == runID {
+#if os(macOS)
+            MacAuditProgressPane(model: model, target: pending.target)
+#else
             AuditProgressView(model: model, target: pending.target)
+#endif
         } else {
             // Failed or removed: the selection is already returning to the home
             // selection; draw nothing meanwhile.
@@ -32,6 +40,7 @@ struct AuditOpenedDestination: View {
     }
 }
 
+#if os(iOS)
 /// An audit in progress (decision D1).
 ///
 /// The engine reports a COUNT (`audit.progress`) and the results arrive in one
@@ -52,29 +61,12 @@ struct AuditProgressView: View {
 
     var body: some View {
         List {
-            titleSection
             progressSection
             matrixSection
         }
         .movarListStyle()
         .movarColumnMeasure()
         .movarPushedTitle(AuditModel.hostOf(target))
-    }
-
-    // MARK: - Title
-
-    /// The site as the title. iOS puts it in the navigation bar; macOS has no
-    /// stack, so it leads the pane instead.
-    @ViewBuilder
-    private var titleSection: some View {
-#if os(macOS)
-        Section {
-            Text(AuditModel.hostOf(target))
-                .font(.title2)
-                .foregroundColor(MovarPalette.label)
-                .movarPlainRow()
-        }
-#endif
     }
 
     // MARK: - Progress
@@ -127,3 +119,4 @@ struct AuditProgressView: View {
         leg.map(HostSettings.languageName) ?? HostStrings.auditMatrixNoPreference
     }
 }
+#endif

@@ -1270,3 +1270,134 @@ manifest's `icon_variants`.
   file?
 - Is a state being told apart by colour alone? What will Safari do to it?
 - Was the result looked at in Safari with its window in front?
+
+---
+
+## 17. A result that arrived after a wait is acted on without asking whether it still counts ("overtaken pass")
+
+> _Tags: redirects, language-switch, content-filter, empty-serp, pause, spa_
+
+**Signature.** Movar does something the user has just called off, or does it to the wrong
+page: the tab navigates right after a pause, a snooze or "Show everything", or a page
+reached inside a single-page app is switched by the language of the page before it. The
+quiet twin is the opposite: after a settings change, blocked content stays visible until
+the page itself changes. Both need an event to land inside a wait of 150 ms to a few
+seconds, so they are rare, look random, and pass every test in which nothing happens during
+the wait.
+
+**Blast radius.** Every `await` in the apply pass that lets other events in, followed by a
+navigation, a click, a loop-guard change or a hide: text detection, chunk loading and
+presenter set-up in `lib/content-runtime.ts`, the classifier's round trip in
+`lib/content-conceal.ts`, and the empty-results retry (`lib/empty-results-retry.ts`), which
+runs on a timer after its pass has returned. Awaiting `record(...)` is not such a wait: it
+posts a message and resolves at once (entry 11).
+
+**Root cause.** Two halves, and fixing one exposes the other.
+
+- A check made before a wait says nothing about the moment after it. Meanwhile the user can
+  pause, the settings can change, and the address can become another page's.
+- Dropping the outdated pass is only right if another one follows. Whoever changed the
+  settings may have no reason of its own to ask for a pass (the change concerns another
+  site, or hiding is off), so "drop it" alone turns "acts with the old settings" into "does
+  not act at all" on a page that never changes again.
+
+**Guard.**
+
+1. One owner decides whether a pass may start, waits, is out of date or runs again:
+   `lib/apply-pass.ts`. Listeners report what happened (`run`, `supersede`, `standDown`,
+   `resume`). It always follows a superseded pass with a new one, on the latest settings it
+   was given, unless Movar stands down or those settings turn it off here. "Show everything" needs no exception: the pass that
+   follows sees the override and does nothing.
+2. A pass gets `isCurrent`. Ask it after every wait and before the first effect. One check
+   covers everything up to the next real wait. It also compares the address with the one the
+   pass started on, because the event that reports a change can be late: where the browser has
+   no Navigation API, WXT looks at the address only once a second.
+3. Put the wait before the bookkeeping. The retry waits for the worker, checks, and only
+   then marks the loop guard and navigates; a mark left by a retry that never navigated
+   would block it for the rest of the tab's life.
+4. When an outdated pass cleans up, it undoes only what it made itself. What an earlier pass
+   left on the page is still in use.
+5. In tests, hold the reply, let the event land, then release the reply. Assert both halves:
+   the old pass did nothing, and the page ends up right without another event. For a route
+   change, also move the address without delivering the event.
+
+**Instances.**
+
+- **A switch after a pause (#669).** `applyOnceInner` waited for text detection and went
+  straight into the switch ladder. The content pass and the retry had their checks; the
+  ladder had none.
+- **The empty-results retry (#669).** It checked, marked both URLs, waited for
+  `movar:suspendGoogleRedirect`, then navigated without looking again.
+- **Content left visible (#669).** An "always skip" entry for another site, saved while the
+  chunks loaded, dropped the pass, and the settings reaction asked for no new one.
+  #288 was the same loss for a language change.
+
+**Review checklist.**
+
+- Does this change add an `await` to the pass? What can land during it, and is `isCurrent`
+  asked before the next effect?
+- Does a timer or a callback outlive the pass that set it? Does it ask too?
+- Where a pass is dropped, what runs instead, and with which settings?
+- Is anything written (a mark, a flag, a latch) before a wait that the action after the wait
+  was supposed to justify?
+
+---
+
+## 18. A git hook's variables outlive the hook in a daemon it used ("hijacked index")
+
+> _Tags: git-hooks, lefthook, nx, worktree_
+
+**Signature.** After a commit or merge in a checkout (often a linked worktree), `git status`
+fails with `unable to read <sha>`, `git ls-files` shows a few hundred paths that are not in this
+repository (for example `generated/.agents/…`), or a hook fails with ENOENT on such a path. The
+index holds far fewer entries than the repository has files. It looks random: it needs a command
+in a hook to have used the Nx daemon, and Nx's config repository to have moved. Your working
+files are untouched.
+
+**Blast radius.** Every git hook command that reaches `nx`, directly or through a package.json
+script: in `lefthook.yml`, lint, typecheck, test, build and e2e. More widely, any long-lived
+process started from a hook keeps the hook's `GIT_DIR` / `GIT_INDEX_FILE`.
+
+**Root cause.** Git exports `GIT_INDEX_FILE` (and friends) to its hooks. An Nx daemon started by
+an `nx` command inside the hook inherits them. One that was already running, from your terminal
+say, takes them on too: each `nx` command sends its environment, and the daemon copies it into its
+own. Either way it keeps them until another command changes them or it stops. Its AI-agent
+configuration check runs `git clone` of Nx's config repository with that environment, so the
+clone writes its files into your index, during the hook or any time later (nrwl/nx#37436, fixed
+in Nx 24.0.1).
+
+**Guard.**
+
+1. Every hook command that reaches Nx sets `env: NX_DAEMON: 'false'` in `lefthook.yml`. Nx then
+   neither starts a daemon from the hook nor asks one for the check.
+2. `scripts/check-hook-nx-daemon.mts` (in `pnpm test:scripts`) follows each hook command through
+   the package.json scripts and fails one that reaches Nx without the setting. Its header lists
+   what it does not follow (shell and TypeScript files that spawn Nx, among others), so set it by
+   hand for those.
+3. Once the repo is on Nx 24.0.1 or later, the setting and the guard can go.
+
+**Repair** (run in the damaged worktree):
+
+1. `pnpm exec nx daemon --stop`. A daemon that has the variables can overwrite the index again,
+   whoever started it; the setting does not stop it.
+2. `git read-tree HEAD`. It keeps your files and empties the staging area. If it fails, delete the
+   index (`rm "$(git rev-parse --git-path index)"`) and run it again. Not `git reset`: during a
+   merge that drops `MERGE_HEAD`, and the commit then loses its second parent.
+3. Stage again. **During a merge, stage everything the merge changed, not only the files you
+   resolved.** The files that merged cleanly are unstaged now too, and a commit without them
+   silently undoes the other branch's work. Read `git status`, move anything that is not part of
+   the merge out of the way, then `git add -A`. Before you commit, `git diff --cached MERGE_HEAD`
+   must show only your own branch's changes.
+
+**Instances.**
+
+- **A merge commit in a linked worktree (2026-12-24).** The pre-commit `suppressions` command hit
+  ENOENT on a `generated/.agents/…` path, `git status` then failed, and the index held 218 entries
+  instead of 1807. Stopping the daemon, deleting the index and resetting repaired it. Not
+  reproduced on purpose.
+
+**Review checklist.**
+
+- Does a new hook command reach Nx, through any script or file?
+- Does a new hook command start a process that outlives it? Which `GIT_*` variables does that
+  process keep?

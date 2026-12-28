@@ -29,16 +29,11 @@ extension HostStrings {
     static var settingsPriorityHeader: String { settingsLocal("settings.priority.header") }
     static var settingsPriorityAddHeader: String { settingsLocal("settings.priority.addHeader") }
 
-    /// Under «Ваш порядок». macOS adds the drag hint (D5: no handle glyph there).
-    static var settingsPriorityFooter: String {
-#if os(iOS)
-        settingsLocal("settings.priority.footer")
-#else
-        settingsLocal("settings.priority.footerMac")
-#endif
-    }
+    /// What the order means: under «Ваш порядок» on the iPhone, the pane's
+    /// opening sentence on the Mac.
+    static var settingsPriorityFooter: String { settingsLocal("settings.priority.footer") }
 
-    /// Under the add list (iOS) / the «Додати мову» menu (macOS).
+    /// Under the add list (iOS).
     static var settingsPriorityAddFooter: String {
 #if os(iOS)
         settingsLocal("settings.priority.addFooter")

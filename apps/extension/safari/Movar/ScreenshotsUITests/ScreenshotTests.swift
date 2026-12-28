@@ -17,7 +17,7 @@
 //  pixels and needs no Accessibility grant, no Space juggling, and no human.
 //
 //  SIZE. The Mac App Store accepts 1280x800, 1440x900, 2560x1600 and
-//  2880x1800 — all 16:10, and the app's default window (940x668pt) is none of
+//  2880x1800 — all 16:10, and the app's default window (940x640pt) is none of
 //  them. `XCUIScreenshot` renders at the display's native scale, so on a 2x
 //  Retina display a window resized to 1280x800 POINTS comes out at exactly
 //  2560x1600 pixels. `resize(_:to:)` below drags the window's bottom-right

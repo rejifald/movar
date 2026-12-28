@@ -38,7 +38,7 @@ struct MovarVerdictBadge: View {
 
     var body: some View {
         Text(text)
-            .font(Font.caption.weight(.semibold))
+            .font(font)
             .foregroundColor(textColor)
             .lineLimit(1)
             .fixedSize()
@@ -48,11 +48,29 @@ struct MovarVerdictBadge: View {
             .overlay(dashedOutline)
     }
 
+    private var font: Font {
+#if os(macOS)
+        MovarType.captionStrong
+#else
+        Font.caption.weight(.semibold)
+#endif
+    }
+
+    private var warnTextColor: Color {
+#if os(macOS)
+        // Secondary text on the neutral tint is too faint on the Mac's ground.
+        MovarPalette.label
+#else
+        MovarPalette.secondaryLabel
+#endif
+    }
+
     private var textColor: Color {
         switch kind {
         case .fail: return MovarPalette.danger
         case .pass: return MovarPalette.brandText
-        case .warn, .notCollected: return MovarPalette.secondaryLabel
+        case .warn: return warnTextColor
+        case .notCollected: return MovarPalette.secondaryLabel
         }
     }
 

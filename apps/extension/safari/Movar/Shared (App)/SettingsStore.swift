@@ -85,3 +85,60 @@ final class SettingsStore: ObservableObject {
         return HostSettings(raw: object)
     }
 }
+
+// MARK: - Edits both platforms' settings screens make
+
+extension SettingsStore {
+
+    /// Put `code` last in the preference order. A language already listed, or
+    /// one that is locked as blocked, is ignored.
+    func addLanguage(_ code: String) {
+        update { settings in
+            // `addableLanguages` already excludes both; this guards a double
+            // click or tap on a stale row.
+            guard !settings.priority.contains(code), !HostSettings.isLockedBlocked(code) else { return }
+            settings.priority.append(code)
+        }
+    }
+
+    /// The list never empties: Movar with no preferred language has nothing to
+    /// ask a site for.
+    func removeLanguage(_ code: String) {
+        guard settings.priority.count > 1 else { return }
+        update { $0.priority.removeAll { $0 == code } }
+    }
+
+    /// Move the language at `from` so that it ends at index `to`. An index
+    /// outside the list does nothing.
+    func moveLanguage(from: Int, to: Int) {
+        guard settings.priority.indices.contains(from), settings.priority.indices.contains(to) else { return }
+        update { settings in
+            let code = settings.priority.remove(at: from)
+            settings.priority.insert(code, at: to)
+        }
+    }
+
+    /// Add what was typed to the skipped sites, or say why not.
+    ///
+    /// Normalised first, so `https://WWW.Example.com/path` and `example.com` are
+    /// one entry; then validated; then checked for a duplicate. An empty field
+    /// takes the malformed message: "nothing happened" is not something to act on.
+    ///
+    /// - Returns: `nil` once the site is added, else the message to show.
+    func addSkippedSite(_ typed: String) -> String? {
+        let domain = HostSettings.normaliseDomain(typed)
+        guard !domain.isEmpty, HostSettings.isValidDomain(domain) else {
+            return HostStrings.allowlistErrorBadDomain
+        }
+        guard !settings.allowlist.contains(domain) else {
+            return HostStrings.allowlistErrorDuplicate
+        }
+        update { $0.allowlist.append(domain) }
+        return nil
+    }
+
+    /// Stop skipping `domain`.
+    func removeSkippedSite(_ domain: String) {
+        update { $0.allowlist.removeAll { $0 == domain } }
+    }
+}

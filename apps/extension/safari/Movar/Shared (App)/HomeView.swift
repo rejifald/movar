@@ -37,8 +37,7 @@ struct HomeView: View {
             MovarSection {
                 MovarStatusCard(
                     banner: banner,
-                    onConfirm: { setupCardDismissed = true },
-                    onOpenSafariSettings: HostActions.openSafariPreferences)
+                    onConfirm: { setupCardDismissed = true })
             }
         }
     }

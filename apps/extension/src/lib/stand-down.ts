@@ -18,14 +18,17 @@ import type { MovarSettings } from '@movar/settings';
 import { canonicalHost, hostMatchesAllowlist, hostMatchesDomain } from './host-match';
 import type { SettingsChange } from './messaging';
 import {
+  disabledUntilUpdateHostsIn,
   enableHostsNow,
   getDisabledUntilUpdateHosts,
   getPauseState,
   getSnoozedHosts,
   onPauseStorageChange,
+  pauseStateIn,
+  snoozedHostsIn,
   unsnoozeHost,
 } from './pause';
-import type { PauseState, SnoozedHost } from './pause';
+import type { PauseState, SnoozedHost, StoredPauses } from './pause';
 import { getSettings, onSettingsChange } from './settings';
 
 /** Everything stored that bears on standing down, from one read. */
@@ -64,6 +67,17 @@ export async function readStandDown(): Promise<StandDownState> {
     getDisabledUntilUpdateHosts(),
   ]);
   return { settings, pause, snoozed, untilUpdate };
+}
+
+/** The same state, from `settings` and values already at hand. A key missing from
+ *  `local` counts as holding nothing. */
+export function standDownStateFrom(settings: MovarSettings, local: StoredPauses): StandDownState {
+  return {
+    settings,
+    pause: pauseStateIn(local),
+    snoozed: snoozedHostsIn(local),
+    untilUpdate: disabledUntilUpdateHostsIn(local),
+  };
 }
 
 /** The latest end among the snoozes covering `host`, or null when none does. */

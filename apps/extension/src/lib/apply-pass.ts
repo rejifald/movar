@@ -33,10 +33,10 @@ export interface ApplyPass {
    *  when no pass is running. */
   supersede(latest?: MovarSettings | null): void;
   /** Stop: whatever is running is out of date, and nothing runs until
-   *  {@link resume}. */
-  standDown(): void;
-  /** End a stand-down and run a pass, or none when `settings` is null. Does
-   *  nothing when not standing down. */
+   *  {@link resume}. Returns false when it was standing down already. */
+  standDown(): boolean;
+  /** End a stand-down and run a pass, or none when `settings` is null, not even
+   *  one that was waiting. Does nothing when not standing down. */
   resume(settings: MovarSettings | null): void;
 }
 
@@ -76,13 +76,16 @@ export function createApplyPass(body: ApplyPassBody): ApplyPass {
       else if (running) followUp = latest ?? followUp ?? running;
     },
     standDown() {
+      const wasWorking = !isStandingDown;
       isStandingDown = true;
       epoch += 1;
+      return wasWorking;
     },
     resume(settings) {
       if (!isStandingDown) return;
       isStandingDown = false;
       if (settings) void run(settings);
+      else followUp = null;
     },
   };
 }

@@ -48,13 +48,20 @@ export interface PauseState {
   indefinite: boolean;
 }
 
-export async function getPauseState(): Promise<PauseState> {
-  const local = await browser.storage.local.get([PAUSED_UNTIL_KEY, PAUSED_INDEFINITELY_KEY]);
+/** What `storage.local` holds under this file's keys, or a part of it. It can
+ *  hold anything, so what is malformed or absent reads as "nothing stored". */
+export type StoredPauses = Readonly<Record<string, unknown>>;
+
+export function pauseStateIn(local: StoredPauses): PauseState {
   const rawUntil = local[PAUSED_UNTIL_KEY];
   const until = typeof rawUntil === 'number' ? rawUntil : null;
   const indefinite = Boolean(local[PAUSED_INDEFINITELY_KEY]);
   const timed = until !== null && Date.now() < until;
   return { paused: indefinite || timed, until: timed ? until : null, indefinite };
+}
+
+export async function getPauseState(): Promise<PauseState> {
+  return pauseStateIn(await browser.storage.local.get([PAUSED_UNTIL_KEY, PAUSED_INDEFINITELY_KEY]));
 }
 
 export async function pauseFor(duration: PauseDuration): Promise<void> {
@@ -113,16 +120,18 @@ type SnoozeMap = Record<string, number>;
  *  can't land between the sweep's read and its write and be dropped (#629). */
 const serialised = createSerialQueue();
 
-async function readSnoozeMap(): Promise<SnoozeMap> {
-  const local = await browser.storage.local.get(SNOOZED_HOSTS_KEY);
+function snoozeMapIn(local: StoredPauses): SnoozeMap {
   const raw = local[SNOOZED_HOSTS_KEY];
-  // Tolerate a malformed/absent value (storage.local can hold anything).
   if (raw == null || typeof raw !== 'object') return {};
   const out: SnoozeMap = {};
   for (const [host, until] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof until === 'number') out[host] = until;
   }
   return out;
+}
+
+async function readSnoozeMap(): Promise<SnoozeMap> {
+  return snoozeMapIn(await browser.storage.local.get(SNOOZED_HOSTS_KEY));
 }
 
 /** Drop entries whose window has elapsed. Pure. */
@@ -146,11 +155,15 @@ async function armSnoozeAlarm(): Promise<void> {
 }
 
 /** The active (non-expired) host snoozes, stale entries filtered out on read. */
-export async function getSnoozedHosts(): Promise<SnoozedHost[]> {
+export function snoozedHostsIn(local: StoredPauses): SnoozedHost[] {
   const now = Date.now();
-  return Object.entries(await readSnoozeMap())
+  return Object.entries(snoozeMapIn(local))
     .filter(([, until]) => until > now)
     .map(([host, until]) => ({ host, until }));
+}
+
+export async function getSnoozedHosts(): Promise<SnoozedHost[]> {
+  return snoozedHostsIn(await browser.storage.local.get(SNOOZED_HOSTS_KEY));
 }
 
 /** Write one host's snooze and re-arm the sweep alarm, so the host auto-recovers
@@ -214,15 +227,19 @@ export async function sweepExpiredSnoozes(): Promise<boolean> {
  */
 const DISABLED_UNTIL_UPDATE_HOSTS_KEY = 'movar:disabledUntilUpdateHosts';
 
-/** Every host currently disabled until the next update. */
-export async function getDisabledUntilUpdateHosts(): Promise<string[]> {
-  const local = await browser.storage.local.get(DISABLED_UNTIL_UPDATE_HOSTS_KEY);
+/** Every host currently disabled until the next update. The crash screen calls
+ *  into this without depending on any live app state, so a corrupted entry must
+ *  not throw. */
+export function disabledUntilUpdateHostsIn(local: StoredPauses): string[] {
   const raw = local[DISABLED_UNTIL_UPDATE_HOSTS_KEY];
-  // Tolerate a malformed/absent value (storage.local can hold anything) — the
-  // crash screen calls into this without depending on any live app state, so
-  // a corrupted entry here must not throw.
   if (!Array.isArray(raw)) return [];
   return raw.filter((h): h is string => typeof h === 'string');
+}
+
+export async function getDisabledUntilUpdateHosts(): Promise<string[]> {
+  return disabledUntilUpdateHostsIn(
+    await browser.storage.local.get(DISABLED_UNTIL_UPDATE_HOSTS_KEY),
+  );
 }
 
 /** Disable `host` until the next Movar update. Idempotent. */
@@ -250,9 +267,10 @@ export async function clearDisabledUntilUpdateHosts(): Promise<void> {
 // ─── Change notice ──────────────────────────────────────────────────────────
 
 /** Subscribe to every change this file can store: the pause, the snooze map and
- *  the crash-screen list. Returns an unsubscribe function. The handler reads
- *  what it needs itself (see stand-down.ts). */
-export function onPauseStorageChange(handler: () => void): () => void {
+ *  the crash-screen list. Returns an unsubscribe function. The handler gets the
+ *  new value of every changed key, and reads whatever else it needs itself (see
+ *  stand-down.ts). */
+export function onPauseStorageChange(handler: (changed: StoredPauses) => void): () => void {
   const keys = [
     PAUSED_UNTIL_KEY,
     PAUSED_INDEFINITELY_KEY,
@@ -260,7 +278,10 @@ export function onPauseStorageChange(handler: () => void): () => void {
     DISABLED_UNTIL_UPDATE_HOSTS_KEY,
   ];
   const listener: Parameters<typeof browser.storage.onChanged.addListener>[0] = (changes, area) => {
-    if (area === 'local' && keys.some((key) => key in changes)) handler();
+    if (area !== 'local') return;
+    const changed = keys.filter((key) => key in changes);
+    if (changed.length === 0) return;
+    handler(Object.fromEntries(changed.map((key) => [key, changes[key]?.newValue])));
   };
   browser.storage.onChanged.addListener(listener);
   return () => {

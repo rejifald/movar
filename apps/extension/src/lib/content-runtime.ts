@@ -18,6 +18,7 @@ import {
 } from '@movar/page-language';
 import { sampleVisibleText } from './page-text';
 import { onPauseStorageChange } from './pause';
+import type { StoredPauses } from './pause';
 import type { ContentCorrection, ContentModificationContext } from '../dynamic/features/conceal';
 import type { ProvisionedContentPresenter } from '../dynamic/features/curtain-ui';
 // Import the pure resolver from the `/resolve` subpath, NOT the package barrel:
@@ -42,6 +43,7 @@ import {
   readStandDown,
   RELOAD_REASONS,
   standDownFor,
+  standDownStateFrom,
 } from './stand-down';
 import type { StandDownState } from './stand-down';
 import { applyStrategy, isInSearchParamsScope } from './strategy';
@@ -563,10 +565,17 @@ const TIER7_ENGINES = [chromeAiEngine, backgroundFrancEngine];
  *  (Firefox before 147, Safari before 26.2). Mirrors its location watcher. */
 const ADDRESS_POLL_MS = 1000;
 
+/** True while main() waits for the parser, with its listeners already up. Half a
+ *  page misleads a pass: a challenge whose script is still to come looks like an
+ *  ordinary page, and would clear the loop guard. */
+let isLoading = false;
+
 /** Every pass over this page, one at a time. Whether a pass may start, waits, is
  *  out of date or runs again is decided in `lib/apply-pass.ts`; the listeners
  *  below only tell it what happened. */
 const applyPass = createApplyPass(async (settings, isLatest) => {
+  // main() runs the pass this one asks for once the page is parsed.
+  if (isLoading) return false;
   // Compare the address too, not only wait to be told of a change: a poll can
   // report it long after detection has answered.
   const startHref = location.href;
@@ -1156,30 +1165,64 @@ function installLocationChangeListener(live: LiveSettings, ctx: ContentScriptCon
   });
 }
 
-/** React live to a pause or a snooze starting or ending on this host. On a
- *  start: abort any in-flight tick, tear down concealment and make applyOnce
- *  inert, so the redirect ladder and concealment stop in this already-open tab
- *  (the background's DNR rules only affect new requests). On an end: re-evaluate
- *  the page with the latest settings.
+/** The reasons that keep an already open tab inert. "Until the next update" is
+ *  among them although it is read once per load: the crash screen reloads the tab
+ *  right after storing it, and until then no pass may touch the page. */
+const OPEN_TAB_REASONS = [...LIVE_REASONS, 'until-update'] as const;
+
+/** {@link readStandDown}, tried twice while `isWanted`. Null when both fail. */
+async function tryReadStandDown(isWanted: () => boolean): Promise<StandDownState | null> {
+  try {
+    return await readStandDown();
+  } catch {
+    if (!isWanted()) return null;
+  }
+  try {
+    return await readStandDown();
+  } catch {
+    // The caller goes by what the change itself said.
+    return null;
+  }
+}
+
+/** React live to a change of the pause, the snoozes or the crash-screen list. When
+ *  it covers this host: abort any in-flight tick, tear down concealment and make
+ *  applyOnce inert, so the redirect ladder and concealment stop in this
+ *  already-open tab (the background's DNR rules only affect new requests). When
+ *  it no longer does: re-evaluate the page with the latest settings.
  *
  *  Passes stop before the read that tells whether this host is concerned: a
  *  detection answer in those milliseconds would still switch the page. When it is
- *  not concerned, the resume runs the pass that was dropped.
+ *  not concerned, the resume runs the pass that was dropped, unless the settings
+ *  turn Movar off here: then nothing follows.
  *
- *  A settings change is not listened for: no {@link LIVE_REASONS} reason is stored
- *  in the settings, and the others take effect on the next load. */
+ *  A settings change is not listened for: off and exempt take effect on the next
+ *  load. */
 function installStandDownListener(live: LiveSettings): void {
   let changeCount = 0;
-  onPauseStorageChange(() => {
-    applyPass.standDown();
+  // For a read that fails. Nothing covered this host while the tab worked, so
+  // from then on every reason to stop has come through here, in `told`. A tab
+  // that never worked has a reason that no change told it about.
+  let hasWorked = false;
+  let told: StoredPauses = {};
+  onPauseStorageChange((changed) => {
+    if (applyPass.standDown()) hasWorked = true;
+    told = { ...told, ...changed };
     changeCount += 1;
     const thisChange = changeCount;
+    const isLatest = (): boolean => changeCount === thisChange;
     void (async () => {
-      const state = await readStandDown();
+      const read = await tryReadStandDown(isLatest);
       // A later change is being read, and its answer is the one that counts.
-      if (changeCount !== thisChange) return;
-      if (standDownFor(state, location.hostname, LIVE_REASONS)) teardownContentModification();
-      else applyPass.resume(isOffBySettings(live.current, location.hostname) ? null : live.current);
+      if (!isLatest()) return;
+      const state = read ?? standDownStateFrom(live.current, told);
+      const host = location.hostname;
+      if (standDownFor(state, host, OPEN_TAB_REASONS)) {
+        teardownContentModification();
+      } else if (read || hasWorked) {
+        const isOff = isOffBySettings(state.settings, host) || isOffBySettings(live.current, host);
+        applyPass.resume(isOff ? null : live.current);
+      }
     })();
   });
 }
@@ -1292,6 +1335,7 @@ async function main(ctx?: ContentScriptContext): Promise<void> {
   // budget. Skipped while standing down — nothing detects until resume.
   if (!isStandingDown) void warmBackgroundFranc();
 
+  isLoading = true;
   installStandDownListener(live);
   installPickerClickListener();
   installUserInteractionListener();
@@ -1301,6 +1345,7 @@ async function main(ctx?: ContentScriptContext): Promise<void> {
   if (ctx) installLocationChangeListener(live, ctx);
 
   await whenDomReady();
+  isLoading = false;
   if (await applyOnce(live.current)) return;
   installMutationObserver(live);
 }

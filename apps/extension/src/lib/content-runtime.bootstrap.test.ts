@@ -163,6 +163,91 @@ describe('main() on an active tab', () => {
   });
 });
 
+/** Long enough for a listener to read storage and for a pass to run. */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+/** Start `main()` on a page whose parser has not finished. `finish` ends it. */
+async function startLoading(): Promise<{ finish: () => Promise<void> }> {
+  const readyState = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+  const addListener = vi.spyOn(document, 'addEventListener');
+  const done = h.runtime.main();
+  await vi.waitFor(() => {
+    expect(addListener.mock.calls.some(([type]) => type === 'DOMContentLoaded')).toBe(true);
+  });
+  return {
+    finish: async () => {
+      readyState.mockReturnValue('interactive');
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      await done;
+      await settle();
+    },
+  };
+}
+
+describe('main() when storage changes while the page is still loading', () => {
+  const page = 'https://shop.example/catalog';
+  const hour = 3_600_000;
+
+  it.each([
+    ['an expired snooze of this site is cleared', { 'movar:snoozedHosts': {} }],
+    ['another site is snoozed', { 'movar:snoozedHosts': { 'other.example': Date.now() + hour } }],
+    ['another site is turned off', { 'movar:disabledUntilUpdateHosts': ['other.example'] }],
+    ['a pause ends', { 'movar:pausedIndefinitely': false, 'movar:pausedUntil': null }],
+  ])('runs one pass, on the parsed page, when %s', async (_what, change) => {
+    stubLocation(page);
+    await storeSettings(filtering);
+    await fakeBrowser.storage.local.set({
+      'movar:snoozedHosts': { 'shop.example': Date.now() - 1 },
+      'movar:pausedUntil': Date.now() - 1,
+    });
+    stubMutationObserver();
+    const conceal = installConceal();
+    const { finish } = await startLoading();
+
+    await fakeBrowser.storage.local.set(change);
+    await settle();
+    expect(conceal.applyContentModification).not.toHaveBeenCalled();
+
+    await finish();
+    expect(conceal.applyContentModification).toHaveBeenCalledOnce();
+  });
+
+  it('runs no pass before the page is parsed when the settings change either', async () => {
+    stubLocation(page);
+    await storeSettings({ ...filtering, contentModification: false });
+    stubMutationObserver();
+    const conceal = installConceal();
+    const { finish } = await startLoading();
+
+    await storeSettings(filtering);
+    await settle();
+    expect(conceal.applyContentModification).not.toHaveBeenCalled();
+
+    await finish();
+    expect(conceal.applyContentModification).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['paused', { 'movar:pausedIndefinitely': true }],
+    ['snoozed', { 'movar:snoozedHosts': { 'shop.example': Date.now() + hour } }],
+    ['turned off until the next update', { 'movar:disabledUntilUpdateHosts': ['shop.example'] }],
+  ])('runs none at all when this site is %s', async (_what, change) => {
+    stubLocation(page);
+    await storeSettings(filtering);
+    stubMutationObserver();
+    const conceal = installConceal();
+    const { finish } = await startLoading();
+
+    await fakeBrowser.storage.local.set(change);
+    await settle();
+    await finish();
+
+    expect(conceal.applyContentModification).not.toHaveBeenCalled();
+  });
+});
+
 type StorageRead = (keys: string | string[]) => Promise<Record<string, unknown>>;
 
 /** Run `change` once, right after the bootstrap's first read of `key` has

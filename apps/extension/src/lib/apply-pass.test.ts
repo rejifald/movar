@@ -215,11 +215,25 @@ describe('standDown and resume', () => {
     const { passes, started } = harness();
     passes.resume(first);
     expect(started).toHaveLength(0);
-    passes.standDown();
-    passes.standDown();
+    expect(passes.standDown()).toBe(true);
+    expect(passes.standDown()).toBe(false);
     passes.resume(second);
     passes.resume(third);
     expect(settingsOf(started)).toEqual([second]);
+  });
+
+  it('drops a pass that was waiting when the resume has nothing to do', async () => {
+    const { passes, started } = harness();
+    const result = passes.run(first);
+    void passes.run(second);
+    passes.standDown();
+    passes.supersede(third);
+    passes.resume(null);
+
+    started[0]!.finish();
+    await result;
+
+    expect(started).toHaveLength(1);
   });
 
   it('runs nothing on a resume with nothing to do, and works again after it', () => {

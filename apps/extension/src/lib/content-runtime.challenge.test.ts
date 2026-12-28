@@ -8,13 +8,18 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing';
 import { defaultSettings } from '@movar/settings';
 import type { MovarSettings } from '@movar/settings';
 import { getAttemptedUrls, markAttempt } from './loop-guard';
 import { readStandDown } from './stand-down';
 import { resolveActionIconState, resolveHero } from './status-resolver';
 import { fakeConcealModule, installFakeChunks } from '../entrypoints/__tests__/content.test-utils';
-import { stubLocation, useContentRuntime } from './content-runtime.test-utils';
+import {
+  stubLocation,
+  stubMutationObserver,
+  useContentRuntime,
+} from './content-runtime.test-utils';
 
 vi.mock('./page-text', () => ({ sampleVisibleText: () => '' }));
 vi.mock('./capability-loader', async (importOriginal) => ({
@@ -132,6 +137,41 @@ describe('Cloudflare challenge page', () => {
     expect(summary.pageLang).toBeNull();
     expect(resolveHero(null, summary, true, settings)).toEqual({ kind: 'clean' });
     expect(resolveActionIconState(standDown, summary, PAGE)).toBe('active');
+  });
+});
+
+describe('Cloudflare challenge page that is still loading', () => {
+  it('keeps its loop-guard marks when a snooze of another site changes', async () => {
+    await fakeBrowser.storage.sync.set({ settings });
+    const conceal = installConceal();
+    const loc = stubLocation(PAGE);
+    stubMutationObserver();
+    markAttempt(PAGE);
+    // The parser has not reached the script that gives the challenge away.
+    mount(CHALLENGE);
+    for (const script of document.querySelectorAll('script')) script.remove();
+    document.documentElement.lang = 'uk';
+    const readyState = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const addListener = vi.spyOn(document, 'addEventListener');
+    const done = h.runtime.main();
+    await vi.waitFor(() => {
+      expect(addListener.mock.calls.some(([type]) => type === 'DOMContentLoaded')).toBe(true);
+    });
+
+    await fakeBrowser.storage.local.set({
+      'movar:snoozedHosts': { 'other.example': Date.now() + 3_600_000 },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(getAttemptedUrls()).toEqual([PAGE]);
+
+    mount(CHALLENGE);
+    addBlockedLanguageAndPicker();
+    readyState.mockReturnValue('interactive');
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    await done;
+
+    expectLeftAlone({ conceal, loc, navigated: false });
+    expect(getAttemptedUrls()).toEqual([PAGE]);
   });
 });
 

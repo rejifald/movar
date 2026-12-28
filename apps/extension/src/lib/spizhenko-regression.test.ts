@@ -14,7 +14,7 @@
  *      context makes `findHreflangMatch` refuse a candidate URL we've already
  *      redirected from. The second hop becomes a no-op before navigation.
  *   2. RESCUE — even if a hop somehow gets through, the multi-URL
- *      `recentlyAttemptedHere()` set catches us when we land back on a URL
+ *      `isAttemptedUrl(location.href)` set catches us when we land back on a URL
  *      already in the history. (Unit-tested in [[loop-guard.test]].)
  *
  * The hreflang block below is verbatim from the live site (curled on
@@ -29,13 +29,7 @@ import { detectPageLanguage } from '@movar/page-language';
 import { applyStrategy } from './strategy';
 import type { HreflangLink } from './strategy';
 import { makeContext } from './strategy.test-utils';
-import {
-  clearAttempt,
-  getAttemptedUrls,
-  hasAttemptedNavTo,
-  markAttempt,
-  recentlyAttemptedHere,
-} from './loop-guard';
+import { clearAttempt, getAttemptedUrls, isAttemptedUrl, markAttempt } from './loop-guard';
 
 const URL_UK = 'https://spizhenko.clinic/uk/konsultacija-vracha-onkologa';
 const URL_EN = 'https://spizhenko.clinic/en/konsul-tatsiya-vracha-onkologa-v-kieve-vtoroe-mnenie';
@@ -85,7 +79,7 @@ describe('spizhenko.clinic regression — oscillation between sibling locale URL
     // and x-default wins. Result: navigate to URL_RU.
     const { ctx, navigate } = makeContext(URL_UK, {
       hreflangs: HREFLANGS,
-      isAttemptedUrl: hasAttemptedNavTo,
+      isAttemptedUrl,
     });
     const result = runHreflangFallback(ctx, ['uk']);
     expect(result.navigated).toBe(true);
@@ -102,7 +96,7 @@ describe('spizhenko.clinic regression — oscillation between sibling locale URL
     // No fallback navigates. The bounce dies here.
     const { ctx, navigate } = makeContext(URL_RU, {
       hreflangs: HREFLANGS,
-      isAttemptedUrl: hasAttemptedNavTo,
+      isAttemptedUrl,
     });
     const result = runHreflangFallback(ctx, ['uk']);
     expect(result.navigated).toBe(false);
@@ -113,7 +107,7 @@ describe('spizhenko.clinic regression — oscillation between sibling locale URL
     // Hop 1: load at /uk/...
     const hop1 = makeContext(URL_UK, {
       hreflangs: HREFLANGS,
-      isAttemptedUrl: hasAttemptedNavTo,
+      isAttemptedUrl,
     });
     expect(runHreflangFallback(hop1.ctx, ['uk']).navigated).toBe(true);
     expect(hop1.navigate).toHaveBeenCalledWith(URL_RU);
@@ -125,7 +119,7 @@ describe('spizhenko.clinic regression — oscillation between sibling locale URL
     // Post-fix: URL_UK is in the attempted set → skipped → no navigation.
     const hop2 = makeContext(URL_RU, {
       hreflangs: HREFLANGS,
-      isAttemptedUrl: hasAttemptedNavTo,
+      isAttemptedUrl,
     });
     expect(runHreflangFallback(hop2.ctx, ['uk']).navigated).toBe(false);
     expect(hop2.navigate).not.toHaveBeenCalled();
@@ -141,7 +135,7 @@ describe('spizhenko.clinic regression — oscillation between sibling locale URL
     const visit = (from: string, priority: readonly string[]): string | null => {
       const { ctx, navigate } = makeContext(from, {
         hreflangs: HREFLANGS,
-        isAttemptedUrl: hasAttemptedNavTo,
+        isAttemptedUrl,
       });
       const navigated = runHreflangFallback(ctx, priority).navigated;
       // `navigate` is the untyped vi.fn() from makeContext; it's only ever
@@ -177,7 +171,7 @@ describe('spizhenko.clinic regression — oscillation between sibling locale URL
     // skip didn't fire (e.g. a race with an older bundle during update).
     // The page genuinely bounced /uk/... → /ru/... → /uk/.... Now the
     // content script wakes up at /uk/... and runs the very first check
-    // in tryHreflangRedirect: `if (recentlyAttemptedHere()) return false`.
+    // in tryHreflangRedirect: `if (isAttemptedUrl(location.href)) return false`.
     markAttempt(URL_UK);
     markAttempt(URL_RU);
 
@@ -185,7 +179,7 @@ describe('spizhenko.clinic regression — oscillation between sibling locale URL
     // been overwritten to URL_RU by the second markAttempt and would NOT
     // catch us here — the original bug. The multi-URL set still contains
     // URL_UK, so the guard fires.
-    expect(recentlyAttemptedHere(URL_UK)).toBe(true);
+    expect(isAttemptedUrl(URL_UK)).toBe(true);
     expect(getAttemptedUrls()).toEqual([URL_UK, URL_RU]);
   });
 
@@ -197,8 +191,8 @@ describe('spizhenko.clinic regression — oscillation between sibling locale URL
     // guard hands back the keys.
     clearAttempt();
     expect(getAttemptedUrls()).toEqual([]);
-    expect(recentlyAttemptedHere(URL_UK)).toBe(false);
-    expect(hasAttemptedNavTo(URL_RU)).toBe(false);
+    expect(isAttemptedUrl(URL_UK)).toBe(false);
+    expect(isAttemptedUrl(URL_RU)).toBe(false);
   });
 });
 

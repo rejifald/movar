@@ -565,17 +565,15 @@ const TIER7_ENGINES = [chromeAiEngine, backgroundFrancEngine];
  *  (Firefox before 147, Safari before 26.2). Mirrors its location watcher. */
 const ADDRESS_POLL_MS = 1000;
 
-/** True while main() waits for the parser, with its listeners already up. Half a
- *  page misleads a pass: a challenge whose script is still to come looks like an
- *  ordinary page, and would clear the loop guard. */
-let isLoading = false;
-
 /** Every pass over this page, one at a time. Whether a pass may start, waits, is
  *  out of date or runs again is decided in `lib/apply-pass.ts`; the listeners
  *  below only tell it what happened. */
 const applyPass = createApplyPass(async (settings, isLatest) => {
-  // main() runs the pass this one asks for once the page is parsed.
-  if (isLoading) return false;
+  // Half a page misleads a pass: a challenge whose script is still to come looks
+  // like an ordinary page, and would clear the loop guard. main() runs a pass once
+  // the page is parsed. Ask the document, don't wait for DOMContentLoaded: a load
+  // that the user stops never fires it.
+  if (document.readyState === 'loading') return false;
   // Compare the address too, not only wait to be told of a change: a poll can
   // report it long after detection has answered.
   const startHref = location.href;
@@ -1335,7 +1333,6 @@ async function main(ctx?: ContentScriptContext): Promise<void> {
   // budget. Skipped while standing down — nothing detects until resume.
   if (!isStandingDown) void warmBackgroundFranc();
 
-  isLoading = true;
   installStandDownListener(live);
   installPickerClickListener();
   installUserInteractionListener();
@@ -1345,7 +1342,6 @@ async function main(ctx?: ContentScriptContext): Promise<void> {
   if (ctx) installLocationChangeListener(live, ctx);
 
   await whenDomReady();
-  isLoading = false;
   if (await applyOnce(live.current)) return;
   installMutationObserver(live);
 }

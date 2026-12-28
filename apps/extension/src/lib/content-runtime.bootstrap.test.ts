@@ -147,7 +147,7 @@ describe('main() on an active tab', () => {
     await storeSettings(filtering);
     stubMutationObserver();
     const conceal = installConceal();
-    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const readyState = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
     const addListener = vi.spyOn(document, 'addEventListener');
 
     const done = h.runtime.main();
@@ -156,6 +156,7 @@ describe('main() on an active tab', () => {
     });
     expect(conceal.applyContentModification).not.toHaveBeenCalled();
 
+    readyState.mockReturnValue('interactive');
     document.dispatchEvent(new Event('DOMContentLoaded'));
     await done;
 
@@ -168,8 +169,9 @@ async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 20));
 }
 
-/** Start `main()` on a page whose parser has not finished. `finish` ends it. */
-async function startLoading(): Promise<{ finish: () => Promise<void> }> {
+/** Start `main()` on a page whose parser has not finished. `finish` ends it;
+ *  `stop` is the user stopping the load, which fires no DOMContentLoaded. */
+async function startLoading(): Promise<{ finish: () => Promise<void>; stop: () => void }> {
   const readyState = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
   const addListener = vi.spyOn(document, 'addEventListener');
   const done = h.runtime.main();
@@ -182,6 +184,9 @@ async function startLoading(): Promise<{ finish: () => Promise<void> }> {
       document.dispatchEvent(new Event('DOMContentLoaded'));
       await done;
       await settle();
+    },
+    stop: () => {
+      readyState.mockReturnValue('complete');
     },
   };
 }
@@ -245,6 +250,42 @@ describe('main() when storage changes while the page is still loading', () => {
     await finish();
 
     expect(conceal.applyContentModification).not.toHaveBeenCalled();
+  });
+});
+
+describe('main() on a page whose loading was stopped', () => {
+  const page = 'https://shop.example/catalog';
+
+  it('still serves an address change', async () => {
+    const loc = stubLocation(page);
+    await storeSettings(filtering);
+    stubMutationObserver();
+    const conceal = installConceal();
+    const { stop } = await startLoading();
+    stop();
+
+    const next = 'https://shop.example/about';
+    loc.href = next;
+    loc.pathname = '/about';
+    h.runtime.handleLocationChange({ current: filtering }, new URL(next), new URL(page));
+    await settle();
+
+    expect(conceal.applyContentModification).toHaveBeenCalledOnce();
+  });
+
+  it('still serves the end of a pause', async () => {
+    stubLocation(page);
+    await storeSettings(filtering);
+    await fakeBrowser.storage.local.set({ 'movar:pausedIndefinitely': true });
+    stubMutationObserver();
+    const conceal = installConceal();
+    const { stop } = await startLoading();
+    stop();
+
+    await fakeBrowser.storage.local.set({ 'movar:pausedIndefinitely': false });
+    await settle();
+
+    expect(conceal.applyContentModification).toHaveBeenCalledOnce();
   });
 });
 

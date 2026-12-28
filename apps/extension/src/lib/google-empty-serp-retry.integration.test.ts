@@ -20,7 +20,7 @@ import { getRuleForHost } from '../sites/registry';
 import { applyStrategy } from './strategy';
 import { tryStrategySwitch } from './language-switch';
 import type { LanguageSwitchDeps } from './language-switch';
-import { clearAttempt, hasAttemptedNavTo, markAttempt, recentlyAttemptedHere } from './loop-guard';
+import { clearAttempt, isAttemptedUrl, markAttempt } from './loop-guard';
 import { RETRY_SETTLE_DELAY_MS, maybeScheduleEmptyResultsRetry } from './empty-results-retry';
 import type { EmptyResultsRetryDeps } from './empty-results-retry';
 
@@ -78,8 +78,7 @@ function makeSwitchDeps(
   loc: TestLocation,
 ): LanguageSwitchDeps & { record: ReturnType<typeof vi.fn> } {
   return {
-    recentlyAttemptedHere: () => recentlyAttemptedHere(loc.href),
-    hasAttemptedNavTo,
+    isAttemptedUrl,
     markAttempt: () => {
       markAttempt(loc.href);
     },
@@ -92,7 +91,7 @@ function makeSwitchDeps(
       navigate: (url: string) => {
         loc.replace(url);
       },
-      isAttemptedUrl: hasAttemptedNavTo,
+      isAttemptedUrl,
     },
     location: loc,
     setSimulatedClick: () => {},
@@ -110,7 +109,7 @@ function makeRetryDeps(
     whenSettled: (fn) => {
       fn();
     },
-    recentlyAttemptedHere,
+    isAttemptedUrl,
     markAttempt,
     record: vi.fn(async () => {}),
     isActive: () => true,

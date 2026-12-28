@@ -117,6 +117,12 @@ export function standDownFor(
   return standing.find(({ reason }) => !among || among.includes(reason)) ?? null;
 }
 
+/** Whether `settings` alone turn Movar off on `host`: off everywhere, or exempt
+ *  there. For a settings change, which brings no pause or snooze with it. */
+export function isOffBySettings(settings: MovarSettings, host: string): boolean {
+  return !settings.enabled || hostMatchesAllowlist(host, settings.allowlist);
+}
+
 /** Every host the network rules must leave alone, each once, in the form
  *  {@link standDownFor} compares: DNR matches an entry as written, so a trailing
  *  dot left on it would cover the page and not its requests. */

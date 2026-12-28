@@ -19,6 +19,9 @@
 @import '@movar/theme/type.css';
 @import '@movar/theme/shadow.css';
 
+/* The onboarding stories' browser-UI mockups; production gets them from `globals.css`. */
+@import '@movar/browser-ui/browser-ui.css';
+
 /*
  * The scene stories compose the real popup component, which lives under
  * `../src/entrypoints/popup/`, and the backdrop components under

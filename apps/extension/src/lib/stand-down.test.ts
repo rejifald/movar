@@ -14,6 +14,7 @@ import { applySettingsChange, getSettings, setSettings } from './settings';
 import {
   endSnooze,
   excludedHosts,
+  isOffBySettings,
   LIVE_REASONS,
   onStandDownChange,
   readStandDown,
@@ -121,6 +122,21 @@ describe('standDownFor: which reason is given', () => {
     expect(reasonAmong(RELOAD_REASONS)).toBe('exempt');
     expect(reasonAmong(SITE_REASONS)).toBe('exempt');
     expect(reasonAmong(['off'])).toBeUndefined();
+  });
+});
+
+describe('isOffBySettings', () => {
+  it.each<[string, Partial<MovarSettings>]>([
+    ['nothing changed', {}],
+    ['off', { enabled: false }],
+    ['exempt', { allowlist: ['example.com'] }],
+    ['another site exempt', { allowlist: ['other.example'] }],
+  ])('agrees with standDownFor: %s', async (_what, change) => {
+    await store({ settings: change });
+    const state = await readStandDown();
+    expect(isOffBySettings(state.settings, HOST)).toBe(
+      standDownFor(state, HOST, ['off', 'exempt']) !== null,
+    );
   });
 });
 

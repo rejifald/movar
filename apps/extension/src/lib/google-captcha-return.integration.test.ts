@@ -4,7 +4,7 @@
  * When Google interrupts a SERP with an "unusual traffic" interstitial
  * (`/sorry/index?continue=…`) and the user solves it, they are returned to the
  * pre-captcha `/search` URL — the exact URL the loop guard already marked as
- * redirected-from when the switch first fired. That makes `recentlyAttemptedHere`
+ * redirected-from when the switch first fired. That makes `isAttemptedUrl`
  * true, so the enforce-mode switch is suppressed as a bounce and the SERP stays
  * in the blocked language. The fix models the interstitial on the site rule
  * (`googleRule.interstitialMatch = isGoogleSorryUrl`); the content runtime drops
@@ -24,7 +24,7 @@ import { isGoogleSorryUrl } from '../sites/google';
 import { applyStrategy } from './strategy';
 import { tryStrategySwitch } from './language-switch';
 import type { LanguageSwitchDeps } from './language-switch';
-import { clearAttempt, hasAttemptedNavTo, markAttempt, recentlyAttemptedHere } from './loop-guard';
+import { clearAttempt, isAttemptedUrl, markAttempt } from './loop-guard';
 
 /** Pre-rewrite SERP: Russian results, no hl/lr yet — the URL the guard marks
  *  redirected-from, and the URL Google's `continue` returns the user to. */
@@ -50,8 +50,7 @@ type TestLocation = ReturnType<typeof makeLocation>;
  *  applyStrategy, with only the URL surface redirected at `loc`. */
 function makeSwitchDeps(loc: TestLocation): LanguageSwitchDeps {
   return {
-    recentlyAttemptedHere: () => recentlyAttemptedHere(loc.href),
-    hasAttemptedNavTo,
+    isAttemptedUrl,
     markAttempt: () => {
       markAttempt(loc.href);
     },
@@ -64,7 +63,7 @@ function makeSwitchDeps(loc: TestLocation): LanguageSwitchDeps {
       navigate: (url: string) => {
         loc.replace(url);
       },
-      isAttemptedUrl: hasAttemptedNavTo,
+      isAttemptedUrl,
     },
     location: loc,
     setSimulatedClick: () => {},
@@ -141,7 +140,7 @@ describe('enforce switch after a /sorry captcha return (#251)', () => {
     // later truncated to the bare origin by Google's referrer policy.
     markAttempt(SERP_URL);
     applyRuntimeCaptchaGuardDrop(SORRY_URL, ''); // on /sorry, no referrer needed
-    expect(recentlyAttemptedHere(SERP_URL)).toBe(false);
+    expect(isAttemptedUrl(SERP_URL)).toBe(false);
 
     const loc = makeLocation(SERP_URL);
     const deps = makeSwitchDeps(loc);
@@ -156,7 +155,7 @@ describe('enforce switch after a /sorry captcha return (#251)', () => {
     // the regression fence for the param-strip loop the guard exists to break.
     markAttempt(SERP_URL);
     applyRuntimeCaptchaGuardDrop(SERP_URL, 'https://www.google.com/search?q=other&udm=14');
-    expect(recentlyAttemptedHere(SERP_URL)).toBe(true); // guard NOT dropped
+    expect(isAttemptedUrl(SERP_URL)).toBe(true); // guard NOT dropped
 
     const loc = makeLocation(SERP_URL);
     const deps = makeSwitchDeps(loc);

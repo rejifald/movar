@@ -313,7 +313,7 @@ test.describe('content script — mocked sites', () => {
     // We can't instead RE-TRIGGER the redirect the way the popup active-tab
     // race is de-flaked with `toPass`: markAttempt() stamps the source URL into
     // sessionStorage synchronously (loop-guard.ts), so a repeat goto in the
-    // same tab trips recentlyAttemptedHere() and the redirect is suppressed.
+    // same tab trips isAttemptedUrl() and the redirect is suppressed.
     await expect
       .poll(async () => getCorrections('mocked-001.example.test'), {
         message: 'expected a redirect CorrectionEvent for mocked-001.example.test',

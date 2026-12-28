@@ -18,13 +18,11 @@ import { mechanismForStrategy } from './correction-mechanism';
  * flag) and hands them in; tests pass stubs and assert which branch fired.
  */
 export interface LanguageSwitchDeps {
-  /** True if this URL was already redirected from earlier this session. */
-  recentlyAttemptedHere(): boolean;
-  /** True if we've already tried navigating to `url` this session. */
-  hasAttemptedNavTo(url: string): boolean;
+  /** Loop-guard read: true when `url` is already in this tab's attempted set. */
+  isAttemptedUrl(url: string): boolean;
   /** Mark a URL as redirected-from (arms the loop guard). Defaults to the
    *  current URL; pass an explicit href to also record a navigation TARGET, so a
-   *  later bounce back to it is caught by `hasAttemptedNavTo`. */
+   *  later bounce back to it is caught by `isAttemptedUrl`. */
   markAttempt(href?: string): void;
   /** Log a correction to the on-device dashboard. */
   record(
@@ -54,7 +52,7 @@ export async function tryStrategySwitch(
   pageLang: LanguageCode,
   priority: readonly LanguageCode[],
 ): Promise<boolean> {
-  if (deps.recentlyAttemptedHere()) return false;
+  if (deps.isAttemptedUrl(deps.location.href)) return false;
   // Pass the full priority list so searchParams params with
   // `joinPreferences: true` (Google's `lr`) can pipe-join every preferred
   // language — single-target leaves still use priority[0] internally.
@@ -91,7 +89,7 @@ export async function tryHreflangRedirect(
   pageLang: LanguageCode,
   priority: LanguageCode[],
 ): Promise<boolean> {
-  if (deps.recentlyAttemptedHere()) return false;
+  if (deps.isAttemptedUrl(deps.location.href)) return false;
   for (const target of priority) {
     const outcome = deps.applyStrategy({ type: 'hreflang' }, target, deps.loopGuardCtx);
     if (outcome.navigated) {
@@ -115,7 +113,7 @@ function requestedLocale(url: URL, param: string): LanguageCode | null {
  *  preference. Driven by the URL alone — no page-language detection, no host
  *  list beyond the caller's {@link LocaleParamRule} — and self-limiting: the
  *  rewritten URL no longer names a blocked language, and a server that bounces
- *  back to it lands on a target already recorded (`hasAttemptedNavTo`), so it
+ *  back to it lands on a target already recorded (`isAttemptedUrl`), so it
  *  costs at most one wasted load. Content-script only on purpose: a network
  *  (DNR) rewrite could ping-pong with that server forever (docs/pitfalls.md #9). */
 export async function tryBlockedLocaleParam(
@@ -130,7 +128,7 @@ export async function tryBlockedLocaleParam(
   if (requested == null || !settings.blocked.includes(requested)) return false;
   url.searchParams.set(param, target);
   const next = url.toString();
-  if (deps.hasAttemptedNavTo(next)) return false;
+  if (deps.isAttemptedUrl(next)) return false;
   deps.markAttempt();
   deps.markAttempt(next);
   await deps.record('redirect', requested, target);
@@ -166,15 +164,15 @@ function isRedirectableAnchorHref(deps: LanguageSwitchDeps, href: string): boole
   if (!isNavigableHttpUrl(href)) return false;
   if (!isSameSiteUrl(href, deps.location.href)) return false;
   if (href === deps.location.href) return false;
-  // Per-target loop guard (NOT the coarse recentlyAttemptedHere): refuse only a
-  // target we already navigated TO this session. Firing on a URL we merely
-  // redirected FROM is exactly what rescues a misconfigured site — its own
+  // Per-target loop guard (NOT the coarse this-page check): refuse only a
+  // target already tried this session. Firing on a URL we merely redirected
+  // FROM is exactly what rescues a misconfigured site — its own
   // hreflang can point at a sibling URL that 301s straight back to this blocked
-  // page, arming recentlyAttemptedHere here, while the on-page switcher still
+  // page, which the guard then holds, while the on-page switcher still
   // points at the CORRECT, untried URL (UMI.CMS shops: `hreflang="uk-ua"` →
   // `/ua/ru/…` → 301 → `/ru/…`, but the switcher's "UKR" link goes to the
   // prefix-less Ukrainian page).
-  return !deps.hasAttemptedNavTo(href);
+  return !deps.isAttemptedUrl(href);
 }
 
 /** Anchor picker: navigate straight to its validated `href`. */
@@ -204,7 +202,7 @@ async function tryButtonRedirect(
   pageLang: LanguageCode,
   targetLang: LanguageCode,
 ): Promise<boolean> {
-  if (deps.recentlyAttemptedHere()) return false;
+  if (deps.isAttemptedUrl(deps.location.href)) return false;
   deps.markAttempt();
   await deps.record('redirect', pageLang, targetLang);
   // Suppress the capture-phase click listener — Movar driving this click is not

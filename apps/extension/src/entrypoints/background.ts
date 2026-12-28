@@ -11,6 +11,7 @@ import type { ResolvedLocale } from '@movar/i18n';
 import { uninstallUrl } from '@movar/brand';
 import {
   clearGoogleRedirectSuspension,
+  releaseGoogleSearchRedirectRule,
   suspendGoogleSearchRedirectRule,
   syncAcceptLanguageRule,
   syncGoogleSearchRedirectRule,
@@ -182,12 +183,17 @@ const WORKER_REQUESTS: {
   'movar:suspendGoogleRedirect': async () => {
     // Queued with the resyncs: one already reading the rules would otherwise
     // re-install the redirect right after the suspension removed it.
-    await serialiseRuleWrites(suspendGoogleSearchRedirectRule);
+    const hold = await serialiseRuleWrites(suspendGoogleSearchRedirectRule);
     // Self-healing restore. 0.5 min is Chrome's floor for a sub-minute alarm;
     // re-creating the same-named alarm resets the timer, so back-to-back
     // recoveries keep the rule down until searches recover.
     await browser.alarms.create(RESTORE_GOOGLE_REDIRECT_ALARM, { delayInMinutes: 0.5 });
-    return true;
+    return hold;
+  },
+  'movar:releaseGoogleRedirect': async (msg) => {
+    if (await serialiseRuleWrites(async () => releaseGoogleSearchRedirectRule(msg.hold))) {
+      await resync();
+    }
   },
   'movar:logCorrections': async (msg, sender) => {
     // The page side already drops these; the worker is the only writer of the
@@ -416,7 +422,7 @@ export default defineBackground({
           // syncGoogleSearchRedirectRule otherwise treats an active suspension
           // as a no-op state and would leave rule 2 down (#301).
           void (async () => {
-            await clearGoogleRedirectSuspension();
+            await serialiseRuleWrites(clearGoogleRedirectSuspension);
             await resync();
           })();
           break;

@@ -13,6 +13,7 @@ import {
   buildGoogleSearchDeferRule,
   buildGoogleSearchRedirectRule,
   clearGoogleRedirectSuspension,
+  releaseGoogleSearchRedirectRule,
   suspendGoogleSearchRedirectRule,
   syncAcceptLanguageRule,
   syncGoogleSearchRedirectRule,
@@ -648,17 +649,31 @@ describe('suspendGoogleSearchRedirectRule', () => {
 
   it('persists the suspension in session storage (survives a service-worker restart)', async () => {
     spyUpdate();
-    await suspendGoogleSearchRedirectRule();
+    const hold = await suspendGoogleSearchRedirectRule();
 
     // Session, not local: a wake mid-retry must still see it (in-memory would be
     // gone), but a browser restart clears it so onStartup re-installs cleanly.
     const stored = await browser.storage.session.get('movar:googleRedirectSuspended');
-    expect(stored['movar:googleRedirectSuspended']).toBe(true);
+    expect(stored['movar:googleRedirectSuspended']).toEqual([hold]);
 
     // clearGoogleRedirectSuspension (the restore path) removes it again.
     await clearGoogleRedirectSuspension();
     const cleared = await browser.storage.session.get('movar:googleRedirectSuspended');
     expect(cleared['movar:googleRedirectSuspended']).toBeUndefined();
+  });
+
+  it('ends only when the last hold is released', async () => {
+    spyUpdate();
+    const first = await suspendGoogleSearchRedirectRule();
+    const second = await suspendGoogleSearchRedirectRule();
+
+    expect(await releaseGoogleSearchRedirectRule(first)).toBe(false);
+    // Released twice, or already ended by the alarm: not the end of the other.
+    expect(await releaseGoogleSearchRedirectRule(first)).toBe(false);
+    expect(await releaseGoogleSearchRedirectRule(second)).toBe(true);
+
+    const stored = await browser.storage.session.get('movar:googleRedirectSuspended');
+    expect(stored['movar:googleRedirectSuspended']).toBeUndefined();
   });
 });
 

@@ -31,6 +31,8 @@ interface StubDeps extends EmptyResultsRetryDeps {
   record: Mock<EmptyResultsRetryDeps['record']>;
   whenSettled: Mock<EmptyResultsRetryDeps['whenSettled']>;
   suspendRedirect: Mock<EmptyResultsRetryDeps['suspendRedirect']>;
+  /** What `suspendRedirect` hands back: ends the suspension. */
+  restoreRedirect: Mock<() => void>;
 }
 
 function makeDeps(
@@ -49,6 +51,7 @@ function makeDeps(
   const replace = location.replace.mockImplementation((url: string) => {
     location.href = url;
   });
+  const restoreRedirect = vi.fn();
   const deps: StubDeps = {
     location,
     counts,
@@ -66,7 +69,10 @@ function makeDeps(
     isAttemptedUrl: (h) => attempted.has(h),
     markAttempt: (h) => attempted.add(h),
     record: vi.fn(async () => {}),
-    suspendRedirect: vi.fn(async () => {}),
+    restoreRedirect,
+    suspendRedirect: vi
+      .fn<EmptyResultsRetryDeps['suspendRedirect']>()
+      .mockResolvedValue(restoreRedirect),
     isActive,
     pending: { href: null },
   };
@@ -280,8 +286,10 @@ function makeWaitingRetry(): {
   const deps = makeDeps({ isActive: () => isCurrent });
   deps.suspendRedirect.mockImplementationOnce(
     async () =>
-      new Promise<void>((resolve) => {
-        release = resolve;
+      new Promise((resolve) => {
+        release = () => {
+          resolve(deps.restoreRedirect);
+        };
       }),
   );
   return {
@@ -308,10 +316,31 @@ describe('a retry overtaken while it waits', () => {
     expect(deps.record).not.toHaveBeenCalled();
     // A mark left by a retry that never navigated would block the next one.
     expect(deps.attempted.size).toBe(0);
+    expect(deps.restoreRedirect).toHaveBeenCalledOnce();
 
     maybeScheduleEmptyResultsRetry(RETRY, 'uk', resume());
     await elapseSettleDelay();
     expect(deps.replace).toHaveBeenCalledTimes(1);
+    // The navigation still needs the rule down.
+    expect(deps.restoreRedirect).toHaveBeenCalledOnce();
+  });
+
+  it('keeps its slot during the worker call, and gives it up only when it is its own', async () => {
+    const { deps, answer, pause, resume } = makeWaitingRetry();
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
+    await elapseSettleDelay();
+    expect(deps.pending.href).toBe(EMPTY_SERP_URL);
+
+    pause();
+    maybeScheduleEmptyResultsRetry(RETRY, 'uk', resume());
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    // The slot is the new confirm's by now.
+    expect(deps.pending.href).toBe(EMPTY_SERP_URL);
+
+    await elapseSettleDelay();
+    expect(deps.replace).toHaveBeenCalledTimes(1);
+    expect(deps.pending.href).toBeNull();
   });
 
   it('retries after a pause and a resume that both land before the confirm', async () => {
@@ -339,16 +368,17 @@ describe('a retry overtaken while it waits', () => {
     expect(deps.attempted.size).toBe(0);
   });
 
-  it('navigates once when a second confirm runs while the first waits', async () => {
+  it('arms nothing more while it waits, and navigates once', async () => {
     const { deps, answer } = makeWaitingRetry();
     maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
     await elapseSettleDelay();
-    // A page mutation during the worker call arms another confirm.
+    // A page mutation during the worker call.
     maybeScheduleEmptyResultsRetry(RETRY, 'uk', deps);
     await elapseSettleDelay();
     answer();
     await vi.runAllTimersAsync();
 
+    expect(deps.suspendRedirect).toHaveBeenCalledOnce();
     expect(deps.replace).toHaveBeenCalledTimes(1);
   });
 });

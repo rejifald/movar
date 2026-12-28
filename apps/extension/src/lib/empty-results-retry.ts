@@ -61,13 +61,15 @@ export interface EmptyResultsRetryDeps {
    *  upcoming lr-dropped navigation isn't re-filtered at the network layer.
    *  Resolves before the navigation; never rejects (the content impl swallows a
    *  background-unreachable error — the retry then proceeds unprotected, no
-   *  worse than before this guard). */
-  suspendRedirect(): Promise<void>;
+   *  worse than before this guard). Resolves to a function that ends this
+   *  suspension, for a retry that will not navigate after all. */
+  suspendRedirect(): Promise<() => void>;
   /** False once a pause/snooze/settings change supersedes the scheduling tick. */
   isActive(): boolean;
-  /** URL of the pending confirm, so mutation-tick bursts on the same page arm a
-   *  single timer. Purely an optimization — a duplicate confirm would bail on
-   *  the loop-guard marker anyway. The caller owns one slot per page (the
+  /** URL of the pending confirm, held until it has navigated or given up, its wait
+   *  for the worker included: mutation-tick bursts on the same page then arm a
+   *  single timer, and the caller can tell that an event which superseded the
+   *  confirm has to be followed by a pass that arms it again. The caller owns one slot per page (the
    *  content runtime holds it for the page's lifetime). `isActive` is the armed
    *  confirm's own: one that has been superseded holds the slot for nobody. */
   readonly pending: { href: string | null; isActive?: () => boolean };
@@ -114,18 +116,19 @@ async function confirmAndRetry(
   deps: EmptyResultsRetryDeps,
   href: string,
 ): Promise<void> {
-  // Unconditional: whatever happens below, the next tick may re-arm freely.
-  deps.pending.href = null;
   if (!isRetryWanted(retry, deps, href)) return;
   const retryHref = retryTargetUrl(href, retry.dropParam);
   if (retryHref == null) return;
   // Drop the network-layer redirect rule for this navigation: it would re-add
   // the filter param we're deliberately removing (it can't see the loop-guard
   // marks below) and bounce us back to the pinned URL. See the dep's contract.
-  await deps.suspendRedirect();
+  const restoreRedirect = await deps.suspendRedirect();
   // Waiting for the worker comes before the marks, not after: a retry cancelled
   // meanwhile must not leave marks, or it could never run again in this tab.
-  if (!isRetryWanted(retry, deps, href)) return;
+  if (!isRetryWanted(retry, deps, href)) {
+    restoreRedirect();
+    return;
+  }
   // Mark BOTH sides before navigating (suspend → re-check → mark → record →
   // navigate). The FROM mark makes this page once-only; the target mark makes
   // the enforce rewrite bail on the retried page instead of re-adding the filter
@@ -160,9 +163,15 @@ export function maybeScheduleEmptyResultsRetry(
   // Results already visible — the common healthy-SERP case. Skip without
   // arming a timer; a later mutation tick re-enters if the page empties.
   if (deps.countMatches(retry.resultsSelector) > 0) return;
+  const isActive = (): boolean => deps.isActive();
   deps.pending.href = href;
-  deps.pending.isActive = () => deps.isActive();
+  deps.pending.isActive = isActive;
+  const confirm = async (): Promise<void> => {
+    await confirmAndRetry(retry, target, deps, href);
+    // Free the slot for the next tick, unless a later confirm has taken it over.
+    if (deps.pending.isActive === isActive) deps.pending.href = null;
+  };
   deps.whenSettled(() => {
-    setTimeout(() => void confirmAndRetry(retry, target, deps, href), RETRY_SETTLE_DELAY_MS);
+    setTimeout(() => void confirm(), RETRY_SETTLE_DELAY_MS);
   });
 }

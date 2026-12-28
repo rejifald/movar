@@ -40,10 +40,12 @@ const GOOGLE_SEARCH_RULE_ID = 2;
  *  {@link buildGoogleSearchDeferRule}). Installed and removed with rule 2. */
 const GOOGLE_SEARCH_DEFER_RULE_ID = 3;
 
-/** Session-scoped flag set while the empty-SERP retry has suspended rule 2.
+/** Session-scoped list of the retries that hold rule 2 down, one id for each: two
+ *  tabs can be retrying at once, and one giving up must not bring the rule back
+ *  under the other. Absent when nothing holds it.
  *  Deliberately `storage.session`, not `storage.local`: it must survive the
  *  service-worker restart the retry can trigger (an MV3 SW is ephemeral, so an
- *  in-memory flag would not — that survival is the whole point) yet must NOT
+ *  in-memory list would not — that survival is the whole point) yet must NOT
  *  outlive the browser session that armed it. A browser restart clears session
  *  storage, so onStartup's resync then re-installs the rule cleanly; a persisted
  *  flag could instead strand the rule suspended if the ~30s restore alarm were
@@ -345,15 +347,20 @@ export function buildGoogleSearchRedirectRule(
  */
 async function isGoogleRedirectSuspended(): Promise<boolean> {
   try {
-    const stored = await browser.storage.session.get(GOOGLE_REDIRECT_SUSPENDED_KEY);
-    return stored[GOOGLE_REDIRECT_SUSPENDED_KEY] === true;
+    return (await googleRedirectHolds()).length > 0;
   } catch {
     return false;
   }
 }
 
+async function googleRedirectHolds(): Promise<string[]> {
+  const stored = await browser.storage.session.get(GOOGLE_REDIRECT_SUSPENDED_KEY);
+  const holds: unknown = stored[GOOGLE_REDIRECT_SUSPENDED_KEY];
+  return Array.isArray(holds) ? (holds as string[]) : [];
+}
+
 /**
- * Clear the empty-SERP-retry suspension flag. The background's restore alarm
+ * End the empty-SERP-retry suspension, whoever holds it. The background's restore alarm
  * calls this immediately BEFORE its resync, so {@link syncGoogleSearchRedirectRule}
  * — which otherwise treats an active suspension as a no-op state — actually
  * re-installs rule 2 once the retry window has closed.
@@ -465,10 +472,35 @@ export async function syncGoogleSearchRedirectRule(
  * the suspension before anything else minimizes the window in which the
  * concurrent resync could re-install the rule the removal below just dropped
  * (#301).
+ *
+ * Returns the caller's hold, for {@link releaseGoogleSearchRedirectRule}. Both
+ * read and then write the list, so they run in the rule-write queue.
  */
-export async function suspendGoogleSearchRedirectRule(): Promise<void> {
-  await browser.storage.session.set({ [GOOGLE_REDIRECT_SUSPENDED_KEY]: true });
+export async function suspendGoogleSearchRedirectRule(): Promise<string> {
+  const hold = crypto.randomUUID();
+  await browser.storage.session.set({
+    [GOOGLE_REDIRECT_SUSPENDED_KEY]: [...(await googleRedirectHolds()), hold],
+  });
   await browser.declarativeNetRequest.updateDynamicRules({
     removeRuleIds: [GOOGLE_SEARCH_RULE_ID],
   });
+  return hold;
+}
+
+/**
+ * Give up one hold from {@link suspendGoogleSearchRedirectRule}, for a retry that
+ * will not navigate after all. True when that ended the suspension: the caller
+ * then resyncs to bring the rule back. A retry that did navigate never calls
+ * this, so its hold lasts until the alarm.
+ */
+export async function releaseGoogleSearchRedirectRule(hold: string): Promise<boolean> {
+  const holds = await googleRedirectHolds();
+  const rest = holds.filter((held) => held !== hold);
+  if (rest.length === holds.length) return false;
+  if (rest.length > 0) {
+    await browser.storage.session.set({ [GOOGLE_REDIRECT_SUSPENDED_KEY]: rest });
+    return false;
+  }
+  await clearGoogleRedirectSuspension();
+  return true;
 }

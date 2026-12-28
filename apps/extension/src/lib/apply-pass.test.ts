@@ -169,7 +169,7 @@ describe('standDown and resume', () => {
     const { passes, started } = harness();
     const result = passes.run(first);
     void passes.run(second);
-    expect(passes.standDown()).toBe(true);
+    passes.standDown();
     expect(started[0]!.isCurrent()).toBe(false);
 
     started[0]!.finish();
@@ -216,6 +216,18 @@ describe('standDown and resume', () => {
     passes.resume(first);
     expect(started).toHaveLength(0);
     passes.standDown();
-    expect(passes.standDown()).toBe(false);
+    passes.standDown();
+    passes.resume(second);
+    passes.resume(third);
+    expect(settingsOf(started)).toEqual([second]);
+  });
+
+  it('runs nothing on a resume with nothing to do, and works again after it', () => {
+    const { passes, started } = harness();
+    passes.standDown();
+    passes.resume(null);
+    expect(started).toHaveLength(0);
+    void passes.run(first);
+    expect(settingsOf(started)).toEqual([first]);
   });
 });

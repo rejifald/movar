@@ -309,7 +309,9 @@ render per search, and the poisoned request never reaches Google.
   (`suspendGoogleSearchRedirectRule`, via `movar:suspendGoogleRedirect`),
   then navigates; a timed alarm re-installs the rule ~30s later (self-healing
   across a closed tab or a slept worker, which a `setTimeout` would not
-  survive). During a run of failing searches the rule stays down and layers
+  survive). A retry that gives up after the suspension ends it at once with
+  `movar:releaseGoogleRedirect`, and the rule comes back unless another tab's
+  retry still holds it. During a run of failing searches the rule stays down and layers
   1–2 carry Google, and it returns once searches recover. Anyone editing
   layer 0's match condition or the retry must preserve this handshake —
   without it the retry is a silent no-op against the network layer.

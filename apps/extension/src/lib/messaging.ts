@@ -119,9 +119,18 @@ export interface ContentStringsMessage {
  *  zero-result URL. This asks the background to suspend that rule so the lr-less
  *  navigation survives. Awaited (the nav waits until the rule is down) but
  *  otherwise fire-and-forget: the background auto-restores the rule via a timed
- *  alarm, so the suspension self-heals even if this tab never reports back. */
+ *  alarm, so the suspension self-heals even if this tab never reports back.
+ *  The reply is this retry's hold on the suspension (a string). */
 export interface SuspendGoogleRedirectMessage {
   type: 'movar:suspendGoogleRedirect';
+}
+
+/** Content → background: the retry that got `hold` from
+ *  {@link SuspendGoogleRedirectMessage} will not navigate. The rule comes back
+ *  now instead of on the alarm, unless another tab's retry still holds it. */
+export interface ReleaseGoogleRedirectMessage {
+  type: 'movar:releaseGoogleRedirect';
+  hold: string;
 }
 
 /** Content → background: the tab's concealment settled or changed (an apply pass
@@ -199,6 +208,7 @@ export type MovarMessage =
   | WarmFrancMessage
   | ContentStringsMessage
   | SuspendGoogleRedirectMessage
+  | ReleaseGoogleRedirectMessage
   | HiddenChangedMessage
   | LogCorrectionsMessage
   | UpdateSettingsMessage

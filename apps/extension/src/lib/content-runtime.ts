@@ -17,6 +17,7 @@ import {
   languageFromSelfHreflang,
 } from '@movar/page-language';
 import { sampleVisibleText } from './page-text';
+import { onPauseStorageChange } from './pause';
 import type { ContentCorrection, ContentModificationContext } from '../dynamic/features/conceal';
 import type { ProvisionedContentPresenter } from '../dynamic/features/curtain-ui';
 // Import the pure resolver from the `/resolve` subpath, NOT the package barrel:
@@ -38,7 +39,6 @@ import { createSettingsWriter, onSettingsChange } from './settings';
 import {
   isOffBySettings,
   LIVE_REASONS,
-  onStandDownChange,
   readStandDown,
   RELOAD_REASONS,
   standDownFor,
@@ -504,6 +504,17 @@ const gateDeps: LanguageGateDeps = {
   },
 };
 
+/** The worker's reply, or null when it cannot be reached (SW mid-teardown, etc.).
+ *  The retry then navigates anyway: without the suspend the DNR rule may re-add
+ *  the filter param, no worse than before that guard existed. */
+async function askWorker(message: MovarMessage): Promise<unknown> {
+  try {
+    return await browser.runtime.sendMessage(message);
+  } catch {
+    return null;
+  }
+}
+
 /** Side-effect surface for the empty-results retry (see
  *  `lib/empty-results-retry.ts`), minus the per-tick `isActive` staleness
  *  check — applyOnceInner spreads that in, since each pass has its own. DOM
@@ -528,15 +539,10 @@ const emptyRetryDeps: Omit<EmptyResultsRetryDeps, 'isActive'> = {
   markAttempt,
   record,
   suspendRedirect: async () => {
-    try {
-      await browser.runtime.sendMessage({
-        type: 'movar:suspendGoogleRedirect',
-      } satisfies MovarMessage);
-    } catch {
-      // Background unreachable (SW mid-teardown, etc.): navigate anyway. Without
-      // the suspend the DNR rule may re-add the filter param — no worse than
-      // before this guard existed.
-    }
+    const hold = await askWorker({ type: 'movar:suspendGoogleRedirect' });
+    return () => {
+      if (typeof hold === 'string') void askWorker({ type: 'movar:releaseGoogleRedirect', hold });
+    };
   },
 };
 
@@ -1154,17 +1160,26 @@ function installLocationChangeListener(live: LiveSettings, ctx: ContentScriptCon
  *  start: abort any in-flight tick, tear down concealment and make applyOnce
  *  inert, so the redirect ladder and concealment stop in this already-open tab
  *  (the background's DNR rules only affect new requests). On an end: re-evaluate
- *  the page with the latest settings. The other reasons to stand down take
- *  effect on the next load, so a change to one of them changes nothing here. */
+ *  the page with the latest settings.
+ *
+ *  Passes stop before the read that tells whether this host is concerned: a
+ *  detection answer in those milliseconds would still switch the page. When it is
+ *  not concerned, the resume runs the pass that was dropped.
+ *
+ *  A settings change is not listened for: no {@link LIVE_REASONS} reason is stored
+ *  in the settings, and the others take effect on the next load. */
 function installStandDownListener(live: LiveSettings): void {
-  onStandDownChange(() => {
+  let changeCount = 0;
+  onPauseStorageChange(() => {
+    applyPass.standDown();
+    changeCount += 1;
+    const thisChange = changeCount;
     void (async () => {
       const state = await readStandDown();
-      if (standDownFor(state, location.hostname, LIVE_REASONS) === null) {
-        applyPass.resume(live.current);
-      } else if (applyPass.standDown()) {
-        teardownContentModification();
-      }
+      // A later change is being read, and its answer is the one that counts.
+      if (changeCount !== thisChange) return;
+      if (standDownFor(state, location.hostname, LIVE_REASONS)) teardownContentModification();
+      else applyPass.resume(isOffBySettings(live.current, location.hostname) ? null : live.current);
     })();
   });
 }

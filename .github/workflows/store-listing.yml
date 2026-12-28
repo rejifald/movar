@@ -568,27 +568,14 @@ jobs:
         with:
           name: store-listing-placed
           path: ${{ runner.temp }}/placed
-      # Both folders are replaced as a whole, so a shot that `place` removed goes too.
-      - name: Take over the store folders
+      # A restarted run adds to the branch its earlier attempt pushed.
+      - id: push
+        name: Push the branch
+        run: scripts/push-listing-refresh.sh "$BRANCH" "$RUNNER_TEMP/placed" "$GITHUB_RUN_ID"
+      - name: Link the PR
+        if: steps.push.outputs.pushed == 'true'
         run: |
           set -euo pipefail
-          for dir in apps/extension/store-assets/screenshots apps/marketing/public/listing; do
-            rm -rf "$dir"
-            cp -R "$RUNNER_TEMP/placed/$dir" "$dir"
-          done
-      - name: Push the branch and link the PR
-        run: |
-          set -euo pipefail
-          git add apps/extension/store-assets/screenshots apps/marketing/public/listing
-          if git diff --cached --quiet; then
-            echo "Nothing changed: the captures match what is committed."; exit 0
-          fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c "$BRANCH"
-          git commit -m "chore(listing): refresh store screenshots from run $GITHUB_RUN_ID"
-          git push origin "$BRANCH"
-
           repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           run_url="$repo_url/actions/runs/$GITHUB_RUN_ID"
           {

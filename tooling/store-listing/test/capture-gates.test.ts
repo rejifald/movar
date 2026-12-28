@@ -147,6 +147,10 @@ describe('hostSettingsSummary', () => {
     ].join('\n');
     expect(hostSettingsSummary(dump)).toBe('contentModification=true rev=3');
   });
+  it('reads the doubly escaped JSON that macOS 15 prints', () => {
+    const dump = String.raw`{ settings = "{\\"contentModification\\":true}"; settingsRev = 4; }`;
+    expect(hostSettingsSummary(dump)).toBe('contentModification=true rev=4');
+  });
   it('reads the plutil JSON of the App Group plist', () => {
     const json = String.raw`{"settings":"{\"contentModification\":false}","settingsRev":7}`;
     expect(hostSettingsSummary(json)).toBe('contentModification=false rev=7');

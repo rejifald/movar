@@ -14,6 +14,7 @@ import { SLOW_HOST, budget } from './playwright.budgets';
  *   - options.visual.spec.ts         pixel baselines
  *   - options.behavior.spec.ts       click → storage round-trip
  *   - content-script.spec.ts         content-script behaviour against page.route() HTML
+ *   - open-tabs.spec.ts              open tabs when Movar is turned off on them, and on again
  *   - russian-browser-lang.spec.ts   locked-Russian invariants under `--lang=ru-RU`
  *
  * No live network is touched: HTML fixtures under `src/fixtures/html/` are

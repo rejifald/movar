@@ -106,8 +106,10 @@ describe('main() surface guards', () => {
   });
 
   it('proceeds to read settings on an https top-level page', async () => {
-    // get rejects so main() aborts at getSettings — right after the guards —
-    // without installing listeners/observer; reaching get proves both guards passed.
+    // get rejects, so main() stops at its first read, right after the guards, and
+    // installs nothing: the timer for its next try is fake and never fires.
+    // Reaching get proves both guards passed.
+    vi.useFakeTimers();
     const get = vi.spyOn(browser.storage.sync, 'get').mockRejectedValue(new Error('stop'));
     const originalLocation = globalThis.location;
     Object.defineProperty(globalThis, 'location', {
@@ -115,9 +117,11 @@ describe('main() surface guards', () => {
       value: new URL('https://example.com/'),
     });
     try {
-      await expect(runtime.main()).rejects.toThrow('stop');
+      void runtime.main();
+      await vi.advanceTimersByTimeAsync(0);
       expect(get).toHaveBeenCalled();
     } finally {
+      vi.useRealTimers();
       Object.defineProperty(globalThis, 'location', {
         configurable: true,
         value: originalLocation,

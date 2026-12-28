@@ -1335,6 +1335,13 @@ posts a message and resolves at once (entry 11).
   `movar:suspendGoogleRedirect`, then navigated without looking again.
 - **A switch while the pause was being read.** The listener read storage first and stopped the
   pass after, so a detection answer in those milliseconds still switched the page.
+- **An open tab that ignored "Always skip this site".** The settings listener dropped the running
+  pass, but the page observer and the address listener went on asking for new ones, and a pass never
+  looked at `enabled` or the allowlist. The gate is now where every pass starts.
+- **A mark for a switch that never happened.** A tab turned on by the popup would switch while the
+  popup's reload waited for the server. Chromium drops the page's own navigation then, unless the
+  visitor has touched the page, but the loop-guard mark was set, so the reloaded page stayed as it
+  was. `whenNotReloading` waits. Caught before it shipped.
 - **Content left visible (#669).** An "always skip" entry for another site, saved while the
   chunks loaded, dropped the pass, and the settings reaction asked for no new one.
   #288 was the same loss for a language change.

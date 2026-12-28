@@ -18,7 +18,7 @@ import {
   LIVE_REASONS,
   onStandDownChange,
   readStandDown,
-  RELOAD_REASONS,
+  IDLE_REASONS,
   SITE_REASONS,
   standDownFor,
   turnSiteBackOn,
@@ -119,7 +119,7 @@ describe('standDownFor: which reason is given', () => {
 
     expect(reasonAmong(LIVE_REASONS)).toBe('paused');
     // A tab that loads here must stay off once the pause ends.
-    expect(reasonAmong(RELOAD_REASONS)).toBe('exempt');
+    expect(reasonAmong(IDLE_REASONS)).toBe('exempt');
     expect(reasonAmong(SITE_REASONS)).toBe('exempt');
     expect(reasonAmong(['off'])).toBeUndefined();
   });

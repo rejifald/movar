@@ -52,8 +52,8 @@ export type StandDown =
 
 export type StandDownReason = StandDown['reason'];
 
-/** The reasons a tab reads once, as it loads: a change needs a reload to show. */
-export const RELOAD_REASONS = ['off', 'until-update', 'exempt'] as const;
+/** The reasons under which a page that loads gets nothing installed until they end. */
+export const IDLE_REASONS = ['off', 'until-update', 'exempt'] as const;
 /** The reasons an open tab follows live, inert but with its listeners installed. */
 export const LIVE_REASONS = ['paused', 'snoozed'] as const;
 /** The reasons that concern one site, whatever Movar is doing everywhere else. */

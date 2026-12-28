@@ -30,6 +30,7 @@ surface or shape of failure:
 | options  | `options.spec.ts`, `options.visual.spec.ts`          | options page mounts + renders each distinguishable state pixel-perfect         |
 | behavior | `popup.behavior.spec.ts`, `options.behavior.spec.ts` | clicks round-trip through `chrome.storage.*` and survive a popup reopen        |
 | content  | `content-script.spec.ts`                             | content script reacts to mocked HTML (picker filter, curtain, no-op, redirect) |
+| content  | `open-tabs.spec.ts`                                  | an open tab stops and starts with the settings                                 |
 | locale   | `russian-browser-lang.spec.ts`                       | locked-Russian invariants hold under `--lang=ru-RU`                            |
 
 Subset runs via Nx targets or `--grep`:

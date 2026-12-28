@@ -575,19 +575,26 @@ const ADDRESS_POLL_MS = 1000;
 export const TURN_ON_DELAY_MS = 1000;
 export const RELOAD_PATIENCE_MS = 30_000;
 
+/** ms still to wait for a reload that has begun. Shared by every wait, because
+ *  the page is told of a reload only once, and a later settings change starts a
+ *  wait of its own. */
+let patience = 0;
+
 /** Give the popup time to reload this tab, which it does right after it has turned
  *  Movar on here. A switch begun meanwhile can be lost: unless the visitor has
  *  touched the page, Chromium drops its navigation in favour of the reload, but
  *  the loop-guard mark stays and stops the reloaded page from switching. */
 async function whenNotReloading(): Promise<void> {
-  let patience = 0;
   const handleReload = (): void => {
     patience = RELOAD_PATIENCE_MS;
   };
   globalThis.addEventListener('beforeunload', handleReload);
   await sleep(TURN_ON_DELAY_MS);
-  // Only a page that is still here goes on: a stopped reload, or a download.
-  await sleep(patience);
+  if (patience > 0) {
+    // Only a page that is still here goes on: a stopped reload, or a download.
+    await sleep(patience);
+    patience = 0;
+  }
   globalThis.removeEventListener('beforeunload', handleReload);
 }
 
@@ -1351,25 +1358,39 @@ async function readBootState(): Promise<StandDownState> {
 const MAX_BOOT_READS = 5;
 
 /**
- * The stored state, once it lets Movar work here. Until then the page has one
- * storage listener and nothing else, and afterwards it starts as a fresh load
- * would. A state that can't be read decides nothing: it is read again.
+ * The stored state, once it lets Movar work here. Until then the page waits only
+ * for a storage change, and afterwards it starts as a fresh load would. A state
+ * that can't be read decides nothing: it is read again.
+ *
+ * After such a wait it takes two reads, with {@link whenNotReloading} between
+ * them. A single one can see a setting that the popup stored a moment ago, ahead
+ * of the event for it and of the popup's reload.
  */
 async function whenWantedHere(): Promise<StandDownState> {
+  let handleChange: (() => void) | undefined;
+  const stop = onStandDownChange(() => handleChange?.());
+  // Nothing is about to reload a page that has just loaded.
+  let wasWanted = true;
   for (let reads = 1; ; reads += 1) {
+    // Both from before the read, which can take a while.
+    const change = new Promise<void>((resolve) => {
+      handleChange = resolve;
+    });
+    const quiet = wasWanted ? undefined : whenNotReloading();
     const state = await readBootState().catch(() => null);
-    if (state && !standDownFor(state, location.hostname, IDLE_REASONS)) return state;
-    if (state || reads >= MAX_BOOT_READS) {
-      await new Promise<void>((resolve) => {
-        const stop = onStandDownChange(() => {
-          stop();
-          resolve();
-        });
-      });
+    const isWanted = state !== null && !standDownFor(state, location.hostname, IDLE_REASONS);
+    if (isWanted && wasWanted) {
+      stop();
+      return state;
+    }
+    wasWanted = isWanted;
+    if (isWanted || (!state && reads < MAX_BOOT_READS)) {
+      await quiet;
+    } else {
+      await change;
       // Not seen, but likely, so no language gate is answered for the user.
       userInteracted = true;
     }
-    await whenNotReloading();
   }
 }
 

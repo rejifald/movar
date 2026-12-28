@@ -1341,7 +1341,9 @@ posts a message and resolves at once (entry 11).
 - **A mark for a switch that never happened.** A tab turned on by the popup would switch while the
   popup's reload waited for the server. Chromium drops the page's own navigation then, unless the
   visitor has touched the page, but the loop-guard mark was set, so the reloaded page stayed as it
-  was. `whenNotReloading` waits. Caught before it shipped.
+  was. `whenNotReloading` waits. Caught before it shipped. Counting that wait from the
+  storage event was not enough: a read can return a value before its event arrives, so a tab that
+  was already looking started at once. `whenWantedHere` wants two reads, a wait apart.
 - **Content left visible (#669).** An "always skip" entry for another site, saved while the
   chunks loaded, dropped the pass, and the settings reaction asked for no new one.
   #288 was the same loss for a language change.

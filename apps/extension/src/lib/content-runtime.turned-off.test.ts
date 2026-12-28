@@ -5,6 +5,7 @@
  * way the browser delivers them.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { fakeBrowser } from 'wxt/testing';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { defaultSettings } from '@movar/settings';
@@ -405,6 +406,89 @@ describe('a tab that the popup turns on and reloads', () => {
 
     // Still the same page: the reload was stopped.
     await vi.advanceTimersByTimeAsync(3 * TURN_ON_DELAY_MS);
+    expect(tab.loc.replace).toHaveBeenCalledExactlyOnceWith(UK_PAGE);
+  });
+});
+
+/** "Resume" on a tab loaded while Movar was off and paused, then nearly the
+ *  whole wait. */
+async function openResumedTab(): Promise<OpenTab> {
+  await store(off);
+  await fakeBrowser.storage.local.set({ 'movar:pausedIndefinitely': true });
+  const tab = await openTab();
+  turnRussian();
+  await fakeBrowser.storage.local.set({ 'movar:pausedIndefinitely': false });
+  await vi.advanceTimersByTimeAsync(TURN_ON_DELAY_MS - 10);
+  return tab;
+}
+
+describe('a tab that is turned on while it already waits', () => {
+  it('counts the wait from the change that turned it on', async () => {
+    const tab = await openResumedTab();
+
+    await store(working);
+    await vi.advanceTimersByTimeAsync(TURN_ON_DELAY_MS - 10);
+    expect(tab.loc.replace).not.toHaveBeenCalled();
+    expect(getAttemptedUrls()).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(20);
+    expect(tab.loc.replace).toHaveBeenCalledExactlyOnceWith(UK_PAGE);
+  });
+
+  // A read can be answered with a setting whose event is still on its way.
+  it('waits also when it reads the setting before it is told of it', async () => {
+    const tab = await openResumedTab();
+    const get = vi.spyOn(fakeBrowser.storage.sync, 'get');
+    (get as Mock).mockResolvedValue({ settings: working });
+    await fakeBrowser.storage.local.set({ 'movar:pausedUntil': null });
+    await vi.advanceTimersByTimeAsync(TURN_ON_DELAY_MS - 10);
+
+    globalThis.dispatchEvent(new Event('beforeunload'));
+    await vi.advanceTimersByTimeAsync(RELOAD_PATIENCE_MS - TURN_ON_DELAY_MS);
+
+    expect(tab.loc.replace).not.toHaveBeenCalled();
+    expect(getAttemptedUrls()).toEqual([]);
+  });
+
+  // The page is told of a reload once, and it can wait for the server for long.
+  it.each([
+    ['opened before it was turned off', working],
+    ['loaded while it was off', exempt],
+  ])('remembers the reload when another setting changes: %s', async (_what, loadedWith) => {
+    await store(loadedWith);
+    const tab = await openTab();
+    await store(exempt);
+    await settle();
+    turnRussian();
+    await store(working);
+    await settle();
+    globalThis.dispatchEvent(new Event('beforeunload'));
+    await settle();
+
+    await store({ ...working, concealMode: 'hide' });
+    await vi.advanceTimersByTimeAsync(RELOAD_PATIENCE_MS - TURN_ON_DELAY_MS);
+    expect(tab.loc.replace).not.toHaveBeenCalled();
+    expect(getAttemptedUrls()).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(3 * TURN_ON_DELAY_MS);
+    expect(tab.loc.replace).toHaveBeenCalledExactlyOnceWith(UK_PAGE);
+  });
+
+  it('forgets a reload that was stopped', async () => {
+    await store(working);
+    const tab = await openTab();
+    await store(exempt);
+    await store(working);
+    await settle();
+    globalThis.dispatchEvent(new Event('beforeunload'));
+    await vi.advanceTimersByTimeAsync(RELOAD_PATIENCE_MS + TURN_ON_DELAY_MS);
+    await store(exempt);
+    await settle();
+    turnRussian();
+
+    await store(working);
+    await vi.advanceTimersByTimeAsync(2 * TURN_ON_DELAY_MS);
+
     expect(tab.loc.replace).toHaveBeenCalledExactlyOnceWith(UK_PAGE);
   });
 });

@@ -95,10 +95,11 @@ const GATE = '#language-gate';
 /**
  * The menu button's accessible name on every tochka24 page, taken from the
  * page's own labels («Язык: …» on the before pass, «Мова: …», «Language: …»).
+ * The colon stays in: a bare «Мова» also matches Movar's own toolbar button, «Мовар».
  */
 export const MENU_AX = `.*(${Object.values(COPY)
   .map((copy) => copy.menuLabel.split(':')[0])
-  .join('|')}).*`;
+  .join('|')}):.*`;
 
 const openMenu: DesktopClick = {
   label: 'open the language menu',

@@ -72,7 +72,12 @@ enum MovarAppGroup {
 
 class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMessageHandler {
 
-    @IBOutlet var webView: WKWebView!
+    /// The host page's WebView. It is never on screen: `MovarRootView` is.
+    ///
+    /// Made in code, not in the storyboard. Xcode 27 compiles a storyboard's
+    /// `WKWebView` together with `WKColorExtensionView`, a private view that
+    /// WebKit on macOS 15 cannot decode, and then the whole window opens empty.
+    private let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
 
     /// Movar Audit's HTTP tier — see `AuditProbe.swift`. Held for the
     /// controller's lifetime because the request budget it enforces spans a
@@ -156,27 +161,13 @@ class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMess
         self.webView.loadFileURL(Bundle.main.url(forResource: "Main", withExtension: "html")!, allowingReadAccessTo: Bundle.main.resourceURL!)
     }
 
-    /// Replace the WebView-as-the-whole-screen with a native tab shell.
-    ///
-    /// The storyboard still owns the `WKWebView` — it is where the outlet, the
-    /// configuration and the whole bridge live, and none of that needed to
-    /// change to put a real tab bar around it. What changes is where the view
-    /// hangs: it comes out of this controller's root view and becomes the
-    /// content of two tabs (`WebSurface`), while Settings and About render in
-    /// SwiftUI.
+    /// Put the native SwiftUI shell on screen.
     ///
     /// The hosting controller is added as a CHILD rather than swapping
     /// `self.view`, so `ViewController` keeps being the thing the storyboard
     /// instantiated, keeps its `WKScriptMessageHandler` conformance, and keeps
-    /// the macOS window sizing in `viewWillAppear`. This is the shell the ADR
-    /// asks for and nothing more: the remaining two tabs are byte-identical to
-    /// what they rendered yesterday.
+    /// the macOS window sizing in `viewWillAppear`.
     private func installNativeShell() {
-        // Out of the storyboard's layout; `WebSurface` re-parents it into
-        // whichever tab is showing. The outlet holds a strong reference, so
-        // removing it from its superview does not deallocate it.
-        self.webView.removeFromSuperview()
-
         let shell = PlatformHostingController(
             rootView: MovarRootView(
                 host: hostModel,

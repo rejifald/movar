@@ -1309,7 +1309,9 @@ posts a message and resolves at once (entry 11).
    was given, unless Movar stands down or those settings turn it off here. "Show everything" needs
    no exception: the pass that follows sees the override and does nothing. An event that has to be
    looked up first (does this pause concern this host?) stops the passes before the lookup, and
-   resumes them when the answer is no.
+   resumes them when the answer is no. The lookup asks for every reason to stop, not only the one
+   that is new. It can fail, and then the event's own values decide. Before the page is parsed,
+   nothing it resumes may run: `main()` starts the first pass.
 2. A pass gets `isCurrent`. Ask it after every wait and before the first effect. One check
    covers everything up to the next real wait. It also compares the address with the one the
    pass started on, because the event that reports a change can be late: where the browser has
@@ -1402,9 +1404,18 @@ in Nx 24.0.1).
 4. Stage again. **During a merge, cherry-pick or rebase, stage everything it changed, not only the
    files you resolved.** The files that merged cleanly are unstaged now too, and a commit without
    them silently undoes the other side's work. Read `git status`, move anything that is not part of
-   it out of the way, then `git add -A`. Before you commit, `git diff --cached MERGE_HEAD` (or
-   `CHERRY_PICK_HEAD`, `REBASE_HEAD`) must show only what our side changed. A binary or a deletion
-   left unresolved looks like such a change there, which is why step 3 comes first.
+   it out of the way, then `git add -A`. Before you commit, compare with the automatic result. The
+   first line that step 3's command prints is its tree (it prints one without conflicts too):
+
+   ```bash
+   git diff --cached --name-status <tree>
+   ```
+
+   Only files from step 3's list may appear. Any other file was left out or changed by accident. A
+   listed file that does not appear still has the automatic content: conflict markers, our side of a
+   binary, or a file that the other side deleted. Don't compare with `CHERRY_PICK_HEAD`: that also
+   shows the picked branch's earlier commits, which our branch lacks, so a correct result looks like
+   lost files.
 
 **Instances.**
 

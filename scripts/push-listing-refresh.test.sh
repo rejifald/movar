@@ -57,16 +57,19 @@ git init --quiet --bare --initial-branch=main "$remote"
 git init --quiet --initial-branch=main "$work/seed"
 place seed old old
 echo old > "$work/seed/$shots/removed.png"
+echo old > "$work/seed/$shots/removed-later.png"
+echo old > "$work/seed/$shots/by-hand.png"
 git -C "$work/seed" add .
 git -C "$work/seed" commit --quiet -m seed
 git -C "$work/seed" push --quiet "$remote" main
 
 place unchanged old old
-echo old > "$work/unchanged/$shots/removed.png"
+for name in removed removed-later by-hand; do echo old > "$work/unchanged/$shots/$name.png"; done
 check 'unchanged captures push nothing' false "$(attempt 1 unchanged)"
 check 'unchanged captures leave no branch' '' "$(git --git-dir="$remote" branch --list "$branch")"
 
 place without-mac new old
+for name in removed-later by-hand; do echo old > "$work/without-mac/$shots/$name.png"; done
 check 'a first attempt pushes' true "$(attempt 2 without-mac)"
 check 'its phone picture' new "$(on_branch "$shots/phone.png")"
 check 'its drum picture' new "$(on_branch "$drum/phone.webp")"
@@ -75,14 +78,21 @@ check 'a removed shot goes' '' "$(git --git-dir="$remote" ls-tree --name-only "r
 # Someone works on the branch between the two attempts.
 git clone --quiet --branch "$branch" "file://$remote" "$work/person"
 echo kept > "$work/person/baseline.txt"
+echo hand > "$work/person/$shots/by-hand.png"
 git -C "$work/person" add .
 git -C "$work/person" commit --quiet -m baseline
 git -C "$work/person" push --quiet origin "$branch"
 
-place with-mac new new
+# This attempt has the Mac captures and not the phone ones, which stay as committed.
+place with-mac old new
+echo old > "$work/with-mac/$shots/by-hand.png"
 check 'a restarted run pushes too' true "$(attempt 3 with-mac)"
 check 'its Mac picture' new "$(on_branch "$shots/mac.png")"
+check 'the earlier phone picture stays' new "$(on_branch "$shots/phone.png")"
+check 'and the earlier drum picture' new "$(on_branch "$drum/phone.webp")"
+check 'a shot removed on the restart goes' '' "$(git --git-dir="$remote" ls-tree --name-only "refs/heads/$branch" "$shots/removed-later.png")"
 check 'the work in between is kept' kept "$(on_branch baseline.txt)"
+check 'also inside a store folder' hand "$(on_branch "$shots/by-hand.png")"
 check 'one commit per push' 3 "$(commits)"
 
 check 'the same captures again still link the branch' true "$(attempt 4 with-mac)"

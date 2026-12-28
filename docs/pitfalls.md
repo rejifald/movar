@@ -1306,8 +1306,10 @@ posts a message and resolves at once (entry 11).
 1. One owner decides whether a pass may start, waits, is out of date or runs again:
    `lib/apply-pass.ts`. Listeners report what happened (`run`, `supersede`, `standDown`,
    `resume`). It always follows a superseded pass with a new one, on the latest settings it
-   was given, unless Movar stands down or those settings turn it off here. "Show everything" needs no exception: the pass that
-   follows sees the override and does nothing.
+   was given, unless Movar stands down or those settings turn it off here. "Show everything" needs
+   no exception: the pass that follows sees the override and does nothing. An event that has to be
+   looked up first (does this pause concern this host?) stops the passes before the lookup, and
+   resumes them when the answer is no.
 2. A pass gets `isCurrent`. Ask it after every wait and before the first effect. One check
    covers everything up to the next real wait. It also compares the address with the one the
    pass started on, because the event that reports a change can be late: where the browser has
@@ -1328,6 +1330,8 @@ posts a message and resolves at once (entry 11).
   ladder had none.
 - **The empty-results retry (#669).** It checked, marked both URLs, waited for
   `movar:suspendGoogleRedirect`, then navigated without looking again.
+- **A switch while the pause was being read.** The listener read storage first and stopped the
+  pass after, so a detection answer in those milliseconds still switched the page.
 - **Content left visible (#669).** An "always skip" entry for another site, saved while the
   chunks loaded, dropped the pass, and the settings reaction asked for no new one.
   #288 was the same loss for a language change.
@@ -1383,11 +1387,24 @@ in Nx 24.0.1).
 2. `git read-tree HEAD`. It keeps your files and empties the staging area. If it fails, delete the
    index (`rm "$(git rev-parse --git-path index)"`) and run it again. Not `git reset`: during a
    merge that drops `MERGE_HEAD`, and the commit then loses its second parent.
-3. Stage again. **During a merge, stage everything the merge changed, not only the files you
-   resolved.** The files that merged cleanly are unstaged now too, and a commit without them
-   silently undoes the other branch's work. Read `git status`, move anything that is not part of
-   the merge out of the way, then `git add -A`. Before you commit, `git diff --cached MERGE_HEAD`
-   must show only your own branch's changes.
+3. If a merge, cherry-pick or rebase had conflicts, check each one before you stage. Step 2
+   dropped git's record of them, so `git add -A` would stage conflict markers, keep our side of a
+   conflicting binary and bring back a file that the other side deleted, and the commit would
+   succeed. This lists the conflicting files again, resolved or not:
+
+   ```bash
+   # a merge
+   git merge-tree --write-tree --name-only --no-messages HEAD MERGE_HEAD
+   # a cherry-pick; in a rebase, REBASE_HEAD in both places
+   git merge-tree --write-tree --name-only --no-messages --merge-base=CHERRY_PICK_HEAD^ HEAD CHERRY_PICK_HEAD
+   ```
+
+4. Stage again. **During a merge, cherry-pick or rebase, stage everything it changed, not only the
+   files you resolved.** The files that merged cleanly are unstaged now too, and a commit without
+   them silently undoes the other side's work. Read `git status`, move anything that is not part of
+   it out of the way, then `git add -A`. Before you commit, `git diff --cached MERGE_HEAD` (or
+   `CHERRY_PICK_HEAD`, `REBASE_HEAD`) must show only what our side changed. A binary or a deletion
+   left unresolved looks like such a change there, which is why step 3 comes first.
 
 **Instances.**
 

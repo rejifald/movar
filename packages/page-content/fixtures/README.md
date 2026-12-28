@@ -80,9 +80,9 @@ Per `docs/pitfalls.md` entry #1, guards 3 and the trim mandate:
 `cloudflare-001` breaks two of the rules above, on purpose:
 
 - **It keeps Cloudflare's inline setup script.** `isCloudflareChallenge` recognises the page
-  by how that script starts, so trimming it by step 1 would leave nothing to test. It is the
-  start of the script only: ray id, nonce, tokens, payloads and host are scrubbed, and nothing
-  in the tests runs it. A re-capture must keep the script and scrub the same values.
+  by how that script starts, so trimming it by step 1 would leave nothing to test. The
+  script is kept whole, with its values scrubbed (ray id, nonce, tokens, payloads, host), and
+  nothing in the tests runs it. A re-capture must keep the script and scrub the same values.
 - **Its manifest has no shape-pin, and no test reads it.** `expected.json` records where the
   page came from, when, and what was trimmed. What pins the shape is
   `content-runtime.challenge.test.ts`: without the script, its first case fails because the page

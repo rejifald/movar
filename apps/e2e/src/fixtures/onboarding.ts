@@ -16,11 +16,11 @@
  *     permission instead of the optional-at-runtime shape production
  *     ships. That means `chrome.permissions.contains` always resolves
  *     `true` here — this suite can only exercise the access-step's
- *     "granted" line, never "missing"/"requesting". Those two states (and
- *     the Safari/Firefox flow variants, which the build target pins to
- *     Chromium in this harness) are covered by the
- *     `Components/Onboarding` Storybook stories instead, which mock
+ *     "granted" line, never "missing"/"requesting". The "missing" state is
+ *     shown by the `Components/Onboarding` Storybook stories, which mock
  *     `browser.permissions` directly rather than relying on the real API.
+ *   - Flow: the build target pins it to Chromium here, and Storybook has the
+ *     same limit, so neither shows the Firefox and Safari variants (#701).
  */
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { openSettledPage } from './motion-and-fonts-settling';

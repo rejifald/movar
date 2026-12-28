@@ -5,6 +5,7 @@
 //  «Ховати вміст»: may Movar conceal blocked-language content, and how.
 //
 
+#if os(iOS)
 import SwiftUI
 
 struct HideContentView: View {
@@ -46,3 +47,4 @@ struct HideContentView: View {
         )
     }
 }
+#endif

@@ -207,6 +207,19 @@ real on macOS (`SFSafariExtensionManager`). Every screen is assembled from
 out of the screens. Spec, decisions and rejected options:
 `docs/design/host-app/anatomy.md`.
 
+### The Mac window, drawn to its own styleguide (2026-12)
+
+The macOS `NavigationView` sidebar is gone as well. The app draws the whole window: a
+floating sidebar (`MacSidebarShell.swift`) on one ground with no title-bar strip, and one
+pane per destination (`Mac…Pane.swift`), each opening with its title and one sentence that
+says what is true now. This is the "second, separate decision" the section above defers,
+taken for the Mac only, and it leaves stock in two named places: grounds and text use the
+styleguide's Stone neutrals instead of the system's colour roles, and the selected sidebar
+row is neutral, with the accent kept for state. Buttons, switches, fields, menus and radios
+stay the system's own. A Mac pane shares models, strings and MovarKit leaves with the iPhone
+screen, never a layout. The two sections below record how the Mac window got here; where they
+describe its layout, the spec is now `docs/design/host-app/mac/anatomy.md`.
+
 ### What canonical macOS actually cost — the window, not the widgets
 
 **The first macOS pass was stock iOS, and "stock" was the trap.** Every control

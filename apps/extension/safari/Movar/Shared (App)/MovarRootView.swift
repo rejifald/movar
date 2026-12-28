@@ -37,8 +37,8 @@ enum MovarBrand {
 /// The app's root: one list on iOS, a sidebar with a detail pane on macOS.
 ///
 /// iOS: a single navigation container around `HomeView` — the setup card, Audit,
-/// the three language rows, and «Більше». macOS: `MacSidebarShell`, the same
-/// list as a sidebar.
+/// the three language rows, and «Більше». macOS: `MacSidebarShell`, a floating
+/// sidebar beside the pane for the selected destination.
 ///
 /// The tint is applied ONCE, here, and is the only brand customisation in the
 /// native UI.

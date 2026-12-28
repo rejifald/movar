@@ -3,6 +3,7 @@
 //  Shared (App) / MovarKit
 //
 
+#if os(iOS)
 import SwiftUI
 
 /// One row API for every list row in the app.
@@ -32,7 +33,7 @@ struct MovarRow: View {
     // MARK: Variants
 
     /// Label + current value. The chevron is the enclosing `NavigationLink`'s on
-    /// iOS and the selection highlight in the macOS sidebar, so none is drawn here.
+    /// iOS, so none is drawn here.
     static func nav(_ title: String, value: String? = nil) -> MovarRow {
         MovarRow(title, .nav(value: value))
     }
@@ -185,3 +186,4 @@ private extension View {
         }
     }
 }
+#endif

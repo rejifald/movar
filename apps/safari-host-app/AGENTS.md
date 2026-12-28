@@ -7,11 +7,8 @@
 >
 > **IT NO LONGER RENDERS ANY TAB.** The Swift shell was retired onto native
 > SwiftUI one tab at a time (`docs/native-shells.md`), and the last one — Audit —
-> has gone: `AboutView.swift`, `SettingsView.swift`, `DetectorView.swift` and
-> `AuditView.swift` + `AuditReportView.swift`, the last two over the same
-> `EngineHost.swift`, with About a row at the bottom of Settings
-> rather than a tab of its own. `WebSurface` and `HostWebView` went with the last
-> web tab; nothing displays this bundle any more.
+> has gone. `WebSurface` and `HostWebView` went with the last web tab; nothing
+> displays this bundle any more.
 >
 > It is still BUILT and still shipped, for two reasons that have nothing to do
 > with tabs: `ViewController` loads it because that is what the `readSettings` /
@@ -35,17 +32,24 @@
 ## What it does
 
 The Safari Web Extension ships inside a thin native app (`apps/extension/safari/Movar/`).
-Launching that app opens a native `TabView` (`Shared (App)/MovarRootView.swift`)
-with **three** tabs, all of them SwiftUI. The tab list below still describes the
-screens, because this package is where their copy and their behaviour were
-designed — but none of them is rendered from here any more:
+Launching that app opens a native SwiftUI screen
+(`Shared (App)/MovarRootView.swift`). On **iOS** it is one list (`HomeView.swift`):
+the setup card, Audit, the three language rows and «Більше». On **macOS** it is
+one window with a floating sidebar drawn by the app (`MacSidebarShell.swift`)
+beside one pane per destination (`Mac*Pane.swift`, sheets in
+`MacAuditSheets.swift`), built from `Shared (App)/MovarKit/`; its spec is
+[`docs/design/host-app/mac/anatomy.md`](../../docs/design/host-app/mac/anatomy.md).
+The list below still describes the screens by their old tab names, because this
+package is where their copy and their behaviour were designed — but none of them
+is rendered from here any more:
 
 - **Detector** — **removed 2026-11-13**, with the app redesign (one list, no tabs). The
   feature is gone from the product: `src/tabs/DetectorTab.tsx`, the `detector.*`
   catalogue entries, the `detect.run` / `detect.catalogue` engine requests and the
   Detector CSS were deleted. Do not reintroduce it here.
 - **Audit** — **retired from this app.** It renders natively now
-  (`Shared (App)/AuditView.swift` + `AuditReportView.swift`) over
+  (`Shared (App)/AuditView.swift`, with `AuditReportView.swift` on iOS and
+  `MacAuditReportPane.swift` on macOS) over
   `@movar/audit-engine`'s `audit.run`, `audit.artifact` and `catalogue.describe`,
   in the same `EngineHost`. `src/tabs/AuditTab.tsx`,
   `src/tabs/AuditReport.tsx` and the `audit.*` catalogue entries are still here
@@ -78,15 +82,15 @@ designed — but none of them is rendered from here any more:
   privacy defect. The web row asks first, because its `×` is one stray tap from
   spending another full matrix of requests against somebody else's server to
   rebuild what it destroyed; **the native row does not**, because swipe-to-delete
-  already charges that deliberation and a second screen on top of it would put
-  the speed bump on the privacy affordance instead of on the destructive act. The
-  web row is two sibling controls under one `<li>` frame, never a button inside a
-  button, and its remove control's accessible name carries the target — every
-  row's would otherwise read "Remove". The native row needs neither: the gesture
-  is scoped to the row it acts on. The report screen can re-run its own target and
-  **export** itself; its two actions are stacked full width, because side by
-  side they read as one split control and the app is a single narrow column
-  everywhere it runs (the macOS window is 480pt).
+  on iOS (the context menu on macOS) already charges that deliberation and a
+  second screen on top of it would put the speed bump on the privacy affordance
+  instead of on the destructive act. The web row is two sibling controls under
+  one `<li>` frame, never a button inside a button, and its remove control's
+  accessible name carries the target — every row's would otherwise read
+  "Remove". The native row needs neither: the gesture is scoped to the row it
+  acts on. The report screen can re-run its own target and **export** itself; on
+  iOS its two actions are stacked full width, because side by side they read as
+  one split control in a single narrow column.
 
   **Vocabulary is load-bearing, and the UI holds one line.** A run is an
   **audit**; one catalogue entry is a **rule**; "check" survives only as the
@@ -206,21 +210,23 @@ designed — but none of them is rendered from here any more:
   because its buttons landed under the fold on a phone, and a confirmation
   whose Cancel is off screen is not a confirmation.
 
-- **Settings** (NATIVE — `SettingsView.swift`) — the extension's options
+- **Settings** (NATIVE — `LanguagePriorityView.swift`, `SkippedSitesView.swift`
+  and `HideContentView.swift` on iOS; `MacLanguagePriorityPane.swift`,
+  `MacSkippedSitesPane.swift` and `MacHideContentPane.swift` on macOS) — the
+  extension's options
   surface: language priority, page-content filtering with its conceal mode, and
   the exempt-site list. The React version here composes the shared
   `@movar/options-ui` sections under `@movar/i18n`'s `I18nProvider`; the native
-  one is a stock grouped `List` reading the same App Group through
-  `SettingsStore.swift`. **Neither has a "Movar enabled" master switch any
+  ones read the same App Group through `SettingsStore.swift`. **Neither has a "Movar enabled" master switch any
   more** — Safari's own extension settings are the system-provided version of
   that control, and it was the only place in the whole product that could write
   `enabled: false`.
-- **About** (NATIVE — `AboutView.swift`) — **not a tab**: the last row of
-  Settings, pushed on iOS and presented as a sheet on macOS. A masthead plus
-  App / Support / Legal groups of links. The enablement step (iOS setup path /
-  macOS "Open Safari Settings" CTA) is NOT on it — that moved to the top of
-  Settings (`SetupBanner.swift`), where someone whose Movar is doing nothing
-  actually looks.
+- **About** (NATIVE — `AboutView.swift` on iOS, `MacAboutPane.swift` on macOS) —
+  **not a tab**: a row under «Більше» on iOS, its own sidebar destination on
+  macOS. The app's identity plus App / Support / Legal links. The enablement step
+  is NOT on it: iOS shows it as the setup card at the top of the list
+  (`MovarStatusCard`), macOS on the status pane (`MacStatusPane.swift`), where
+  someone whose Movar is doing nothing actually looks.
 
 It is **not** a React Native rewrite. The native Swift app, the `WKWebView` host,
 the navigation bridge, and the strict CSP are unchanged.
@@ -291,7 +297,7 @@ Localizable.strings` for the two native screens — `HostStrings.swift` records
   global `show(platform, enabled?, useSettings?, iosMajor?)` via
   `evaluateJavaScript` (installed at module eval, before React mounts, so a
   `show()` fired at `didFinish` is buffered not lost). macOS sends
-  `enabled`/`useSettings`; iOS sends `iosMajor` (its 4th arg) so the About
+  `enabled`/`useSettings`; iOS sends `iosMajor` (its 4th arg) so the setup
   banner shows the version-correct Settings path — the "Apps" hop exists only on
   iOS 18+. The web layer posts structured
   `{ type, id, payload }` envelopes to `webkit.messageHandlers.controller` and

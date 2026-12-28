@@ -77,3 +77,32 @@ text-ink-strong`.
 `pnpm dev` (process-compose, `:4321`) or Storybook `:6006`. In a worktree,
 `preview_start` must go through the worktree-aware launcher — see the root
 `CLAUDE.md`.
+
+## Safari host app — iPhone and Mac
+
+One SwiftUI module, two vocabularies, both in `Shared (App)/MovarKit/`.
+
+- **iPhone and iPad.** System colours for surfaces and text, the brand accent, grouped
+  lists. Anatomy: `docs/design/host-app/anatomy.md`.
+- **Mac.** The Movar Mac app styleguide: Stone neutrals with a light and a dark value each
+  (`MovarPalette`'s macOS branch), type roles (`MovarType`), radii, row and window sizes
+  (`MovarMetrics`), and its own components (`MovarPane`, `MovarGroup`, the `Movar…Row` family,
+  `MovarChoiceTiles`, `MovarOrderedRows`). Anatomy, token map and frozen reference pictures:
+  `docs/design/host-app/mac/`. A Mac pane is its own view (`Mac…Pane.swift`); it shares
+  models and strings with the iPhone screen, never a layout.
+- **Tokens are enforced.** `scripts/check-swift-design-tokens.mts` (in `pnpm validate`) fails
+  on a numeric padding, frame or spacing, a `.font(.system(size:))` or a colour literal
+  anywhere in `Shared (App)` outside `MovarKit/`.
+- **A new `.swift` file** needs a file reference, a group child and a build file in each app
+  target in `Movar.xcodeproj/project.pbxproj` (no synchronized groups).
+- **Copy** lives in `Shared (App)/Resources/{uk,en}.lproj/Localizable.strings`, both locales
+  in the same change, read through `HostStrings`.
+- **Capture the Mac window.** Build unsigned
+  (`xcodebuild -project Movar.xcodeproj -scheme "Movar (macOS)" -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build`,
+  after the three package builds `apps/safari-host-app/AGENTS.md` lists), launch the built
+  `Movar.app` with `-AppleLanguages '(uk)'`, and screenshot its window at 940×640 in light and
+  in dark. It follows the system's appearance; `-NSRequiresAquaSystemAppearance YES` forces light
+  on a dark system. An unsigned build never learns the extension's state, so it shows the "off"
+  wording, and audit runs live in memory, so a relaunch starts with none.
+- **Fast check without Xcode's build.** `swiftc -typecheck` over `Shared (App)` plus the
+  platform's app folder, once per platform; it misses a missing `import Combine`.

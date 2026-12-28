@@ -3,13 +3,13 @@
 //  Shared (App) / MovarKit
 //
 
+#if os(iOS)
 import SwiftUI
 
 /// A `Section` with the app's header/footer typography.
 ///
-/// The footer carries the macOS fix that used to live in `SetupBannerSection`:
-/// `movarWrapping()` lifts the one-line footer cap and pads it off the next
-/// rule, and `movarUnhyphenated` keeps Ukrainian words whole.
+/// In the footer `movarWrapping()` lets the text take as many lines as it needs,
+/// and `movarUnhyphenated` keeps Ukrainian words whole.
 struct MovarSection<Content: View>: View {
 
     private let header: String?
@@ -48,3 +48,4 @@ struct MovarSection<Content: View>: View {
         }
     }
 }
+#endif

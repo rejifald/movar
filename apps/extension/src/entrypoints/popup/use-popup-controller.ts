@@ -218,8 +218,9 @@ export function usePopupController(): PopupController {
     setAccessPromptDeclined,
   } = usePopupSnapshot();
 
-  // "Turn Movar on" from the off-state hero — enable globally, then reload so
-  // the content script (which bailed at load while disabled) runs on this page.
+  // "Turn Movar on" from the off-state hero — enable globally, then reload: the
+  // content script starts by itself, but only a new request asks the site for the
+  // user's language.
   const handleTurnOn = async () => {
     if (await changeSettings({ enabled: true })) await reloadActiveTab();
   };
@@ -240,8 +241,7 @@ export function usePopupController(): PopupController {
   };
 
   // "Turn on for this site": clear whatever keeps Movar off this host, then
-  // reload, since the content script reads exempt and crash-disabled hosts only
-  // at load.
+  // reload, for the same reason.
   const handleEnableForSite = async () => {
     const host = hostOf(reportUrl);
     if (host == null) return;
@@ -250,9 +250,8 @@ export function usePopupController(): PopupController {
 
   // "Always skip this site": permanently exempt the active host — normalise it
   // to the canonical stored form, append it to the allowlist (the settings
-  // boundary de-dupes + validates), then, once it is stored, reload so the
-  // content script's load-time allowlist gate goes inert. The reverse of
-  // handleEnableForSite.
+  // boundary de-dupes + validates), then, once it is stored, reload so that what
+  // Movar did to the page is gone. The reverse of handleEnableForSite.
   // No-op on a non-web tab or a host already covered by an existing entry (the
   // popup only surfaces this on an eligible page anyway — belt and suspenders).
   // Also ends this host's own snooze — this can escalate a timed break into a

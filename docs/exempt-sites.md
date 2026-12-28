@@ -55,15 +55,23 @@ Being exempt is one of the reasons Movar [stands down](glossary.md#stand-down) o
 a host. Two runtime consumers get it from the same module (`lib/stand-down.ts`),
 so they always agree for a given host and its subdomains:
 
-- **Content script** (`content-runtime.ts`) — bails at load for an exempt host,
-  so nothing is switched or concealed.
+- **Content script** (`content-runtime.ts`) — on an exempt host it only waits for
+  that to end, so nothing is switched or concealed.
 - **DNR** (`lib/dnr.ts`) — the exempt domains ride `excludedRequestDomains`, so
   the network-level Accept-Language rewrite skips them too.
 
-**Reload semantics.** Both gates are evaluated at page load. Exempting the active
-site (or re-enabling it) therefore reloads that tab so the change takes effect
-immediately; edits made from the options page apply on the next load of an
-affected tab.
+**Open tabs.** A tab that is already open follows the change without a reload,
+wherever it was made; the same goes for turning Movar off and on.
+
+- **Exempted:** the tab starts nothing more, and a pass that is running stops at
+  its next step. What Movar already did stays: hidden content stays hidden and a
+  switched page stays switched, until a reload.
+- **Exemption removed:** the tab starts working about a second later, as a fresh
+  load would. The wait is for the popup, which reloads the active tab right after
+  the change (`whenNotReloading` in `content-runtime.ts`).
+
+The popup still reloads the active tab in both directions: that brings back what
+was hidden, and only a new request carries the changed Accept-Language.
 
 ## User surfaces
 

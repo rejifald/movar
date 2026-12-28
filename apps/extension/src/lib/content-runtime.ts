@@ -38,10 +38,11 @@ import { clearAttempt, getAttemptedUrls, isAttemptedUrl, markAttempt } from './l
 import { clearPickerChoice, getPickerChoice, recordPickerChoice } from './session-choice';
 import { createSettingsWriter, onSettingsChange } from './settings';
 import {
+  IDLE_REASONS,
   isOffBySettings,
   LIVE_REASONS,
+  onStandDownChange,
   readStandDown,
-  RELOAD_REASONS,
   standDownFor,
   standDownStateFrom,
 } from './stand-down';
@@ -439,6 +440,10 @@ async function recordContentCorrections(corrections: readonly ContentCorrection[
   await logCorrections(corrections.map((c) => buildCorrectionEvent('dom', c.fromLang, c.toLang)));
 }
 
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function whenDomReady(): Promise<void> {
   if (document.readyState !== 'loading') return;
   return new Promise((resolve) => {
@@ -565,6 +570,39 @@ const TIER7_ENGINES = [chromeAiEngine, backgroundFrancEngine];
  *  (Firefox before 147, Safari before 26.2). Mirrors its location watcher. */
 const ADDRESS_POLL_MS = 1000;
 
+/** ms from the settings turning Movar on here to its first pass, see
+ *  {@link whenNotReloading}; the second when a reload has begun by then. */
+export const TURN_ON_DELAY_MS = 1000;
+export const RELOAD_PATIENCE_MS = 30_000;
+
+/** ms still to wait for a reload that has begun. Shared by every wait, because
+ *  the page is told of a reload only once, and a later settings change starts a
+ *  wait of its own. */
+let patience = 0;
+
+/** Give the popup time to reload this tab, which it does right after it has turned
+ *  Movar on here. A switch begun meanwhile can be lost: unless the visitor has
+ *  touched the page, Chromium drops its navigation in favour of the reload, but
+ *  the loop-guard mark stays and stops the reloaded page from switching. */
+async function whenNotReloading(): Promise<void> {
+  const handleReload = (): void => {
+    patience = RELOAD_PATIENCE_MS;
+  };
+  globalThis.addEventListener('beforeunload', handleReload);
+  await sleep(TURN_ON_DELAY_MS);
+  if (patience > 0) {
+    // Only a page that is still here goes on: a stopped reload, or a download.
+    await sleep(patience);
+    patience = 0;
+  }
+  globalThis.removeEventListener('beforeunload', handleReload);
+}
+
+/** The settings turned Movar off on this open tab, everywhere or for this site.
+ *  Apart from the stand-down in `applyPass`, so that a pause that ends on an
+ *  exempt site, or an exemption that ends during a pause, starts nothing. */
+let isOffHere = false;
+
 /** Every pass over this page, one at a time. Whether a pass may start, waits, is
  *  out of date or runs again is decided in `lib/apply-pass.ts`; the listeners
  *  below only tell it what happened. */
@@ -573,7 +611,7 @@ const applyPass = createApplyPass(async (settings, isLatest) => {
   // like an ordinary page, and would clear the loop guard. main() runs a pass once
   // the page is parsed. Ask the document, don't wait for DOMContentLoaded: a load
   // that the user stops never fires it.
-  if (document.readyState === 'loading') return false;
+  if (isOffHere || document.readyState === 'loading') return false;
   // Compare the address too, not only wait to be told of a change: a poll can
   // report it long after detection has answered.
   const startHref = location.href;
@@ -891,17 +929,32 @@ function installMessageBridge(): void {
   });
 }
 
+/** The settings let Movar work on this open tab. If they had turned it off here,
+ *  start again, unless a later change, which decides for itself, came during the
+ *  wait. */
+async function turnOnHere(live: LiveSettings, isLatest: () => boolean): Promise<void> {
+  if (!isOffHere) return;
+  await whenNotReloading();
+  if (!isLatest()) return;
+  isOffHere = false;
+  void applyOnce(live.current);
+}
+
 /** Mirror popup/options-side setting changes into the already-rendered page.
  *  Without this listener two things go stale: the held `settings` and any live
  *  presenter strings. The pure reaction decides whether to teardown, re-apply,
  *  or both; this function applies that verdict against the loaded capabilities. */
 function installSettingsListener(live: LiveSettings): void {
+  let changeCount = 0;
   onSettingsChange((next) => {
+    changeCount += 1;
+    const thisChange = changeCount;
     // Also when the reaction below asks for no new pass: the one this overtakes,
     // if any, is dropped and has to be followed by one with the new settings.
     // Unless those settings turn Movar off here: then nothing follows.
     const isOff = isOffBySettings(next, location.hostname);
-    applyPass.supersede(isOff ? null : next);
+    isOffHere ||= isOff;
+    applyPass.supersede(isOffHere ? null : next);
     const previous = live.current;
     live.current = next;
 
@@ -917,7 +970,8 @@ function installSettingsListener(live: LiveSettings): void {
     // The supersede above also silenced a retry the last pass left armed, and only
     // another pass can arm it again.
     const isRetryArmed = emptyRetryDeps.pending.href === location.href;
-    if (!isOff && (reaction.apply || isRetryArmed)) void applyOnce(next);
+    if (reaction.apply || isRetryArmed) void applyOnce(next);
+    if (!isOff) void turnOnHere(live, () => changeCount === thisChange);
   });
 }
 
@@ -1164,8 +1218,8 @@ function installLocationChangeListener(live: LiveSettings, ctx: ContentScriptCon
 }
 
 /** The reasons that keep an already open tab inert. "Until the next update" is
- *  among them although it is read once per load: the crash screen reloads the tab
- *  right after storing it, and until then no pass may touch the page. */
+ *  among them for the moment between the crash screen storing it and reloading the
+ *  tab: no pass may touch the page then. */
 const OPEN_TAB_REASONS = [...LIVE_REASONS, 'until-update'] as const;
 
 /** {@link readStandDown}, tried twice while `isWanted`. Null when both fail. */
@@ -1194,8 +1248,7 @@ async function tryReadStandDown(isWanted: () => boolean): Promise<StandDownState
  *  not concerned, the resume runs the pass that was dropped, unless the settings
  *  turn Movar off here: then nothing follows.
  *
- *  A settings change is not listened for: off and exempt take effect on the next
- *  load. */
+ *  Off and exempt are the settings listener's: see {@link isOffHere}. */
 function installStandDownListener(live: LiveSettings): void {
   let changeCount = 0;
   // For a read that fails. Nothing covered this host while the tab worked, so
@@ -1218,8 +1271,8 @@ function installStandDownListener(live: LiveSettings): void {
       if (standDownFor(state, host, OPEN_TAB_REASONS)) {
         teardownContentModification();
       } else if (read || hasWorked) {
-        const isOff = isOffBySettings(state.settings, host) || isOffBySettings(live.current, host);
-        applyPass.resume(isOff ? null : live.current);
+        // The settings may say so before their own event has set `isOffHere`.
+        applyPass.resume(isOffBySettings(state.settings, host) ? null : live.current);
       }
     })();
   });
@@ -1301,6 +1354,46 @@ async function readBootState(): Promise<StandDownState> {
   }
 }
 
+/** Tries at the stored state before a tab waits for a change to look again. */
+const MAX_BOOT_READS = 5;
+
+/**
+ * The stored state, once it lets Movar work here. Until then the page waits only
+ * for a storage change, and afterwards it starts as a fresh load would. A state
+ * that can't be read decides nothing: it is read again.
+ *
+ * After such a wait it takes two reads, with {@link whenNotReloading} between
+ * them. A single one can see a setting that the popup stored a moment ago, ahead
+ * of the event for it and of the popup's reload.
+ */
+async function whenWantedHere(): Promise<StandDownState> {
+  let handleChange: (() => void) | undefined;
+  const stop = onStandDownChange(() => handleChange?.());
+  // Nothing is about to reload a page that has just loaded.
+  let wasWanted = true;
+  for (let reads = 1; ; reads += 1) {
+    // Both from before the read, which can take a while.
+    const change = new Promise<void>((resolve) => {
+      handleChange = resolve;
+    });
+    const quiet = wasWanted ? undefined : whenNotReloading();
+    const state = await readBootState().catch(() => null);
+    const isWanted = state !== null && !standDownFor(state, location.hostname, IDLE_REASONS);
+    if (isWanted && wasWanted) {
+      stop();
+      return state;
+    }
+    wasWanted = isWanted;
+    if (isWanted || (!state && reads < MAX_BOOT_READS)) {
+      await quiet;
+    } else {
+      await change;
+      // Not seen, but likely, so no language gate is answered for the user.
+      userInteracted = true;
+    }
+  }
+}
+
 // Content-script bootstrap: stored state → stand-down guards and seed →
 // watcher/listeners/bridge install → first apply → observer. Each step
 // is sequential and reads top-to-bottom. The remaining branching is the
@@ -1314,15 +1407,13 @@ async function main(ctx?: ContentScriptContext): Promise<void> {
   if (!isSupportedProtocol(location.protocol)) return;
   if (!isTopFrame()) return;
 
-  const boot = await readBootState();
-  // Off, exempt, or turned off from the crash screen: read once, here. Coming
-  // back from any of them needs a reload, so nothing below is installed.
-  if (standDownFor(boot, location.hostname, RELOAD_REASONS)) return;
+  // Off, exempt, or turned off from the crash screen: waits here.
+  const boot = await whenWantedHere();
   const live: LiveSettings = { current: boot.settings };
   // Paused or snoozed stands the pass down instead of returning: the tab stays
   // inert (applyOnce is a no-op) but still installs the listeners below, so a
   // resume or the time running out re-arms it without a reload. No `await` may
-  // come between readBootState and those listeners: a change landing there would
+  // come between whenWantedHere and those listeners: a change landing there would
   // be lost.
   const isStandingDown = standDownFor(boot, location.hostname, LIVE_REASONS) !== null;
   if (isStandingDown) applyPass.standDown();

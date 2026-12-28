@@ -75,7 +75,9 @@ describe('main() inert-tab guards', () => {
     const conceal = installConceal();
     const background = recordBackgroundMessages();
 
-    await h.runtime.main();
+    // It waits for that to end (content-runtime.turned-off.test.ts).
+    void h.runtime.main();
+    await settle();
 
     expect(conceal.applyContentModification).not.toHaveBeenCalled();
     expect(observer.callbacks).toHaveLength(0);

@@ -1311,7 +1311,8 @@ posts a message and resolves at once (entry 11).
    looked up first (does this pause concern this host?) stops the passes before the lookup, and
    resumes them when the answer is no. The lookup asks for every reason to stop, not only the one
    that is new. It can fail, and then the event's own values decide. Before the page is parsed,
-   nothing it resumes may run: `main()` starts the first pass.
+   nothing it resumes may run: `main()` starts the first pass. Ask
+   `document.readyState` for that, not `DOMContentLoaded`, which a stopped load never fires.
 2. A pass gets `isCurrent`. Ask it after every wait and before the first effect. One check
    covers everything up to the next real wait. It also compares the address with the one the
    pass started on, because the event that reports a change can be late: where the browser has
@@ -1409,11 +1410,14 @@ in Nx 24.0.1).
 
    ```bash
    git diff --cached --name-status <tree>
+   git diff --cached --check HEAD
    ```
 
-   Only files from step 3's list may appear. Any other file was left out or changed by accident. A
-   listed file that does not appear still has the automatic content: conflict markers, our side of a
-   binary, or a file that the other side deleted. Don't compare with `CHERRY_PICK_HEAD`: that also
+   In the first, only files from step 3's list may appear. Any other file was left out or changed by
+   accident. A listed file that does not appear still has the automatic content: our side of a
+   binary, or a file that the other side deleted. A file with its conflict markers does appear,
+   because their labels differ, so the second command looks for those: it prints "leftover conflict
+   marker" (and whitespace errors). Don't compare with `CHERRY_PICK_HEAD`: that also
    shows the picked branch's earlier commits, which our branch lacks, so a correct result looks like
    lost files.
 

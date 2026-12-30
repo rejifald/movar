@@ -705,8 +705,8 @@ importers:
         specifier: ^6.2.0
         version: 6.2.0
       langtell:
-        specifier: ^0.7.0
-        version: 0.7.0(franc@6.2.0)
+        specifier: ^0.8.0
+        version: 0.8.0(franc@6.2.0)
     devDependencies:
       '@movar/eslint-config':
         specifier: workspace:*
@@ -5775,8 +5775,8 @@ packages:
     resolution: {integrity: sha512-9zy9lkjac+TR1c2tG+mkNSVlyOpInnWdSMiue4F+kq8TwJSgv6o8jhLRg8Ho6SnZ9wOYUq/yozts9qQCfk7bIw==}
     engines: {node: '>=18'}
 
-  langtell@0.7.0:
-    resolution: {integrity: sha512-EPrpT6vv45RsdGzLhC+l9JPI7vKWwlCHBQVvJvJ5h+OyD749Hg819WDd4w/cE9Jina03ya+c2wcnglOgrRP3eA==}
+  langtell@0.8.0:
+    resolution: {integrity: sha512-8kQajqmJpnrA1gl0VxHATAaVst6oYRRWf0FKU581pzbksttTBv6EGPiEnBsKp0gXF/eRlZ9QTZckf+L3LfzK/A==}
     engines: {node: '>=20'}
     peerDependencies:
       franc: ^6.2.0
@@ -13077,7 +13077,7 @@ snapshots:
 
   ky@1.14.3: {}
 
-  langtell@0.7.0(franc@6.2.0):
+  langtell@0.8.0(franc@6.2.0):
     optionalDependencies:
       franc: 6.2.0
 

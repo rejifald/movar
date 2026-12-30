@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { classifyBySnippet, getProfiles } from '@movar/lang-detect';
-import type { LanguageCode } from '@movar/lang-detect';
+import type { LanguageCode, SnippetVerdict } from '@movar/lang-detect';
 import { francRung3Resolver } from '@movar/lang-detect/franc';
 import type { SnippetClassifier } from './content-conceal';
 import { clearAllMarks, isConcealed, applyContentFilter } from './content-conceal';
@@ -19,6 +19,21 @@ function oneNodeModel(text: string): PageContentModel {
   const el = document.createElement('div');
   document.body.append(el);
   return { extractor: 'test', nodes: [makeNode(el, { hideMode: 'hide', text })] };
+}
+
+/** Whether the gate hides a card on `verdict`, stated outright so that each bar
+ *  is tested by itself. */
+async function hidesOn(verdict: Partial<SnippetVerdict>): Promise<boolean> {
+  const classify = vi
+    .fn<SnippetClassifier>()
+    .mockResolvedValue([{ language: 'ru', margin: 1, rung: 1, discriminating: true, ...verdict }]);
+  const hits = await applyContentFilter(oneNodeModel('Лампа'), {
+    candidateCodes: FILTER_LANGS,
+    enabled: new Set(['uk', 'en']),
+    classify,
+    concealMode: 'hide',
+  });
+  return hits.length > 0;
 }
 
 function findRevealButton(el: HTMLElement): HTMLButtonElement | null {
@@ -256,6 +271,8 @@ describe('applyContentFilter — post-await staleness gate', () => {
 describe('applyContentFilter — rung-3 franc hide threshold (calibration)', () => {
   // The franc backstop (rung 3) decides the distinctive-free residual — titles
   // with no ru/uk-unique letters and no marker words. minHideMargin(3) = 0.22.
+  // Since rung 2c, the two Russian titles below carry two endings each and are
+  // decided there; franc's own bar is pinned under "curated evidence".
   it('hides a distinctive-free Russian residual via franc (ru-1 from the YT fixture)', async () => {
     // No ы/ё, no marker words → franc backstop, ru margin ~0.24 (above 0.22).
     const hits = await runFilter(
@@ -280,6 +297,50 @@ describe('applyContentFilter — rung-3 franc hide threshold (calibration)', () 
         'ru',
       ]),
     ).toHaveLength(0);
+  });
+});
+
+describe('applyContentFilter — curated evidence (docs/markerless-russian-titles.md)', () => {
+  it('hides on rung 2c only with a lead of two', async () => {
+    expect(await hidesOn({ rung: '2c', margin: 1, pieces: 1 })).toBe(false);
+    expect(await hidesOn({ rung: '2c', margin: 2, pieces: 2 })).toBe(true);
+  });
+
+  it.each([
+    ['over the bar with a piece', 0.22, 1, true],
+    ['over the bar with none', 0.9, 0, false],
+    ['over the bar with the evidence against it', 0.9, -1, false],
+    ['under the bar with a piece', 0.21, 1, false],
+  ])('franc %s', async (_case, margin, pieces, hidden) => {
+    expect(await hidesOn({ rung: 3, margin, pieces })).toBe(hidden);
+  });
+
+  it('keeps on a franc verdict that carries no count at all', async () => {
+    expect(await hidesOn({ rung: 3, margin: 0.9 })).toBe(false);
+  });
+
+  it.each([
+    'Сумка женская кожаная',
+    'Перчатки мужские зимние',
+    'Рюкзак городской для ноутбука',
+    'Лампа настольная светодиодная',
+  ])('hides «%s»', async (text) => {
+    expect(await runFilter(oneNodeModel(text), ['ru'])).toHaveLength(1);
+  });
+
+  it.each([
+    // franc alone put this Ukrainian title over its bar.
+    ['a Ukrainian title only franc calls Russian', 'Лампа настольна для школяра'],
+    ['a quoted Russian brand', 'Крем "Чистая вечерняя линия"'],
+    // One ending; it waits for the word layer.
+    ['a Russian title with one ending', 'Набор для разборки мотоциклетной цепи 13ед.'],
+  ])('keeps %s', async (_case, text) => {
+    expect(await runFilter(oneNodeModel(text), ['ru'])).toHaveLength(0);
+  });
+
+  it('lets two endings overrule a card the page declares Ukrainian', async () => {
+    const { node } = declaredNode('Сумка женская кожаная', 'uk');
+    expect(await runFilter({ extractor: 'google', nodes: [node] }, ['ru'])).toHaveLength(1);
   });
 });
 

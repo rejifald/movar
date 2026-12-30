@@ -69,8 +69,11 @@ _visible candidates_, never as blocks:
   protected there by an explicit safeguard — `і` and `ў` are letters Russian does
   not have, and a `ru` verdict that cannot account for them is withdrawn to
   "unknown", which keeps the content ([#523](https://github.com/rejifald/movar/pull/523)).
-  Bulgarian has no such letter, so Bulgarian text can still be misread as Russian
-  and concealed. That is a detection limitation being worked
+  A short Belarusian title that carries neither letter can still be misread, more
+  so since Russian word endings count as evidence, because Belarusian shares some of
+  them ([markerless-russian-titles.md](./markerless-russian-titles.md)).
+  Bulgarian has no such letter at all, so Bulgarian text can still be misread as
+  Russian and concealed, for the same reasons. That is a detection limitation being worked
   ([#401](https://github.com/rejifald/movar/issues/401)), not a policy of
   blocking either language — no language other than `ru` is ever blocked.
 - Nothing locks any language other than `ru`. The default `priority` is

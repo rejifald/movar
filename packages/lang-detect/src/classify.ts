@@ -33,8 +33,16 @@ export type { LanguageProfile } from 'langtell';
  * snippet on its own evidence: a Russian clause beside a longer Latin product
  * name is read as Russian, and franc never judges a short Cyrillic name on the
  * strength of the English around it. See docs/mixed-script-snippets.md.
+ *
+ * `curatedEvidence` reads rung 2c, the Russian word endings: a title without a
+ * marker letter («Сумка женская кожаная») is read as Russian on two of them. The
+ * verdict then carries `pieces`, the net lead rung 2c counted, which the conceal
+ * gate asks for behind a franc verdict. See docs/markerless-russian-titles.md.
  */
-export const MOVAR_CLASSIFY_OPTIONS: Readonly<ClassifyOptions> = { isolateScripts: true };
+export const MOVAR_CLASSIFY_OPTIONS: Readonly<ClassifyOptions> = {
+  isolateScripts: true,
+  curatedEvidence: true,
+};
 
 /** langtell's `classifyBySnippet` under {@link MOVAR_CLASSIFY_OPTIONS}. */
 export function classifyBySnippet<P extends LanguageProfile = LanguageProfile>(

@@ -784,6 +784,7 @@ worth listing.
 | LOCult                                      | Team since 2023, fan and official work. No shared game copies found in its public posts, 2026-12-30                                            |
 | Муркотливі Перекладачі                      | Team since 2024, fan and official work. No shared game copies found in its public posts, 2026-12-30                                            |
 | Little Bit                                  | Fan translations; co-creators of LBK Launcher. Its own releases are patches; it has reposted another team's game archives. Verified 2026-12-30 |
+| Народний переклад                           | Fan translations, patches only. No shared game copies found in its public posts, 2026-12-30                                                    |
 | Екзордіум                                   | Volunteer localisation team, active per КУЛІ                                                                                                   |
 
 This sphere **links to КУЛІ rather than reproducing it**. КУЛІ already catalogues

@@ -43,6 +43,8 @@ Short text (franc returns `und` below [`MIN_LENGTH = 10`](../packages/lang-detec
 
 ## Decisions
 
+> **Amended 2026-12-30** by [markerless-russian-titles.md](./markerless-russian-titles.md): a new rung 2c (word endings and curated words) joins the ladder in decision 4, and franc may no longer hide on its own (decisions 5 and 6). Accepted, not yet implemented.
+
 1. **Replace `detectCyrillicLanguage` with `classifyBySnippet(text, candidates)`** — a synchronous, candidate-set-scoped set-difference classifier; sole authority for per-snippet concealment.
 2. **Each language ships a declarative `LanguageProfile = { code, alphabet, words: { function, frequent } }`.** No per-character weights, no `scriptDefault`, no coverage metric. `alphabet` and `words.function` are hand-auditable; `words.frequent` is corpus-generated.
 3. **Distinctiveness is candidate-set-relative and computed by set-difference** at increasing granularity: a signal is distinctive for X iff it's in X's profile and in **no other candidate's**. Worked example (chars): `і` is uk-vs-ru distinctive but _not_ uk-vs-be (both have `і`); `ы` is ru-vs-uk distinctive but **inert in `{be,ru}`** (be uses `ы`). At word granularity the same logic separates nested-alphabet pairs (kk←ru) and shared-letter words (`та` = uk "and" is all shared letters, yet a clean uk marker).

@@ -212,5 +212,6 @@ there's real card-scoped observation data. Full design: [#58](https://github.com
 
 - **Diagnostics architecture:** [docs/diagnostics-devtools-panel.md](diagnostics-devtools-panel.md)
 - **Per-snippet detection & oracle:** [docs/per-snippet-language-detection.md](per-snippet-language-detection.md)
+- **Russian titles without marker letters:** [docs/markerless-russian-titles.md](markerless-russian-titles.md)
 - **Page-language detection tiers:** [docs/on-device-language-detection.md](on-device-language-detection.md)
 - **Shipping:** [deployment-checklist.md](../deployment-checklist.md), [docs/release-credentials.md](release-credentials.md)

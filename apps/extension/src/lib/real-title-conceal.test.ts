@@ -23,6 +23,9 @@
  * `hiddenAtBaseline` is what 1.11.0 did with the title. It is a record, not a
  * wish: a Ukrainian title hidden there is a known wrong hide, named below. Never
  * edit, relabel or drop a title to make a change pass.
+ *
+ * What the gate does differently today is listed title by title in this file, so
+ * a change that moves one more title has to name it.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import corpus from '../test/real-titles.json';
@@ -33,6 +36,35 @@ const labelled = (label: string) => corpus.titles.filter((title) => title.label 
 const textsOf = (titles: readonly { text: string }[]) => titles.map((title) => title.text);
 const hiddenAtBaseline = (label: string) =>
   labelled(label).filter((title) => title.hiddenAtBaseline);
+
+/** Russian titles 1.11.0 showed, hidden now on two word endings (rung 2c). */
+const HIDDEN_SINCE_BASELINE: ReadonlySet<string> = new Set([
+  'Аккумуляторная угловая шлифмашина STROMO AGA-216',
+  'Аккумуляторная угловая шлифмашина Procraft PWA-220 (032201)',
+  'Шумоизоляция Авто ACOUSTICS XTREME X3 Толщина 3 мм, Лист 50х70 см Обесшумка Виброизоляция Шумка',
+  'Шумоизоляция Авто ACOUSTICS XTREME X2 Толщина 2 мм, Лист 50х70 см Обесшумка Виброизоляция Шумка',
+  'Игровой набор с куклой LOL Surprise Зимний стиль (433965)',
+  "Мягкая игрушка HW Рождественская Мистер Печивко 29 см коричневый DT261026-11,5'",
+  'Шуба норковая женская прямого крою с воротником апаш',
+  'Щетка для ногтей с кольцом круглая (Черная) RichColor (376999906)',
+  'Кофе с шоколадом! стойкость! тестер, парфюмерия, парфюмированная вода chocolate greedy montale No Brand (361893280)',
+  'Знакомство с гладильной системой Tefal IXEO QT1020',
+]);
+
+/** Titles 1.11.0 hid on franc alone, shown now because no word ending backs it.
+ *  The first is the wrong hide of a Ukrainian title; the Russian ones are the
+ *  price of ending it (decision 5). */
+const SHOWN_SINCE_BASELINE: ReadonlySet<string> = new Set([
+  'Прожектор AllTop з датчиком руху 0860B100-01 (10340010)',
+  'Угольник-транспортир метрический Milwaukee 4932472124',
+  'Цепь трансмиссии 415H-110L, для веломотора 2T F80, LIPAI',
+  'Конструктор Robotime Rolife 3D Мерцающий рождественский домик (DS036)',
+  'Haval H2: Китайский Sportage? Тест-драйв Хавейл Н2',
+]);
+
+/** Whether the gate hides the title today: the baseline plus the lists above. */
+const hiddenToday = ({ text, hiddenAtBaseline: before }: (typeof corpus.titles)[number]) =>
+  before ? !SHOWN_SINCE_BASELINE.has(text) : HIDDEN_SINCE_BASELINE.has(text);
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -59,8 +91,29 @@ describe('real titles — the corpus', () => {
   });
 });
 
-describe('real titles — the conceal gate', () => {
-  it.each(corpus.titles)('$label, hidden: $hiddenAtBaseline — $text', async (title) => {
-    expect(await concealedForDefaultUser(title.text)).toBe(title.hiddenAtBaseline);
+describe('real titles — the ship gate, against 1.11.0', () => {
+  it('hides no Ukrainian title that was visible', () => {
+    const newlyHidden = labelled('uk').filter((t) => hiddenToday(t) && !t.hiddenAtBaseline);
+    expect(textsOf(newlyHidden)).toEqual([]);
   });
+
+  it('hides more Russian titles', () => {
+    expect(labelled('ru').filter((title) => hiddenToday(title))).toHaveLength(156);
+    expect(hiddenAtBaseline('ru')).toHaveLength(150);
+  });
+
+  it('lists only titles that are in the corpus', () => {
+    const known = new Set(textsOf(corpus.titles));
+    const listed = [...HIDDEN_SINCE_BASELINE, ...SHOWN_SINCE_BASELINE];
+    expect(listed.filter((text) => !known.has(text))).toEqual([]);
+  });
+});
+
+describe('real titles — the conceal gate', () => {
+  it.each(corpus.titles.map((title) => ({ ...title, hidden: hiddenToday(title) })))(
+    '$label, hidden: $hidden — $text',
+    async ({ text, hidden }) => {
+      expect(await concealedForDefaultUser(text)).toBe(hidden);
+    },
+  );
 });

@@ -8,6 +8,23 @@ summary: Russian titles without a marker letter (ы, э, ъ, ё) often stay visi
 
 # Russian titles without marker letters: endings and words as evidence
 
+## Implementation status (2026-12-30)
+
+- **Release 1 (endings) is implemented.** `langtell` has rung 2c and the dictionary gate behind the
+  opt-in `curatedEvidence` ([rejifald/langtell#45](https://github.com/rejifald/langtell/pull/45)). The
+  verdict carries the net lead as `pieces`. Movar turns the option on in `MOVAR_CLASSIFY_OPTIONS`, and
+  `clearsHideBar` in `content-conceal.ts` asks for a piece behind a franc verdict.
+- **All seven candidate endings passed the gate.** Checked against every inflected form of a full
+  Ukrainian dictionary, their exception lists hold 173 words for `-ая`, 99 for `-ой`, 17 for `-ость`,
+  8 for `-яя`, 7 for `-ое`, and none for `-ие` and `-ция`.
+- **The ship gate, against 1.11.0** on 233 Ukrainian and 223 Russian titles
+  (`apps/extension/src/lib/real-title-conceal.test.ts`): no Ukrainian title is newly hidden, and the
+  one hidden by franc alone is shown again. Hidden Russian titles go from 150 to 156: 10 newly hidden,
+  4 shown again.
+- **No card in the saved page fixtures changes.** One Russian question in a unit test does, «Для чего
+  нужно реле напряжения?»: only franc recognised it.
+- **Release 2 (words) is open.**
+
 ## Context
 
 Reported on 2026-12-30 against 1.11.0: Russian product tiles were visible in Google's

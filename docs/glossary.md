@@ -254,9 +254,9 @@ text is easy to mis-attribute (see
   auditable, deterministic language detector. It walks a ladder of "rungs" and returns
   the first confident answer.
 - <a id="rung"></a>**Rung** — One tier of the snippet classifier ladder. Rung 1 =
-  **distinctive alphabet** letters; rung 2a = **function words**; rung 2b = **frequent
-  words**; rung 3 = **franc** (statistical backstop). Higher rungs are more precise and
-  win first.
+  **distinctive alphabet** letters; rung 2a = **function words**; rung 2c = **word
+  endings**, read between 2a and 2b; rung 2b = **frequent words**; rung 3 = **franc**
+  (statistical backstop). Higher rungs are more precise and win first.
 - <a id="candidate-set"></a>**Candidate set** — The languages the classifier is choosing
   between for a given page: enabled languages plus the imposed overlay (in code,
   `priority ∪ blocked`, which is the same set now that the
@@ -269,6 +269,12 @@ text is easy to mis-attribute (see
 - <a id="function-words"></a>**Function words** — Small grammatical words (conjunctions,
   prepositions, particles) that rarely cross languages, so they're highly reliable.
   Rung 2a.
+- <a id="word-endings"></a>**Word endings** — Endings one language in the candidate set
+  uses and no other does (`-ая`, `-ость` for Russian against Ukrainian), read on words of
+  four letters or more outside quotations. Rung 2c, which answers only on two of them.
+- <a id="piece"></a>**Piece** — One word that rung 2c counts as evidence. The verdict's
+  `pieces` is the winner's net lead: its pieces minus the evidence for the strongest other
+  candidate. A franc verdict hides a card only with at least one behind it.
 - <a id="frequent-words"></a>**Frequent words** — Common corpus-frequent content words
   per language. Rung 2b.
 - <a id="franc"></a>**franc** — A third-party trigram language detector (the `franc`

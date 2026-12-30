@@ -104,7 +104,8 @@ describe('the platform hint is a clue, not a verdict', () => {
 });
 
 describe('translated posts', () => {
-  const line = '<div dir="ltr">Мова оригіналу: російська</div>';
+  const line =
+    '<div dir="ltr"><svg></svg><span>Мова оригіналу: російська</span><button>Показати оригінал</button></div>';
 
   it('counts a post translated from Russian as Russian', async () => {
     expect(await hiddenAfterFilter(tweet(line + block('uk', CLEAR_UK)))).toBe(true);

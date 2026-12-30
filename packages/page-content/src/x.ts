@@ -16,9 +16,10 @@
  * text edited in place), so a mark on an element is lost. Hence `revealKey`.
  *
  * X machine-translates some posts: the text block is then Ukrainian with
- * `lang="uk"`, and a `div[dir=ltr]` «Мова оригіналу: російська» with a
- * «Показати оригінал» button stands before it, outside the block. That line is
- * read into `translatedFrom` and never enters the text sample.
+ * `lang="uk"`, and a `div[dir=ltr]` stands before it, outside the block:
+ * `svg`, `span` «Мова оригіналу: російська», then on a post (not on a quote) the
+ * «Показати оригінал» button. The span is read into `translatedFrom`; the line
+ * never enters the text sample.
  *
  * `lang` is X's guess and often wrong (short Ukrainian posts are labelled `ru`,
  * Belarusian ones `ru` or `uk`), so it goes to `langHint`, never `declaredLang`.
@@ -45,8 +46,9 @@ import { registerExtractor } from './registry';
 const TEXT_BLOCK_SELECTOR = 'div[dir="auto"][lang]';
 const QUOTE_SELECTOR = 'div[role="link"]';
 const PERMALINK_SELECTOR = 'a[href*="/status/"]';
-/** The original-language line. Anchored at both ends, so a wrapper that also
- *  holds the «Показати оригінал» button never matches. */
+/** The original-language label. Matched against each child of the line, never
+ *  the line as a whole: on a post its text runs on into the button's
+ *  («…російськаПоказати оригінал»). */
 const TRANSLATED_LINE = /^Мова оригіналу:\s*(\p{L}+)$/u;
 const STATUS_ID = /\/status\/(\d+)/;
 
@@ -55,6 +57,15 @@ const STATUS_ID = /\/status\/(\d+)/;
 function quoteOf(el: Element, article: Element): HTMLElement | null {
   const quote = el.closest<HTMLElement>(QUOTE_SELECTOR);
   return quote !== null && quote !== article && article.contains(quote) ? quote : null;
+}
+
+/** The language named by an original-language line, if `line` is one. */
+function originalLanguage(line: Element): LanguageCode | null {
+  for (const part of line.children) {
+    const name = TRANSLATED_LINE.exec(part.textContent.replace(/\s+/g, ' ').trim())?.[1];
+    if (name !== undefined) return normalizeLanguageCode(name);
+  }
+  return null;
 }
 
 /** The language X says it translated `block` from: the line
@@ -67,8 +78,7 @@ function translatedFrom(
   for (const line of (quote ?? article).querySelectorAll('div[dir="ltr"]')) {
     if (quoteOf(line, article) !== quote || line.closest(TEXT_BLOCK_SELECTOR) !== null) continue;
     if ((line.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) continue;
-    const name = TRANSLATED_LINE.exec(line.textContent.replace(/\s+/g, ' ').trim())?.[1];
-    const language = name === undefined ? null : normalizeLanguageCode(name);
+    const language = originalLanguage(line);
     if (language !== null) return language;
   }
   return undefined;

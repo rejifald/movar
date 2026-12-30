@@ -3,7 +3,7 @@ import { X_EXTRACTOR } from './x';
 
 const RU = 'Сегодня мы пойдём гулять по городу';
 const UK = 'Сьогодні ми підемо гуляти містом';
-const LINE = `<div><div dir="ltr">Мова оригіналу: російська</div><button aria-label="Показати оригінал">Показати оригінал</button></div>`;
+const LINE = `<div><div dir="ltr"><svg></svg><span>Мова оригіналу: російська</span><button aria-label="Показати оригінал">Показати оригінал</button></div></div>`;
 
 const block = (lang: string, text: string): string =>
   `<div dir="auto" lang="${lang}" data-testid="tweetText"><span>${text}</span></div>`;
@@ -114,7 +114,7 @@ describe('X_EXTRACTOR.extract', () => {
   });
 
   it.each([
-    ['an unknown language name', '<div dir="ltr">Мова оригіналу: ельфійська</div>'],
+    ['an unknown language name', '<div dir="ltr"><span>Мова оригіналу: ельфійська</span></div>'],
     ['another wording', '<div dir="ltr">Перекладено з російської</div>'],
   ])('leaves translatedFrom unset for %s', (_label, line) => {
     expect(extract(tweet(line + block('uk', UK)))[0]?.translatedFrom).toBeUndefined();
@@ -122,7 +122,9 @@ describe('X_EXTRACTOR.extract', () => {
 
   it('ignores the same words after the text or inside it', () => {
     const after = extract(tweet(block('uk', UK) + LINE));
-    const inside = extract(tweet(block('uk', '<div dir="ltr">Мова оригіналу: російська</div>')));
+    const inside = extract(
+      tweet(block('uk', '<div dir="ltr"><span>Мова оригіналу: російська</span></div>')),
+    );
 
     expect(after[0]?.translatedFrom).toBeUndefined();
     expect(inside[0]?.translatedFrom).toBeUndefined();

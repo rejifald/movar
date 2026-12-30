@@ -1,0 +1,3870 @@
+{
+  "collected": "2026-12-30",
+  "baseline": "extension 1.11.0",
+  "titles": [
+    {
+      "text": "Акумуляторний ударний гайкокрут Stromo AWA25 (300026)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Акумуляторний шурупокрут Metabo PowerMaxx BS картонна коробка, АКБ та ЗП (600984000)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Акумуляторний дриль-шурупокрут DeWALT DCD708D2T",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Акумуляторна болгарка Yato (YT-828293) (без АКБ та ЗП)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Акумуляторний шурупокрут PROFI-TEC UltraCore PPCD7020 (007641)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Акумуляторна кутова шліфмашина PROFI-TEC UltraCore PPGA203 (007639)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Набір ящиків QBRICK SYSTEM PRO SET 5 в 1 (Z255710PG002)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Маркер Milwaukee InkZAll тонкий, чорний 48223100",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кліщі автоматичні для зачистки дротів HOEGERT HT1P182",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Лещата верстатні поворотні Сталь Profi 100 мм, 7 кг (47127)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Багатофункціональний ніж Milwaukee FASTBACK, складний із зберіганням лез (4932471358)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Набір інструментів Intertool STORM 1/2 \"1/4\" 111 од. Cr-V (ET-8111)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Викрутка з тріскачкою Milwaukee 9 в 1 (4932471598)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зарядна станція Konner&Sohnen KSB 1200PS (1024 Вт·год / 1200 Вт)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Інверторний генератор 2E Energy power 5500ISE",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Гібридний інвертор GSO GST48P1/6.6",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зарядна станція Konner&Sohnen KSB 800PS (768 Вт·год / 800 Вт)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Паста для паяння INTERFLUX IF 9009LT (SP9009LTU)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Акумуляторний гравер Yato (YT-82764)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Акумуляторний перфоратор Sturmax RHM2502CR (без АКБ та ЗП)",
+      "label": "uk",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ланцюг трансмісії 520H-104L посилена ІЖ \"DID\"",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ланцюг приводу колеса Premium, 420HS×112L, Taiwan, M-TECH",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ланцюг приводу колеса Premium, 420HS×98L, Taiwan, M-TECH",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ланцюг трансмісії 428HD-136L посилений GOLD \"DID\"",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ланцюг трансмісії 520H-120L \"DID\"",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ланцюг трансмісії 530H-120L посилений #GOLD \"SFR\"",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ланцюг трансмісії 428-136L Zongshen ZS200GS SENTONF",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Привід масляного насоса Suzuki Lets",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кришка масловіддільна Delta 115mm +прокладка, сальник \"LIPAI\"",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Маслонасос 4T GY6 125/150 (круглий) STEEL MARK",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кришка масловідділювальна Delta (115mm, +прокладка, сальник)",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Привод маслонасоса малий, Suzuki AD50, Sepia",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Насос масляний Viper ZS125A / ZS125J",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зірка задняя 428-49T, на мотоцикл Lifan LF200-10L",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зірочка задня 428-36T Active 110cc",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зірка задня RS125 - 428-38T - d=64; 4відп.*80мм (V200N)",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зірка ланцюга задня (велика) 428-38Т для скутера Viper ACTIVE",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зірка приводна ззаду 428H-40T тип.№1",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зірка задня 428-42T Ø64мм, 5 отворів.*90,5мм",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зірка трансмісії (задня) Viper V250 R1 SPORT 520-38T, PCD-6х105 мм, HUB-76 мм, Pilot Hole dia-8 мм, FR",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Чохол майка для переднього сидіння Singlet чорна,1 шт. Kegel-Błażusiak",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шумоізоляція для авто Vizol Товщина 2 мм, Лист 50×70 см Віброзахист і Обесшумка салону, капота, дверей",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Бутилкаучукова мастика Acoustics антикор, шумоізоляція та віброізоляція для авто, банка 2 кг",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шумоізоляція Авто ACOUSTICS PROFY A1 Товщина 1.8 мм, Лист 50x37 см Віброізоляція Шумка",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Антискрип ULTIMATE Самоклеюча Стрічка Усуває Скрипи та Сверчки в Салоні Авто, Довжина 6 м, Ширина 25 мм",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шумоізоляція Авто ACOUSTICS PROFY A2 Товщина 2.2 мм, Лист 50x37 см Віброізоляція Шумка",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шумоізоляція Авто СТК Soft Софтвар 10 мм 50х80 см Обешумка Шумка Антискрип Теплошумоізоляція Автомобіля",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шолом інтеграл QIKE 111 сірий (тоноване скло), розмір S (55-56 см)",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шолом для Мотокросу Мотошолом кросовий окуляри в комплекті розмір М 56см окружність",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Мотошолом MX-813 DOT чорний матовий скло",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Мотошолом кросовий ендуро з окулярами. Мотошлем, шлем, шолом для кросу, пітбайка, мотоцикла, електросамоката та квадроцикла",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Мотошолом трансформер ORZ модуляр чорний матовий з сонцезахисними окулярами | S M L | фліп-ап шолом для мотоцикла, скутера, турінг",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шолом інтеграл QIKE111 Чорний матовий, (тоноване скло), розмір S (55-56 см) окружність голови",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Мотошолом кросовий ендуро Shot Race Gear розмір M (57-58 см) + окуляри",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Набір-сюрприз LOL Surprise Music Festival Музичний фестиваль (249641)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Набір-сюрприз LOL Surprise Loves Harry Potter (249764)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Лялька-сюрприз Pop Top Lucky Emma Happy Engine Ельфійки Лулу Пробудження природи (DGYC-00049)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Набір-сюрприз LOL Surprise Music Festival Музичні зірки (249665)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ігровий набір LOL Surprise Loves Strawberry Shortcake Шарлотта-Суничка та друзі (596530)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Лялька Mattel KPop Demon Hunters K-pop айдол Міра (JRN36)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Лялька Mattel KPop Demon Hunters Міра Хіт Golden (JRN41)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "3D-конструктор Maya toys дерев'яний Нью Йорк (68068)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "3D-конструктор Maya toys дерев'яний Літаючий будинок (68050)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Конструктор Robotime Rolife дерев'яний 3D Квітковий будинок Кеті (DG104)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Конструктор Robotime Rolife дерев'яний 3D Падіння в диво (TGB12)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Конструктор Robotime Rolife дерев'яний 3D Казковий будиночок на дереві (DG179)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Конструктор Robotime Rokr дерев'яний 3D Мармурове нічне місто (LGA01)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Конструктор Robotime Rolife дерев'яний 3D Ресторан Tipsy (DG167)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Інтерактивна іграшка Blue rocket Робот-шпигун (XT30038)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Робот Країна Іграшок RoboPals кішка (PL-925-10)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Іграшка Silverlit Робо Хамелеон (88538)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Робот Silverlit Робо-Ремікс чорний (88004)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Робот-шпигун Blue Rocket STEM Джеймс (XT3803084)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ігровий набір Blue Rocket STEM Ровер з сонячною панеллю (XT1803087)",
+      "label": "uk",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "М'яка іграшка Misfittens серії Gemstones W1 – Звірятко в банці в асортименті 03962",
+      "label": "uk",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "М'яка іграшка Fuggler Муркотун Темняшко 24 см синій 15752D",
+      "label": "uk",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "М'яка іграшка HW Капібара 30 см коричневий HF11712-12`",
+      "label": "uk",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "М'яка іграшка HW Різдвяна Ведмідь в шарфі 15 см в асортименті XY25226",
+      "label": "uk",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "М'яка іграшка Stip Вівця Bella з косинкою 30 см білий молочний",
+      "label": "uk",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "М'яка іграшка Fuggler Пан Ґудзик жовтий 15731J",
+      "label": "uk",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "М'яка іграшка TY Patrol Скай 15 см 44023",
+      "label": "uk",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Майка для дівчинки на тонких бретелях (2 шт.) 464456 Pepperts (395911189)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-version",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Комплект дитячої термобілизни на флісі, колір чорний, розмір 116 No Brand Termokids (266266508)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Дитячий зимовий термо костюм комбінезон на дівчинку 98-122 122 No Brand (377265564)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Комплект для хрещення з ангелами хлопчику Ladan (301026427)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "No Brand зимові штани для хлопчика фліс школа темно-сині 116-158 140 синій виробництво —",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Трусики сліпи дитячі для дівчинки – 5 шт. Nicoletta (411389387)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Дитячий теплий спортивний костюм на флісі ✨ 34 (134), No Brand (410453328)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Liardi подовжена демісезонна жіноча куртка зі знімним капюшоном 66 чорна виробництво —",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-version",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Чорні лосини з високим поясом стягуючі коригуючі в технології \"лазер\" Form Angel (252235346)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Тільник жіночий з довгим рукавом Блакитна/волошкова смужка 100% бавовна Одеські тільняшки (275098273)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "ЯІС 1 пара шкарпеток напис білі",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Халат флісовий М.Ф-002 ШАЛЬ Ярослав (298730633)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Тільник жіночий з довгим рукавом приталений Темно-синя смужка 100% бавовна Одеські тільняшки (275098272)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Безшовний топ із лазерною обробкою на широких бретелях Comfort (1020-56-06) 56 ( ) Macarena айворі топ вшиті бретели формована чашка производство - Китай",
+      "label": "uk",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Жіноча синя коротка шубка зі штучного хутра з поясом та відкладним коміром,розмір 44",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шубка з еко - хутра норки перлина зима 2025/26",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шуба жіноча з капюшоном на утеплювачі slimtex",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шуба напівшубок чорний штучний жіночий",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Утеплена жіноча шуба оверсайз з екохутра під кролика з поясом та пухнастим хутром на рукавах",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Жіноча шубка-полушубок.(арт.2239)",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "UGG Classic Dipper/Уггі Бежеві",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Жіночі зимові уги UGG Heritage Lace-Up Slipper Burnt Cedar Brown (темно-коричневі) замшеві на овчині Угг Херитйдж 459",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Жіночі уггі 6838 Чорний",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зимові уггі Stilli 240-4 braun шоколад р.39,40",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Уги. Lonza. Lifexpert Розмір 36 37 38 39 40",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Уги чорні низькі натуральна шкіра жіночі",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Жіночі угі шкіряні на платформі липучка Е-00500-1 Чорні",
+      "label": "uk",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка Nike M NSW TEE ICON FUTURA AR5004-010 р.XL чорний",
+      "label": "uk",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка Adidas M SL SJ T BLACK/WHITE JE9024 р.L чорний",
+      "label": "uk",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка LOGOS-Tac COOLMAX з вишивкою чорний герб 04-09-00-0017 р.L хакі",
+      "label": "uk",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка Nike PSG M NK CITY TEE IQ5111-101 р.L білий",
+      "label": "uk",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка Nike M NSW TEE FRAN JDI VERBIAGE DZ2989-100 р.L білий",
+      "label": "uk",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка Nike U NSW TEE LSE AIR AOP IR4974-010 р.L чорний",
+      "label": "uk",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка Adidas M SL SJ T JF1092 р.M білий",
+      "label": "uk",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Парфумована вода Good Girl Gone Bad 50 мл парфум жіночий No Brand (409311292)",
+      "label": "uk",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-version",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "REVUELE Крем для обличчя денний Bio Active SKINCARE 3D з пептидами і ретинолом 50 мл — Крем, Болгарія",
+      "label": "uk",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Лампа для нігтів SUN One 48W UV/LED гібридна No Brand (388083829)",
+      "label": "uk",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Антиперспірант-стік жіночий Invisible Aqua 50 мл Rexona (394221139)",
+      "label": "uk",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Centellian 24 Антивіковий крем для обличчя Madeca Cream Time Reverse 50ml — Крем, Південна Корея",
+      "label": "uk",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Туш для вій SOIKА MIRAGE Панорамний об'єм та подовження 10г Soika Туш для вій (400528389)",
+      "label": "uk",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Крем гель для інтимної гігієни з лактобіоновою кислотою 500 мл Ziaja (258689556)",
+      "label": "uk",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Масажна олія Thai Oils Aloe Green Tea 5 літрів, професійне масло для масажу 5000 мл ТАЙЛАНД | СЕРТИФІКАТИ",
+      "label": "uk",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ампули для відновлення волосся Milk Shake Integrity",
+      "label": "uk",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Масажне масло \"Citrus\" 1 літрів (Цитрусове)",
+      "label": "uk",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Demax 3D-ліфтинг карбоксітерапія",
+      "label": "uk",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Професійна масажна олія Thai Oils Aloe Green Tea 1л для всіх видів масажу, для всіх типів шкіри",
+      "label": "uk",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Cироватка для обличчя Theramid Azid, 30 мл",
+      "label": "uk",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь безсульфатний з кератином BLOOM (ZOOM) Keratin Shampoo 500 ml",
+      "label": "uk",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Аплікатор-гребінець для нанесення сироваток на шкіру голови",
+      "label": "uk",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Pantene Інтенсивне відновлення 1000 мл",
+      "label": "uk",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Elseve Elseve Hyaluron Plump для волосся, що потребує зволоження та об'єму 1000 мл",
+      "label": "uk",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Elseve Dream Long для довгого та пошкодженого волосся 1000 мл",
+      "label": "uk",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь CLEAR для чоловіків щоденний захист та догляд 360 мл",
+      "label": "uk",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Elseve Elseve Color-Vive Експерт Кольори для фарбованого або мелірованого волосся 1000 мл",
+      "label": "uk",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Elseve Elseve Hyaluron Pure для жирного типу волосся 400 мл",
+      "label": "uk",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Daeng Gi Meo Ri Vitalizing регенеруючий 500 мл",
+      "label": "uk",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Комплект постільної білизни Бязь Вектор двоспальний",
+      "label": "uk",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Велюрова постільна білизна Шарпей теплий комплект постільної білизни у смужку євро розмір 200×230 см графіт",
+      "label": "uk",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Постільні велюрові комплекти Monica",
+      "label": "uk",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Комплект постільної білизни сатин страйп 215х175 від виробника Ярослав",
+      "label": "uk",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Комплект постільної білизни двоспальний 180х215 Різнобарвні коти на сірому. Бязь голд люкс",
+      "label": "uk",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Комплект постільної білизни на резинці Страйп бузковий (євро)",
+      "label": "uk",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Велюрова тепла постіль з простинею на резинці Шарпей євро розмір",
+      "label": "uk",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Стелаж 1800x900x400 мм Меткас Бюджет сірий МДФ полиці 5 шт. цинкований",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Стелаж 1800x900x400 мм PROзапас Бюджет сірий ДСП полиці 5 шт. цинкований",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Стелаж 1800x900x450 мм Меткас Бюджет сірий ДСП полиці 5 шт. цинкований",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Стелаж 1500x700x300 мм Меткас Бюджет сірий ДВП полиці 4 шт. цинкований",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Стелаж 1800x750x350 мм PROзапас Дротяні хром метал полиці 5 шт. хромований",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Стелаж 2160x1200x500 мм Меткас Титан антрацит ДСП полиці 5 шт. фарбований",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Стелаж 600x600x350 мм PROзапас Дротяні хром метал полиці 3 шт. хромований",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода з кришкою Kohen Fusion 28 см KN91827",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода з кришкою Kohen Fusion 20 см KN91821",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода з кришкою Kohen Synergy 28 см KN91828",
+      "label": "uk",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор акумуляторний IP65 TITANUM 20W 1000Lm 5000K (TL-FA-105)",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор акумуляторний Brennenstuhl JARO 3010 МА, 30 Вт (1171250345)",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор AllTop з датчиком руху 0860B100-01 (10340010)",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Кабель Power Boost cable USB - DC 5.5x2.1 12V 1 м чорний",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кабель Xiaomi 6A Type-A to Type-C 1m(BHR6032GL) білий",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кабель Apple USB-C to Lightning 1m (MUQ93ZM/A) білий",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кабель живлення ArmorStandart USB-DC 5.5x2.1 9V 0.8 м (ARM65662)чер",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кабель Baseus Cafule USB to Type-C 3A 1m (CATKLF-B91) червоно-чорний",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кабель Apple USB to Lightning 1m (MUQW3ZM/A) білий",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Перехідник Baseus Type-C to 3.5mm Adapte L54(CATL54-0G)сірий",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Навушники Apple AirPods 5 (MKFW4ZE)",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Навушники realme Buds T500 Pro (7RRMA2502) Liquor Chocolate",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Навушники Apple AirPods Pro 3 (MFHP4ZE/A) White",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Навушники Redmi Buds 6 Play (BHR8776GL) Black",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Навушники Logitech 321 LIGHTSPEED (L981-001563) Black",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Навушники JBL Wave Beam 2 (JBLWBEAM2BLK) Black",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Навушники JBL Live 780NC (JBLLIVE780NCBLK) Black",
+      "label": "uk",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Світлодіодна стрічка LED INSPIRE USB 5V 4W 3000К теплий 1m 60led",
+      "label": "uk",
+      "category": "electronics",
+      "source": "energy.stls.store",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Світлодіодна стрічка INSPIRE LED USB 5V 4W 4100К 4100К нейтральний 1m 60led",
+      "label": "uk",
+      "category": "electronics",
+      "source": "energy.stls.store",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Моторна олива напівсинтетична YUKO (VUKO) Master Synt 4T 10W-30 1 л",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Моторна олива напівсинтетична YUKO (VUKO) Vega Synt 10W-40 4 л",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Моторна олива синтетична Mobil Super 3000 X1 5W-40 4 л (157302)",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Моторна олива синтетична YUKO (VUKO) Synthetic 5W-30 4 л",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Моторна олива синтетична KROON OIL Emperol 5W-40 5 л (02334)",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Моторна олива синтетична YUKO (VUKO) Synthetic 5W-40 1 л",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Моторна олива напівсинтетична YUKO (VUKO) Turbosynt Diesel 10W-40 5 л",
+      "label": "uk",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "DeWALT DXIG24SEU — огляд наймолодшого інверторного генератора на 2,2 кВт | Плюси та нюанси",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@storgom",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "DeWALT тепер і генератори! Огляд усієї лінійки новинок",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@storgom",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "EcoFlow TRAIL Plus 300 DC, DELTA 3 1000 Air і 2000 Air — чим відрізняються і кому підійдуть?",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@storgom",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "EcoFlow DELTA 3 2000 Air — огляд станції на 1920 Вт·год | Ємність чи потужність?",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@storgom",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "EcoFlow TRAIL Plus 300 DC — огляд станції на 288 Вт·год без розетки 220 В | Кому підійде?",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@storgom",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "FOSSiBOT F3600 Pro — огляд станції на 3840 Вт·год і 3600 Вт | Схожа на EcoFlow Delta Pro?",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@storgom",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Який електроскутер краще: FY70 Gray чи F2 Blue?",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@MoyoUa",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Огляд EcoFlow Stream Ultra: автономність нового рівня",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@MoyoUa",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Огляд нових електровелосипедів 2Е: порівнюємо 4 моделі!",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@MoyoUa",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Тестуємо Tefal QT2020 IXEO Power: огляд функцій і переваг",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@MoyoUa",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Тест Philips Series 5000: оглядаємо найпопулярнішу модель!",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@MoyoUa",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кавомашина Philips LatteGo 5500: нові функції та 20 видів напоїв",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@MoyoUa",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Планшет Black Shark Pad Air 7 ⚙️ Великий екран, 4G та батарея на 10 000 мА·год",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "realme C100 🔋 Смартфон із батареєю на 8000 мА·год та захистом IP69",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Навушники-кліпси 🎧 Huawei, realme, CMF, JBL та Sony в одному огляді",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "realme 14T 5G та realme 14 Pro 5G 📲 Витончений дизайн, чіткі фото та надзвичайна продуктивність 🔋",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Серія ANKER SoundСore Liberty 5 🎼 Звук і тиша під твоїм контролем.",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Геймерський сетап з нуля⚙️ 4 ігрових ноутбуки, периферія та столи Lorgar – що вибрати для геймінгу?👀",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "TREFL SPY GUY| Настільні ігри для командної гри",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/AntoshkaSupermarket",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Фургончик з хотдогами 🌭Sylvanian Families",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/AntoshkaSupermarket",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Все про ацетон у дітей | ШКОЛА БАТЬКІВ",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/AntoshkaSupermarket",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Як арт-терапія допомагає дітям і підліткам? | Школа Батьків",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/AntoshkaSupermarket",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Як розвивати мовний апарат дитини? Етапи розвитку мовлення | ШКОЛА БАТЬКІВ",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/AntoshkaSupermarket",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Інтерактивна кавоварка Fisher-Price Smart Stage☕️",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/AntoshkaSupermarket",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "5 седанів з повним приводом до $10 000: від Lexus до Audi",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (AUTO.RIA.com)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Новий Audi Q7 2027: в Україні дешевше, ніж у Німеччині?",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (AUTO.RIA.com)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Скільки коштує повернути до життя авто з 80-х і 90-х? | МАЄШ КЛАСНУ ТАЧКУ",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (AUTO.RIA.com)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Volkswagen T-Roc. За що доплачуємо $2 000 у версії Sport? | ШОУРУМ-ТЕСТ",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (AUTO.RIA.com)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Toyota Prado, Pajero Sport та інші рамні позашляховики | ТОП-5 від AUTO.RIA",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (AUTO.RIA.com)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Цей гібрид заряджається в русі. Огляд MG ZS Hybrid+ | ШОУРУМ-ТЕСТ",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (AUTO.RIA.com)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "CUPRA проти MINI. Суто суб'єктивні враження!",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "ПОРІВНЯЛИ MINI з CUPRA. Невже я помилився?",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Таким ДОСТУПНИМ PRADO ще НЕ БУВ. Toyota ЗНИЗИЛА ціни",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "TIGUAN LIFE+. Дизель, комплектація і МІНУС 100 000",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Новий BMW X5 G65. Як на це реагувати?",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "НОВА AUDI Q7 в Україні. Онлайн-презентація",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Чим зайняти дітей на зимових канікулах? Ідеї, які сподобаються і дітям, і батькам",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (EpicentrK)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Вітаміни підтримки: як ZEST та Аптека 100+ допомагають ветеранам 💙💛",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (EpicentrK)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сонячні панелі: 5 помилок, які коштуватимуть вам грошей!",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (EpicentrK)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "ECOFLOW STREAM 5000 – більше ніяких блекаутів? Огляд домашньої електростанції 💡",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (EpicentrK)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Затишні подарунки: обираємо «теплі обійми» під ялинку! 🎄",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (EpicentrK)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "ЩО ПОДАРУВАТИ КОХАНІЙ, ЩОБ ВОНА ЗРАДІЛА? ❤️ ТОП-8 ІДЕЙ З ЕПІЦЕНТРУ!",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com (EpicentrK)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Доставка Різдва на Харківщину🎄33 ОМБр & КЛОПОТЕНКО VLOG",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/c/IevgenKlopotenko",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Зробіть ЦЕ з КУТЕЮ - швидкий смаколик до чаю після Різдва 🔥",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/c/IevgenKlopotenko",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ідеальна КУТЯ на РІЗДВО! Усі секрети традиційного рецепту @DWFood",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/c/IevgenKlopotenko",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Різдвяні КАЛАЧІ на дріжджах! 3 начинки та секрет пухкого тіста🎄",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/c/IevgenKlopotenko",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "12 страв на СВЯТВЕЧІР за 2 години: встигнути до вимкнення світла!",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/c/IevgenKlopotenko",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Чому справжній ПАНЕТОНЕ готують 30 годин? Весь секрет у цьому відео 🔥 Італійський різдвяний хліб",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/c/IevgenKlopotenko",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Варто ВЗЯТИ? FAW Bestune T77 - Новий Китай",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "BYD Han EV vs Tesla S. Маск прорахувався",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Chery Tiggo 2 Pro - найдешевший «автомат»",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Geely Atlas PRO - офіційно в Україні. Онлайн презентація",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Geely Atlas Pro - майже Volvo? Розбираємось з комплектаціями",
+      "label": "uk",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Аккумуляторная болгарка PROCRAFT PGA-12 (030012)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Аккумуляторная угловая шлифмашина STROMO AGA-216",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Аккумуляторная угловая шлифмашина Procraft PWA-220 (032201)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Аккумуляторный шуруповерт TexAC TAOE-CD34N",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Угловая шлифмашина AEG WS13-125SXE (4935451309)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Эксцентриковая шлифмашина Metabo FSX 200 Intec (609225500)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Аккумуляторный шуруповерт PROFI-TEC UltraCore PPCD7020 (007178) (без АКБ и ЗУ)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Угловая шлифмашина Metabo WQ 1100-125 (610035000)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Строительный маркер Milwaukee INKZALL Deep Reach (черный) (48223152)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Набор инструментов Intertool STORM 1/4\" 46 ед. Cr-V (ET-8046)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Cантехнические клещи Knipex Cobra (87 01 250)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Маркер Milwaukee InkZAll тонкий красный 48223170",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Обжимные клещи с набором наконечников Yato 175 мм, 0.25-10 мм, 1200 шт. (YT-23052)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Угольник-транспортир метрический Milwaukee 4932472124",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "В подарок Масло для четырехтактных бензиновых и дизельных двигателей ST 10W-40 4T 1л",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Инверторный генератор 2E Energy power 5500ISBR ATSR",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Аккумулятор I-Battery ABP18-12L",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Стабилизатор напряжения KEBO IVR-550VA",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Аккумуляторная трещотка Yato (YT-827795) (без АКБ и ЗУ)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Аккумуляторный шуруповерт PROFI-TEC PD5520 (008547) (без АКБ и ЗУ)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Аккумуляторный шуруповерт Einhell Professional TP-CD 18/50-C Li BL-Solo (4514405) (без АКБ и ЗУ)",
+      "label": "ru",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Цепь трансмиссии 415H-110L, для веломотора 2T F80, LIPAI",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Цепь трансмиссии 428-126H O-Ring Honda CG200/CBX150, Viper F5/MX200R, ZS200GY-2 (желтая, сальниковая) TTR",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Цепь трансмиссии 520Н (112 звеньев) СВ-250СС",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Цепь трансмиссии 428-98L Delta, Alpha, ZUBR FDR",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Цепь трансмиссии 428-136L Zongshen ZS200GS FDR",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-version",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Цепь трансмиссии 428-136H Zongshen ZS200GS DGC",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-version",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Цепь трансмиссии 428-98L, DID",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Насос масляный в сборе Bajaj Boxer JB571005",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Крышка масляного фильтра Bajaj Pulsar JE541218",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Насос масляный + звезда, 125-150сс",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Привод маслонасоса L-75.5 мм, Suzuki Let's, Address 50, LIPAI",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Маслонасос 4T CG/CB-150/200 (39Т в корпусе) KOMATCU",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Щуп масляный 80мм Alpha Delta, белый",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Звезда трансмиссии (задняя) МИНСК 428-43T (сталь 20) ACV",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Звезда задняя 520-37T - Viper V200-F2/V250-F2, d=64; 5отв. 91,5 мм",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Звезда трансмиссии (задняя) Yamaha YBR125 428-45Т (d 64mm) KOMATCU",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Звезда задняя RS125 - 428-44T Ø64, 4отверстия 80mm \"каленая\" Loncin JL200-10/Yamaha YBR125",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Звезда трансмиссии задняя 4-90/64, Ø58 мм, 520-50T, CG250, (gold/black), KDMOT",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Звезда трансмиссии задняя 4-90/64, Ø58 мм, 520-41T, CG250, (gold/black), KDMOT",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Звезда трансмиссии задняя 4-90/64, Ø58мм, Ø215мм, 428-52T WY125 SCORPION",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Чехлы-майки на сидения Shirt Cotton, 2 шт графитовые Kegel-Błażusiak комплект",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Свеча зажигания Denso W16TT № 4601, никелевые электроды",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Свеча зажигания SKODA/Fiat/Ford/Mersedes124 /Daewoo/Nissan/Renault/Peugeot 1.6-2.8 16 клап.(Пр-во DENSO) K20TT",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Свеча зажигания DENSO 3145 K20PR-U (138651)",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шумоизоляция Авто ACOUSTICS XTREME X3 Толщина 3 мм, Лист 50х70 см Обесшумка Виброизоляция Шумка",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прикаточный Валик Ролик Металлический для Прикатки Шумоизоляции Линолеума Стеклопластика Стеклоткани",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шумоизоляция Авто ACOUSTICS XTREME X2 Толщина 2 мм, Лист 50х70 см Обесшумка Виброизоляция Шумка",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шлем интеграл QKE 111 (тонированное стекло), размер S (55-56 см) обхват головы",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шлем интеграл QKE 111 с розовыми полосками, (тонированное стекло), размер S (55-56 см) обхват головы",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мото шлем интеграл QKE black mat с тонированным визором (также есть прозрачный и хамелеон), размер S (обхват головы 55-56 см)",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шлем интеграл QKE RXR (матовый) размер S, тонированный визор (также прозрачный и хамелеон, можно приобрести отдельно) размер S",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мотошлем MX-813 DOT черный матовый темное стекло",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мотошлем открытый T96 Черный матовый с регулировкой размера",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Беспроводная гарнитура на шлем с мягким микрофоном, Bluetooth 5.3+аксессуары, Y10 / Мотогарнитура / Гарнитура блютуз в шлем",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Кукла Mattel KPop Demon Hunters K-pop айдол Руми (JRN35)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Игровой набор LOL Surprise Пузырьковая феерия (124542)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Набор-сюрприз LOL Surprise Loves SpongeBob SquarePants (249788)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Игровой набор с куклой LOL Surprise Зимний стиль (433965)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кукла Mirror Mi Шай Медоус (255246)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Набор-сюрприз LOL Surprise Fairies Волшебные феи (523918)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Адвент-календар Barbie Фантастическая трансформация (JFL66)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Конструктор Robotime Rolife 3D Пряничный домик (DG176)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Конструктор Robotime Rokr 3D Город будущего (MR02S)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Конструктор Robotime Rolife 3D Рождественская елка с мелодиями (AMS01)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "3D-конструктор Maya toys деревянный Японская улица (68049)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Конструктор Robotime Rolife 3D Мерцающий рождественский домик (DS036)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "3D-конструктор Maya toys деревянный Лондон (68064)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Конструктор Robotime Rolife деревянный 3D Книжный магазин (TGB07)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Робот-астронавт Blue Rocket STEM Чарли (XT3803085)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Аксессуар для робота Wonder Workshop Dash Xylophone (1-XY01)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Интерактивный робот AT-Robot зеленый на украинском (AT001-02-UKR)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Интерактивная игрушка Ycoo N friends Щенок Руффи 13 см (88567)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Робот-конструктор Blue Rocket STEM Паук (XT3803253)",
+      "label": "ru",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Мягкая игрушка HW плюшевая Баранчик 28 см коричневый DT261221-11'",
+      "label": "ru",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мягкая игрушка HW Рождественская Мистер Печивко 29 см коричневый DT261026-11,5'",
+      "label": "ru",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Мягкая игрушка Fuggler Триочик Влюбленный 24 см красный 15774A",
+      "label": "ru",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Игрушка-сюрприз Surprizamals Мягкая в шаре Surprizamals S15 15 см разноцветный SU03889-5024",
+      "label": "ru",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мягкая игрушка подарочная INKATOYS Тюлень серый с принтом TLN2_SU",
+      "label": "ru",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мягкая игрушка TY Marvel Человек-паук 12 см красный с синим 34010",
+      "label": "ru",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мягкая игрушка TY Гонщик 15 см 44014",
+      "label": "ru",
+      "category": "kids",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Liven темно-голубое повседневный теплое рождественское трикотажное платье для девочки (uaclp-8892) без декора с длинным рукавом - производство –",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-version",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "No Brand детское термобелье для мальчика/девочки свитер + брюки однотонный черный спортивный производство — Украина",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Donella топ белье для девочки цвет белый цб-00109660 белый трикотаж производство — Турция",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Ярослав халат детский флисовый м.д-003 однотонный серый домашний флис производство - Украина",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Крокус детские колготки. единорог-мороженое. цвет: розовый. единорог розовые праздничные, коктейльные, спортивные, повседневные, деним, вечерние, деловые, домашние, кэжуал производство - Украина",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Yuki колготки для девочки цвет черный цб-00255318 черные производство - Украина",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Let's Shop куртка детская для девочки демисезонная светло-бежевого цвета однотонная светло-бежевая деним производство — Китай",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "N.EL. халат женский розово-коричневый хлопок производство - Украина",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-version",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "No Brand комплект флисовое термобелье женское, цвет черный, размер xs (164) свитер + брюки однотонный черный спортивный полиэстер производство — Украина",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Nicoletta набор трусиков женских неделька в рубчик в серых оттенках 7 шт бесцветные, производство - Турция",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Viviami джемпер женский бордовый производство — Украина",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Fashion Girl флисовая женская кофта на молнии бежевый производство - Украина",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Nicoletta набор женских базовых трусиков неделька - 7 шт. слип бесцветные, производство - Турция",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Mo Ko Ko Socks носки однотонный темно-бежевые кэжуал, повседневные",
+      "label": "ru",
+      "category": "clothing",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шуба женская каракуль манто черная",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шуба норковая женская черная с капюшоном средней длины 90см",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шуба норковая женская прямого крою с воротником апаш",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шуба куртка женская т. шоколад из натурального полированного мутона Автоледи р. 44 T-LUX",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Куртка шуба с капюшоном черная женская",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шуба женская зимняя из искусственного меха с капюшоном и поясом - 041 пудровый цвет",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Изысканная зимняя шубка халат из мягкого экомеха кролика с пушистыми манжетами и стеганой утепленной подкладкой",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шуба из натурального меха норки с капюшоном, длина 100 см. Цвет мокко",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "ЧЕРНЫЕ мини Угги BLACK короткие полуботинки с лейбл UGG экоЗамша женские мужские осень зима",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Угги женские короткие черные кожаные зимние",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Зимние женские угги, черные угги на молнии на женщин, стильные зимние угги для девушки",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Женские черные UGG Lowmel Sneaker Black 36-40",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "39р! Угги женские зимние короткие черные на платформе (Код: Б3315)",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Угги женские зимние из натуральной замши цвет бежевый,39 размер по стельке 24.5 см. Lonza (6026-28 )",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Женские угги UGG Neumel Platform Chelsea Black (черные) зимние на меху Y15274",
+      "label": "ru",
+      "category": "clothing",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Футболка с длинным рукавом M NP DF TIGHT LS MOCK FB7908-010 р.M черный",
+      "label": "ru",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Футболка Adidas REAL DNA GR TEE KG2948 р.XL белый",
+      "label": "ru",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Футболка Energetics Rapho II M 417720-900515 р.S синий",
+      "label": "ru",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка Under Armour UA HG Armour Comp SS 1361518-001 р.XL черный",
+      "label": "ru",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Футболка Nike W NSW TEE ESSNTL LBR FD4149-010 р.S черный",
+      "label": "ru",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Футболка мужская Sol's Regent DTF11380319/259YCXXL р.XXL темно-синий",
+      "label": "ru",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Футболка Nike M NSW TEE ICON FUTURA AR5004-101 р.2XL белый",
+      "label": "ru",
+      "category": "clothing",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Увлажняющий крем для выравнивания тона Madagascar Centella Tone Brightening Capsule Cream 75 мл SKIN1004 (413765023)",
+      "label": "ru",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-version",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Belov Крем для лица для сухой кожи с конским жиром Horse oil Moods 70 гр — Крем, Таиланд",
+      "label": "ru",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Минеральный (Керамический) брусок для маникюра 6-0571 Niegelon (412360568)",
+      "label": "ru",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Щетка для ногтей с кольцом круглая (Черная) RichColor (376999906)",
+      "label": "ru",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кофе с шоколадом! стойкость! тестер, парфюмерия, парфюмированная вода chocolate greedy montale No Brand (361893280)",
+      "label": "ru",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "REVUELE Гель-крем для лица с азелаиновой кислотой 50 мл — Крем, Болгария",
+      "label": "ru",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Лампа для маникюра X UV/LED, 54 Вт White Sun (376993906)",
+      "label": "ru",
+      "category": "beauty",
+      "source": "kasta.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Массажное масло Thai Oils Aloe Green Tea 3 литра, профессиональное масло для массажа ТАЙЛАНД | СЕРТИФИКАТЫ",
+      "label": "ru",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Массажное масло Thai Oils Vanilla Cocktail 1 литр, профессиональное масло для массажа ТАЙЛАНД | СЕРТИФИКАТЫ",
+      "label": "ru",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Массажное масло Thai Oils Lady 1 литр, профессиональное масло для массажа 1000 мл ТАЙЛАНД | СЕРТИФИКАТЫ",
+      "label": "ru",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шампунь для Поврежденных Волос c Коллагеном Xiaomoxuan Collagen Shampoo",
+      "label": "ru",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Увлажняющий тонер для лица с комбучей и гиалуроновой кислотой Medi-Peel Hyal Kombucha Tea-Tox Toner, 150 мл",
+      "label": "ru",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шампунь Head & Shoulders Основной уход 800 мл",
+      "label": "ru",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Head & Shoulders Цитрусовая свежесть 400 мл",
+      "label": "ru",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шампунь Dove Свежесть ментола 400 мл",
+      "label": "ru",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Numero с экстрактом овса 1000 мл",
+      "label": "ru",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Шампунь Herbal Essences \"Алоэ\" увлажняющий 350 мл",
+      "label": "ru",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Евро комплект постельного белья Бязь 200x220 Н0179",
+      "label": "ru",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Двуспальный комплект постельного белья 180*220 из микрофибры черного цвета No2013035 Черешенька",
+      "label": "ru",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Евро комплект постельного белья Бязь 200x220 Н0094",
+      "label": "ru",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Постельное белье жатый Муслин с рюшами и двумя наволочками 50x70 см евро размер 200x230 см цвета разные",
+      "label": "ru",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Теплое плюшевое постельное белье размер 200×230 см велюровый комплект новогоднего постельного белья",
+      "label": "ru",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Постельное белье, Евро \"ROSEONGRAY\", Комплект Постельного Белья, розы, 200/216 Gold, EG-1024",
+      "label": "ru",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Подарочный комплект постельного белья сатин люкс SL148 от производителя Ярослав Украина",
+      "label": "ru",
+      "category": "home",
+      "source": "prom.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Стеллаж 1800x900x400 мм Меткас Бюджет антрацит МДФ полки 5 шт. крашенный",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Стеллаж металлический 1600x600x400 мм Меткас Бюджет ДСП полки 4 шт. цинкованный",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Стеллаж 2200x1100x450 мм Меткас Стандарт серый ДСП полки 5 шт. цинкованный",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Стеллаж 1800x900x500 мм Меткас Эталон белый ДСП полки 5 шт. крашенный",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Стойка для инвертора и аккумуляторных батарей 1519x580x438 мм white/белая крашенный",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Стеллаж 2200x900x600 мм Меткас Эталон черный МДФ полки 6 шт. крашенный",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Стеллаж 1500x750x300 мм Меткас РЕК белый металл полки 4 шт. крашенный",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Сковорода для блинов Krauff Essen 24 см 25-45-241",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода с крышкой Kohen Space 28 см KN91686",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Сковорода для блинов Tefal 25 см Simply Clean B5671053",
+      "label": "ru",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор ALLTOP 0837A40-01 на солнечных батареях 40W (S0837ALT40WPR)",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Прожектор VIDEX F2e 30W 5000K с датчиком движения и освещения (VL-F2e305W-S)",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Кабель USB Type-C Xiaomi USB Type-C White 1m (BHR4422GL)",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кабель Power Boost cable USB - DC 5.5x2.1 9V 1 м черный",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Кабель питания ArmorStandart USB-DC 5.5x2.1 12V 0.8 м (ARM78384)ч",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кабель Baseus USB to Type-C 66W 1m (CATYS-01) черный",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Кабель Baseus USB to Micro 2A 1m (CAMYS-01) черн",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Переходник Baseus Type-C to 3.5mm Adapter L54 (CATL54-01) черный",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Наушники Samsung Galaxy Buds 4 Pro (SM-R640NZKASEK) Black",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Наушники OPPO Enco Buds3 Pro (ETEK1) Graphite Grey",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Наушники OPPO Enco Buds 3s (ETEU1) Twilight Black",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Наушники Apple AirPods 5 with Wireless Charging Case (MKFT4ZE)",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Наушники Redmi Buds 8 Pro (BHR08GJGL) Cloud White",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Наушники Redmi Buds 8 Lite (BHR08OMGL) Black",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Наушники Xiaomi Clip (BHR0A5VGL) Frost Purple",
+      "label": "ru",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Светодиодная лента LED INSPIRE USB 5V 8W 3000К теплый 1m 120led",
+      "label": "ru",
+      "category": "electronics",
+      "source": "energy.stls.store",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Светодиодная LED лента Inspire USB 5V 12W 6000К 3м 180led с датчиком движения",
+      "label": "ru",
+      "category": "electronics",
+      "source": "energy.stls.store",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Моторное масло полусинтетическое YUKO (VUKO) Power Synt 4T 10W-30 5 л (26397)",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Моторное масло полусинтетическое Mobil Ultra 10W-40 4 л (157411)",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Моторное масло синтетическое ZIC X9 5W-40 4 л",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Моторное масло синтетическое Motul Tekma Power X 10W-30 1 л",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Моторное масло синтетическое ZIC X7 5W-30 4 л (162675)",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Моторное масло синтетическое SHELL Helix Ultra 5W-30 4 л (ТОВ-У503994)",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Моторное масло полусинтетическое SHELL Helix HX7 10W-40 4 л (ТОВ-У001541)",
+      "label": "ru",
+      "category": "auto-moto",
+      "source": "epicentrk.ua",
+      "basis": "page-pair",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Обзор моноколеса Airwheel: персональный транспорт будущего",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Обзор умных часов Samsung Gear S",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Samsung Gear VR - обзор очков виртуальной реальности",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Обзор спортивного водонепроницаемого MP3-плеера Sony NWZ-WS613",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Sony SmartBand Talk SWR30 - обзор спортивного браслета",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "CEE 2015 - репортаж с выставки",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Обзор павербанков TP-LINK: TL-PB10400, TL-PB5200 и TL-PB2600",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "FiiO X5-II – обзор портативного Hi-Res проигрывателя",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Обзор мультиварки Vitek VT-4215 BW",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Обзор мультиварки Vitek VT-4209",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Обзор холодильника Samsung RL55TTE 5K1",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "TP-Link HS100 и HS110 — начинаем строить «умный дом»",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Xiaomi Mi Robot Vacuum Cleaner ‒ обзор робота-пылесоса экосистемы умного дома Mijia",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "На вкус и цвет: обзор «умных» лампочек от TP-Link (LB100, LB110, LB120 и LB130)",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Знакомство с гладильной системой Tefal IXEO QT1020",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Air Force Flex 560 — обзор пылесоса-мультистика от Rowenta",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (ITC)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мелкая бытовая техника3",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мелкая бытовая техника2",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Мелкая бытовая техника",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Xiaomi Circle Kitchen | Легким нажатием кнопки...",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Ecovacs Deebot DR98 | Флагман среди уборщиков",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Smanos K1 Smart Home | Умная защита дома",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Elgato Eve Weather | Метеостанция под iOS",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Холодильник Samsung RB37J5010SA обзор",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "3D ручка 3Doodler Create обзор",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Owly Smart Baby Watch Q200 обзор",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Owly Smart Baby Watch | Детские часы с GPS",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Razor Turbo Jetts | Электроролики!",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Безопасные детские наушники BuddyPhones",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com (STLS_STORE)",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Когда сгниет HAVAL H6? Тест-драйв Haval h6",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Haval H2: Китайский Sportage? Тест-драйв Хавейл Н2",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Что за ...?! JETOUR X70. Разбираемся с первым люксовым Chery",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Дождались! Честные обзоры подписчиков. Новый проект на InfoCar.TV",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "КтоНаЧём #1 Тачки подписчиков. Первый этап отбора",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "КтоНаЧём #2 Тачки подписчиков. Первый этап отбора",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "КтоНаЧём #3 Тачки подписчиков. Первый этап отбора",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "КтоНаЧём #4 Тачки подписчиков. Первый этап отбора",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "КтоНаЧём #5 Тачки подписчиков. Первый этап отбора",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "КтоНаЧём #6 Тачки подписчиков. Первый этап отбора",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "КтоНаЧём #7 Тачки подписчиков. Первый этап отбора",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/user/infocartv",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "НА ЧТО СПОСОБЕН Игровой Xiaomi Black Shark 3 !?",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "НАСКОЛЬКО МОЩНЫЙ Redmi Note 9 Pro | КАК ВЫГЛЯДИТ Samsung Galaxy A21",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "ПРОЗРАЧНЫЙ Xiaomi Mi 10 и НОВЫЙ Redmi Note 9 Pro Max",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Xiaomi Mi Mix 2020 - НОВЫЙ ФЛАГМАН!? / Samsung Galaxy M21 - ПРЕДСТАВЛЕН!",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "PS 5 ТЕПЕРЬ НЕ САМАЯ МОЩНАЯ КОНСОЛЬ? - Что показала Sony",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Huawei P40 Pro и Pro+ - ЧТО МЫ ПОЛУЧИЛИ / Xiaomi Mi 6 - Перевыпустят!?",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Xiaomi Mi CC10 Pro / Mi 10S Pro - СУПЕР КАМЕРА НА 144 Мп",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Honor 30 Pro - Увидели раньше анонса / MIUI 12 - Xiaomi и Redmi получат первые!?",
+      "label": "ru",
+      "category": "video",
+      "source": "youtube.com/@allo",
+      "basis": "read",
+      "hiddenAtBaseline": true
+    },
+    {
+      "text": "Органайзер Stanley (1-93-980)",
+      "label": "unclear",
+      "category": "tools",
+      "source": "storgom.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Щуп масла Yamaha YBR125 KOMATCU",
+      "label": "unclear",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Маслонасос TTR 125",
+      "label": "unclear",
+      "category": "auto-moto",
+      "source": "motozilla.com.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Робот Країна Іграшок TechDog (PL-925-06)",
+      "label": "unclear",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Робот-собака DACKEL JUNIOR (88578)",
+      "label": "unclear",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Робот Blue Rocket Robotruck (XT380971)",
+      "label": "unclear",
+      "category": "kids",
+      "source": "bi.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Крем Солярис Доктор Нона NEW 2025 | Solaris Dr. Nona",
+      "label": "unclear",
+      "category": "beauty",
+      "source": "prom.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Head & Shoulders Цитрус 800 мл",
+      "label": "unclear",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Шампунь Head & Shoulders Ментол 800 мл",
+      "label": "unclear",
+      "category": "beauty",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода Krauff Essen 28 см 25-45-240",
+      "label": "unclear",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода Krauff Essen 24 см 25-45-238",
+      "label": "unclear",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода Krauff Essen 20 см 25-45-237",
+      "label": "unclear",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода Tefal Emotion+ 28 см E3350645",
+      "label": "unclear",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода Krauff Essen 26 см 25-45-239",
+      "label": "unclear",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода Tefal 26 см Simple Clean B5670553",
+      "label": "unclear",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода Tefal 24 см Simply Clean B5670453",
+      "label": "unclear",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Сковорода Tefal 28 см Simply Clean B5670653",
+      "label": "unclear",
+      "category": "home",
+      "source": "epicentrk.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор LED VIDEX PREMIUM 30W 5000K 220V Gray (VL-F2-305G)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор Titanum IP65 10W 6000K 220V (TLF106)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "LED прожектор TITANUM 50W 6000K TLF506 220V (TLF506)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор Neo Tools, 2700 люмен, 30Вт, IP65 (99-059)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "LED прожектор VIDEX F2e 100W 5000K (VL-F2e-1005W)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор Titanum IP65 30W 6000K 220V (TLF306)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор Neo Tools (99-055)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор VIDEX F2e 30W 5000K (VL-F2e-305W)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Прожектор Neo Tools, 5400 люмен, 2х30Вт, 220 В, IP65(99-061)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    },
+    {
+      "text": "Кабель Xiaomi Mi Braided USB Type-C 1m Red (SJV4110GL)",
+      "label": "unclear",
+      "category": "electronics",
+      "source": "allo.ua",
+      "basis": "same-in-both",
+      "hiddenAtBaseline": false
+    }
+  ]
+}

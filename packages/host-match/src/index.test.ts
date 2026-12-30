@@ -4,6 +4,7 @@ import {
   isGoogleHost,
   isGoogleSerpHost,
   isYouTubeContentHost,
+  isXHost,
   isYouTubeHost,
 } from './index';
 
@@ -170,4 +171,20 @@ describe('isGoogleSerpHost', () => {
   it.each(['google.com.', 'www.google.com.ua.'])('accepts trailing-dot FQDN %s', (host) => {
     expect(isGoogleSerpHost(host)).toBe(true);
   });
+});
+
+describe('isXHost', () => {
+  it.each(['x.com', 'www.x.com', 'mobile.x.com', 'twitter.com', 'www.twitter.com', 'x.com.'])(
+    'accepts %s',
+    (host) => {
+      expect(isXHost(host)).toBe(true);
+    },
+  );
+
+  it.each(['pro.x.com', 'ads.twitter.com', 'notx.com', 'x.com.evil.com', 'box.com'])(
+    'rejects %s',
+    (host) => {
+      expect(isXHost(host)).toBe(false);
+    },
+  );
 });

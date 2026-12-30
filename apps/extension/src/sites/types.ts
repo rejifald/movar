@@ -11,7 +11,7 @@
 import type { LanguageCode } from '@movar/lang-detect';
 
 /** Lazy page-content model chunk, emitted per site that has an extractor. */
-export type ModelChunk = 'models/google.js' | 'models/youtube.js';
+export type ModelChunk = 'models/google.js' | 'models/youtube.js' | 'models/x.js';
 
 /** Values map: canonical ISO code → the string this site expects in URLs/storage. */
 export type LangValues = Partial<Record<LanguageCode, string>>;
@@ -180,6 +180,9 @@ export interface LocaleParamRule {
 export interface SiteModel {
   chunk: ModelChunk;
   matches: (host: string) => boolean;
+  /** This model's nodes are `curtainOnly`, so the curtain chunk has to be
+   *  loaded even when the user's conceal mode is 'hide'. */
+  curtainOnly?: boolean;
 }
 
 /** Encoded value a strategy should write for the given language. */

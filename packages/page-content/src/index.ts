@@ -5,7 +5,7 @@
  * settings.
  *
  * Consumers import deep subpaths (`@movar/page-content/google`,
- * `/youtube`, …) via the wildcard export to activate self-registering
+ * `/youtube`, `/x`, …) via the wildcard export to activate self-registering
  * extractors; this barrel mirrors the public surface for shared types and
  * registry utilities.
  */
@@ -33,3 +33,4 @@ export { registerExtractor, lookupExtractor, buildModelForHost } from './registr
 
 export { GOOGLE_EXTRACTOR } from './google';
 export { YOUTUBE_EXTRACTOR } from './youtube';
+export { X_EXTRACTOR } from './x';

@@ -100,8 +100,7 @@ export const GOOGLE_REQUEST_DOMAINS: readonly string[] = /* @__PURE__ */ (() =>
 /** True when `host` is youtube.com or any subdomain (www., m., …). A single
  *  trailing `.` (FQDN form, e.g. `youtube.com.`) is stripped before matching. */
 export function isYouTubeHost(host: string): boolean {
-  const h = stripTrailingDot(host);
-  return h === 'youtube.com' || h.endsWith('.youtube.com');
+  return /(^|\.)youtube\.com\.?$/.test(host);
 }
 
 /**
@@ -120,8 +119,8 @@ export function isYouTubeHost(host: string): boolean {
  * vetted the host. Only chunk PROVISIONING (the model descriptor) narrows.
  */
 export function isYouTubeContentHost(host: string): boolean {
-  const h = stripTrailingDot(host);
-  return h === 'youtube.com' || h === 'www.youtube.com' || h === 'm.youtube.com';
+  // A pattern rather than three comparisons: bytes in the content script.
+  return /^(www\.|m\.)?youtube\.com\.?$/.test(host);
 }
 
 /**
@@ -140,4 +139,12 @@ export function isYouTubeContentHost(host: string): boolean {
 export function isGoogleSerpHost(host: string): boolean {
   const h = stripTrailingDot(host).replace(/^www\./, '');
   return h.startsWith('google.') && GOOGLE_PUBLIC_SUFFIXES.has(h.slice('google.'.length));
+}
+
+/** True for the hosts serving the X frontend the `@movar/page-content` X model
+ *  parses: x.com / twitter.com, bare, `www.` or `mobile.` (a single trailing FQDN
+ *  `.` allowed). `pro.x.com` and the other subdomains are different products.
+ *  A pattern rather than a list: it rides in the size-budgeted content script. */
+export function isXHost(host: string): boolean {
+  return /^(www\.|mobile\.)?(x|twitter)\.com\.?$/.test(host);
 }

@@ -13,6 +13,7 @@ captures are what catch sample-contamination and selector-rot bugs.
 fixtures/
   google-serp/      Google SERP captures        → GOOGLE_EXTRACTOR + classifyBySnippet
   youtube/          YouTube results/feed pages   → YOUTUBE_EXTRACTOR + classifyBySnippet
+  x/                X posts, RECONSTRUCTED     → X_EXTRACTOR + the whole text gate (blockedTextLanguage)
   pickers/          Language-picker captures     → @movar/lang-pickers classification
   redirect-sites/   bing / ddg / electrica-shop  → getRuleForHost (+ picker for electrica)
   challenge/        Cloudflare challenge page           → isCloudflareChallenge (leave the page alone)
@@ -38,6 +39,10 @@ so its tsconfig carries no node types):
   over `challenge/`.
 - `apps/extension/src/lib/bosch-regression.test.ts` — the bosch picker
   regression, repointed here.
+
+The `x/` fixtures are the exception to "real saved pages": they are written by
+hand in the markup a dated survey recorded, with invented names, handles and post
+text, so that no real user's post is stored. Each file says so in its header.
 
 ## Provenance & licensing
 

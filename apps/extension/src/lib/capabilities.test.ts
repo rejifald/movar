@@ -37,6 +37,20 @@ describe('resolveNeeds', () => {
     });
   });
 
+  it('loads the curtain UI on a curtain-only site even in hide mode', () => {
+    expect(
+      resolveNeeds('x.com', {
+        ...defaultSettings,
+        contentModification: true,
+        concealMode: 'hide',
+      }),
+    ).toEqual({
+      conceal: 'features/conceal.js',
+      model: 'models/x.js',
+      presenter: 'features/curtain-ui.js',
+    });
+  });
+
   // Model scope ≠ redirect scope (#372): music.youtube.com is a real YouTube
   // host, but a frontend the extractor cannot parse — it gets conceal (picker
   // filtering still applies) yet must never provision the model chunk.

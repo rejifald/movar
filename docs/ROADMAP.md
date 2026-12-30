@@ -141,7 +141,7 @@ Upgrade `apps/diagnostics` from generic text sampling to running the product's
 per-item language verdict.
 
 A note on "page structure": Movar doesn't classify arbitrary structure — it runs
-per-host extractors (currently **Google SERP + YouTube**,
+per-host extractors (currently **Google SERP, YouTube, X**,
 `apps/extension/src/lib/page-content/`) that emit typed `ContentNode` cards. This
 view surfaces exactly that — which extractor matched, each card's `CardKind`, its
 sampled text, the `SnippetVerdict` (language, rung, margin), and whether the
@@ -202,7 +202,7 @@ there's real card-scoped observation data. Full design: [#58](https://github.com
 - **Belarusian (be→uk), then multi-language separability.** Reuses the existing
   blocking; the constraint is linguistic separability, not politics. Belarusian
   is the natural first addition; the diagnostics candidate set already hints `be`.
-- **More site extractors** — broaden card-scoped coverage beyond Google/YouTube.
+- **More site extractors** — broaden card-scoped coverage beyond Google/YouTube/X.
 - **macOS direct-download** — a notarized, Developer-ID-signed DMG (the worktree
   already scaffolds `exportOptions/developer-id.plist`).
 

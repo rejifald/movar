@@ -62,6 +62,27 @@ export interface ContentNode {
    *  doesn't recognize is simply not carried, leaving the node to the text
    *  pipeline. See {@link DeclaredLangNode} for how these nodes are decided. */
   declaredLang?: LanguageCode;
+  /** The platform's own guess at this node's language (X's `lang`), often wrong
+   *  on short text. A clue, never a verdict: it can only stand in for the margin
+   *  a text verdict in that same language lacks. Never fold it into
+   *  {@link declaredLang}, which lets the label decide on weak text. */
+  langHint?: LanguageCode;
+  /** The language the platform says it machine-translated this node from. The
+   *  visible text is in another language, and the node counts as this one:
+   *  Movar blocks, never translates. */
+  translatedFrom?: LanguageCode;
+  /** Stable identity of the content, for a feed that rebuilds its elements: a
+   *  card the user chose to show stays shown under this key for the life of the
+   *  document. Without it the choice lives on the element alone. */
+  revealKey?: string;
+  /** Conceal with a curtain even when the user chose 'hide': collapsing a card
+   *  makes this feed load more to replace it. Set it together with the site
+   *  descriptor's `curtainOnly`, which is what provisions the curtain chunk. */
+  curtainOnly?: boolean;
+  /** The card that visually contains this one (a quoted post's outer post).
+   *  While that card is concealed or shown by the user, this one needs no
+   *  judgment of its own. */
+  within?: HTMLElement;
 }
 
 /**

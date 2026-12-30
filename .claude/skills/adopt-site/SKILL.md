@@ -89,7 +89,7 @@ Goal: the site itself serves the target language.
 
 Graduate to Phase 2 only when the correctly-switched site still shows
 blocked-language **content items**: search results, feeds, recommendations,
-user-generated content (Google and YouTube are the two residents today). A
+user-generated content (Google, YouTube and X are the residents today). A
 site that fully re-renders in the chosen language stops at Phase 1 — a
 Phase-2 model is a budgeted content-script chunk plus a corpus and a standing
 maintenance surface; it must earn that cost.

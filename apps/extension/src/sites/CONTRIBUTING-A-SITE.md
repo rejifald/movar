@@ -155,7 +155,7 @@ would re-run), so `enforce` would be wrong here.
    per-engine tests.
 4. **For an extractable site only** (page-content content-filter layer): also
    export a `model` descriptor and add a lazy `model.ts` chunk — see
-   `./google/` and `./youtube/`. Most redirect-only rules do not need this.
+   `./google/`, `./youtube/` and `./x/`. Most redirect-only rules do not need this.
 
 ## Risks: read before you PR
 

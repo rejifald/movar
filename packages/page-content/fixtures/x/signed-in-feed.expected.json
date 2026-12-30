@@ -1,0 +1,62 @@
+{
+  "extractor": "x",
+  "roster": ["uk", "ru"],
+  "shape": {
+    "description": "Reconstructed signed-in X timeline",
+    "selectors": {
+      "article[data-testid='tweet']": 7,
+      "[data-testid='tweetText']": 8,
+      "article div[role='link'][tabindex='0']": 1
+    }
+  },
+  "nodes": [
+    {
+      "selector": "[data-fixture-id='short-uk-labelled-ru']",
+      "note": "contrary text verdict beats the hint",
+      "verdict": "keep",
+      "fromLang": "uk"
+    },
+    {
+      "selector": "[data-fixture-id='unknown-labelled-ru']",
+      "note": "a hint never turns unknown into a hide",
+      "verdict": "keep",
+      "fromLang": "unknown"
+    },
+    {
+      "selector": "[data-fixture-id='belarusian-labelled-ru']",
+      "note": "Belarusian under a ru label",
+      "verdict": "keep",
+      "fromLang": "unknown"
+    },
+    {
+      "selector": "[data-fixture-id='weak-ru-labelled-ru']",
+      "note": "the hint stands in for the missing margin",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='clear-ru-labelled-uk']",
+      "note": "a contrary hint never rescues",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='translated']",
+      "note": "translated from Russian",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='uk-quoting-ru']",
+      "note": "outer post keeps its own verdict",
+      "verdict": "keep",
+      "fromLang": "uk"
+    },
+    {
+      "selector": "[data-fixture-id='quote-ru']",
+      "note": "only the quote is covered",
+      "verdict": "hide",
+      "fromLang": "ru"
+    }
+  ]
+}

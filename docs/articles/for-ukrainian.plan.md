@@ -774,14 +774,17 @@ worth listing.
 
 ### Ігри
 
-| Project                                     | Note                                                                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Шлякбитраф / SBT Localization               | Since 2012, 14th anniversary; 2025 releases incl. S.T.A.L.K.E.R. 2, Kingdom Come 2. Marked **active** in КУЛІ                        |
-| КУЛІ — каталог української локалізації ігор | By UnlocTeam; 3,314 official + 82 semi-official + 985 unofficial localisations                                                       |
-| UnlocTeam                                   | Studio behind Cyberpunk 2077, Silent Hill 2 and КУЛІ. Own site 403s automated fetch; **active** per КУЛІ                             |
-| Traductores Sin Fronteras (TSF)             | Classic games with Ukrainian voiceover; involves volunteers and voice studios                                                        |
-| Ігровий пристанок                           | Shows which games in a library have Ukrainian localisation, using КУЛІ, Steam and GOG data; spreading localisation is its stated aim |
-| Екзордіум                                   | Volunteer localisation team, active per КУЛІ                                                                                         |
+| Project                                     | Note                                                                                                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Шлякбитраф / SBT Localization               | Since 2012, 14th anniversary; 2025 releases incl. S.T.A.L.K.E.R. 2, Kingdom Come 2. Marked **active** in КУЛІ                                  |
+| КУЛІ — каталог української локалізації ігор | By UnlocTeam; 3,314 official + 82 semi-official + 985 unofficial localisations                                                                 |
+| UnlocTeam                                   | Studio behind Cyberpunk 2077, Silent Hill 2 and КУЛІ. Own site 403s automated fetch; **active** per КУЛІ                                       |
+| Traductores Sin Fronteras (TSF)             | Classic games with Ukrainian voiceover; involves volunteers and voice studios                                                                  |
+| Ігровий пристанок                           | Shows which games in a library have Ukrainian localisation, using КУЛІ, Steam and GOG data; spreading localisation is its stated aim           |
+| LOCult                                      | Team since 2023, fan and official work. No shared game copies found in its public posts, 2026-12-30                                            |
+| Муркотливі Перекладачі                      | Team since 2024, fan and official work. No shared game copies found in its public posts, 2026-12-30                                            |
+| Little Bit                                  | Fan translations; co-creators of LBK Launcher. Its own releases are patches; it has reposted another team's game archives. Verified 2026-12-30 |
+| Екзордіум                                   | Volunteer localisation team, active per КУЛІ                                                                                                   |
 
 This sphere **links to КУЛІ rather than reproducing it**. КУЛІ already catalogues
 every team with an active/inactive marker and is maintained by people closer to

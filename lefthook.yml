@@ -1,6 +1,10 @@
 # Every command that reaches Nx sets `NX_DAEMON: 'false'`: a daemon started
 # inside a hook can overwrite the git index (docs/pitfalls.md).
 # `scripts/check-hook-nx-daemon.mts` fails `pnpm test:scripts` without it.
+# `lefthook run` would otherwise reinstall the shared hooks from whichever tree
+# it runs in. Only the root `prepare` installs them (docs/pitfalls.md §19).
+no_auto_install: true
+
 pre-commit:
   parallel: false
   commands:

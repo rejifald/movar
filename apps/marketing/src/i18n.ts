@@ -692,9 +692,6 @@ export interface ForUkrainianStrings {
   orderingNote: string;
   /** Headings for the seven spheres, keyed by the ids in lib/for-ukrainian. */
   spheres: Record<Sphere, string>;
-  /** How a project is funded, so a reader knows before clicking whether a
-   *  listed course or tool costs money. */
-  funding: Record<'volunteer' | 'non-profit' | 'commercial' | 'mixed', string>;
   /** Client-side search over entry names and summaries. */
   search: {
     placeholder: string;
@@ -866,12 +863,6 @@ const en: Strings = {
       media: 'Media',
       typography: 'Typography',
       technology: 'Technology',
-    },
-    funding: {
-      volunteer: 'Volunteer-run',
-      'non-profit': 'Non-profit',
-      commercial: 'Commercial',
-      mixed: 'Mixed',
     },
     search: {
       placeholder: 'Search by name or description',
@@ -1757,12 +1748,6 @@ const uk: Strings = {
       media: 'Медіа',
       typography: 'Типографіка',
       technology: 'Технології',
-    },
-    funding: {
-      volunteer: 'Волонтерський',
-      'non-profit': 'Неприбутковий',
-      commercial: 'Комерційний',
-      mixed: 'Змішаний',
     },
     search: {
       placeholder: 'Шукати за назвою або описом',

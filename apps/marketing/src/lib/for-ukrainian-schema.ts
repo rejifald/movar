@@ -55,9 +55,6 @@ export function projectSchema<I extends z.ZodTypeAny>(image: () => I) {
         /** Set when the project displays the badge. Never a listing condition,
          *  never a sort key, never a visual tier. */
         badge: z.boolean().default(false),
-        /** Shown plainly: a reader deserves to know when a listed course or tool
-         *  costs money before they click. */
-        funding: z.enum(['volunteer', 'non-profit', 'commercial', 'mixed']),
         /** True when the entry names a person rather than a project or org. */
         person: z.boolean().default(false),
         /** Consent to be named, with the date and channel it was given on. */

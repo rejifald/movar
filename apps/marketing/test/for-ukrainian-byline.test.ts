@@ -1,7 +1,7 @@
 /**
  * Renders the real `ForUkrainian.astro` through Astro's container API against a
  * test-only collection, to pin the address line's three states — no mark
- * (globe), a square mark, a wordmark — and the funding label as plain text.
+ * (globe), a square mark, a wordmark.
  *
  * Why a fixture here and not an entry in `src/content/projects`: no real entry
  * carries a mark yet, and a fake one in production content would ship to
@@ -22,7 +22,7 @@ const base = {
 const fixtureEntries = [
   {
     id: 'globe',
-    data: { ...base, name: 'Аглобус', url: 'https://www.globe.example/', funding: 'volunteer' },
+    data: { ...base, name: 'Аглобус', url: 'https://www.globe.example/' },
   },
   {
     id: 'square',
@@ -30,7 +30,6 @@ const fixtureEntries = [
       ...base,
       name: 'Бквадрат',
       url: 'https://square.example/',
-      funding: 'commercial',
       mark: { src: '/_astro/square.svg', width: 24, height: 24, format: 'svg' },
       markConsent: { date: new Date('2026-11-12'), channel: 'email' },
     },
@@ -41,7 +40,6 @@ const fixtureEntries = [
       ...base,
       name: 'Вслово',
       url: 'https://a-rather-long-host.wordmark.example/',
-      funding: 'mixed',
       mark: { src: '/_astro/wordmark.svg', width: 120, height: 32, format: 'svg' },
       markConsent: { date: new Date('2026-11-12'), channel: 'email' },
     },
@@ -123,15 +121,5 @@ describe('«Для української» card — address line', () => {
     expect(line).toMatch(
       /<span aria-hidden="true" class="shrink-0">\s*·\s*<\/span>\s*<span class="min-w-0 truncate">/,
     );
-  });
-});
-
-describe('«Для української» card — funding label', () => {
-  it('is plain faint text, not a chip', () => {
-    const card = cards.get('square.example') ?? '';
-    const label = /<p class="([^"]*)">\s*Комерційний\s*<\/p>/.exec(card);
-    expect(label?.[1]).toContain('text-ink-faint');
-    expect(label?.[1]).toContain('pt-1');
-    expect(label?.[1]).not.toMatch(/\b(border|rounded-md|bg-surface-2)\b/);
   });
 });

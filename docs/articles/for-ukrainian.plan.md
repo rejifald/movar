@@ -49,9 +49,11 @@ anywhere else, and it is the only claim the launch article needs to make. The
 directory is not a Movar feature and does not mention what Movar can do for a
 listed project. It is a gift.
 
-**Goal (locked 2026-08-14):** promote Ukrainian content by promoting the
-initiatives that produce it. Not SEO, not lead generation. Every design
-decision below resolves in favour of that goal when it conflicts with reach.
+**Goal (restated by the owner 2026-12-30):** promote the Ukrainian language by
+promoting the initiatives that popularise it — ones that declare that aim, or
+that do it in fact. Being in Ukrainian is not enough on its own. Not SEO, not
+lead generation. Every design decision below resolves in favour of that goal
+when it conflicts with reach.
 
 ## Decisions locked (2026-08-14)
 
@@ -430,9 +432,6 @@ const projects = defineCollection({
     lastVerified: z.coerce.date(),
     /** Set when the project displays the badge. Never a listing condition. */
     badge: z.boolean().default(false),
-    /** Free-form, e.g. 'volunteer', 'non-profit', 'commercial'. Shown plainly:
-     *  a reader deserves to know when a listed course costs money. */
-    funding: z.enum(['volunteer', 'non-profit', 'commercial', 'mixed']),
     /** Required for entries naming an individual, forbidden otherwise — the
      *  refinement below makes the schema itself the enforcement point, so an
      *  individual cannot be listed by forgetting a field. */
@@ -453,6 +452,13 @@ text is data, not chrome. Chrome copy — headings, the criteria page, the
 disclaimer, the submission call — goes in
 [`i18n.ts`](../../apps/marketing/src/i18n.ts) under the existing parity
 contract.
+
+**No funding field** (removed by the owner, 2026-12-30). Cards used to carry a
+label — volunteer, non-profit, commercial or mixed — so that a reader would know
+before clicking that a course or tool costs money. It did not say that: "Mixed"
+stood on six cards and explained nothing, and Шлякбитраф was labelled
+volunteer when it does commercial work. Where the price matters to a reader, the
+summary says so in words (OnlineCorrector).
 
 ## Bilingual consequences
 
@@ -768,13 +774,14 @@ worth listing.
 
 ### Ігри
 
-| Project                                     | Note                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Шлякбитраф / SBT Localization               | Since 2012, 14th anniversary; 2025 releases incl. S.T.A.L.K.E.R. 2, Kingdom Come 2. Marked **active** in КУЛІ |
-| КУЛІ — каталог української локалізації ігор | By UnlocTeam; 3,314 official + 82 semi-official + 985 unofficial localisations                                |
-| UnlocTeam                                   | Studio behind Cyberpunk 2077, Silent Hill 2 and КУЛІ. Own site 403s automated fetch; **active** per КУЛІ      |
-| Traductores Sin Fronteras (TSF)             | Classic games with Ukrainian voiceover; involves volunteers and voice studios                                 |
-| Екзордіум                                   | Volunteer localisation team, active per КУЛІ                                                                  |
+| Project                                     | Note                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Шлякбитраф / SBT Localization               | Since 2012, 14th anniversary; 2025 releases incl. S.T.A.L.K.E.R. 2, Kingdom Come 2. Marked **active** in КУЛІ                        |
+| КУЛІ — каталог української локалізації ігор | By UnlocTeam; 3,314 official + 82 semi-official + 985 unofficial localisations                                                       |
+| UnlocTeam                                   | Studio behind Cyberpunk 2077, Silent Hill 2 and КУЛІ. Own site 403s automated fetch; **active** per КУЛІ                             |
+| Traductores Sin Fronteras (TSF)             | Classic games with Ukrainian voiceover; involves volunteers and voice studios                                                        |
+| Ігровий пристанок                           | Shows which games in a library have Ukrainian localisation, using КУЛІ, Steam and GOG data; spreading localisation is its stated aim |
+| Екзордіум                                   | Volunteer localisation team, active per КУЛІ                                                                                         |
 
 This sphere **links to КУЛІ rather than reproducing it**. КУЛІ already catalogues
 every team with an active/inactive marker and is maintained by people closer to
@@ -795,7 +802,7 @@ list the majors and point at the index.
 | Словотвір                   | 15,000+ borrowings, 99,400+ proposed Ukrainian equivalents, community-voted                                                                                       |
 | Горох (goroh.pp.ua)         | 11 dictionary sections incl. a 260M-word frequency corpus; free with optional ad-free tier                                                                        |
 | r2u.org.ua / e2u.org.ua     | 463,176 entries; new dictionary added 05.07.2026. Compilers: Rysin, Starko, Marchenko, Telemko                                                                    |
-| OnlineCorrector             | Freemium corrector (Google Docs / Word add-on). **`funding: commercial`** — the free tier is limited                                                              |
+| OnlineCorrector             | Freemium corrector (Google Docs / Word add-on). The free tier is limited; the summary says so                                                                     |
 | Друкарня (drukarnia.com.ua) | Publishing platform that blocks Russian-language posts by design, explicitly to displace Russian content from Google — the closest sibling to Movar's own mission |
 
 ### Книжки та знання
@@ -814,6 +821,7 @@ list the majors and point at the index.
 | Куншт            | Ukrainian popular-science media, free, article dated 12.08.2026. Founded because Ukrainian-language science publishing did not exist                                                                 |
 | Локальна історія | History platform and magazine, Lviv; issue #5/2026. Mixed free/paid                                                                                                                                  |
 | Маніфест         | Community and catalogue of ~12,200 Ukrainian-language YouTube channels; own stated goal «поширювати україномовний контент і спонукати до його створення»; donations and Patreon. Verified 2026-08-20 |
+| PlayUA           | Online outlet on games, film, comics and tech; "17+ years of Ukrainian-language content" in its own words. Verified 2026-12-30                                                                       |
 
 ### Типографіка
 

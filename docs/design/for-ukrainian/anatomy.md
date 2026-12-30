@@ -30,7 +30,8 @@ approximate values. Only the address line and the funding label are new design.
   _Why:_ the plan doc's invariant is that no card can grow a cell for a favourite. A mark at
   metadata weight, in one ink, in a slot every card already has, reads as attribution (a
   byline), not as identity or promotion.
-- **Funding label as plain text (option Б).** Same place and words as today's chip
+- **Funding label as plain text (option Б).** _Superseded 2026-12-30: the owner removed the label
+  altogether; see "No funding field" in the plan. The reference images still show it._ Same place and words as today's chip
   (`t.funding[...]`), minus the border, fill and radius, in `text-ink-faint`. The information
   stays: the schema says "a reader deserves to know when a listed course costs money before
   they click". The chip was the card's only box and, after the mark, the heaviest element.
@@ -127,7 +128,7 @@ text-xs`; Globe → `iconSize.sm`.
   neither passes. Rendering: verify square + wordmark + none with a **test-only** fixture (Astro
   container API or a dedicated e2e fixture route) — never a fake entry in production content.
 
-### Funding label (extend)
+### Funding label (extend) — removed 2026-12-30
 
 - Replace the chip `<span class={fundingTag}>` with
   `<p class="pt-1 font-mono text-ui-xs font-semibold uppercase tracking-label text-ink-faint">`

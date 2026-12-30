@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { classifyBySnippet, getProfiles } from '@movar/lang-detect';
 import type { LanguageCode, SnippetVerdict } from '@movar/lang-detect';
 import { francRung3Resolver } from '@movar/lang-detect/franc';
@@ -24,10 +24,9 @@ function oneNodeModel(text: string): PageContentModel {
 /** Whether the gate hides a card on `verdict`, stated outright so that each bar
  *  is tested by itself. */
 async function hidesOn(verdict: Partial<SnippetVerdict>): Promise<boolean> {
-  // eslint-disable-next-line @typescript-eslint/require-await -- a fixed verdict behind the async SnippetClassifier contract; nothing to await
-  const classify: SnippetClassifier = async () => [
-    { language: 'ru', margin: 1, rung: 1, discriminating: true, ...verdict },
-  ];
+  const classify = vi
+    .fn<SnippetClassifier>()
+    .mockResolvedValue([{ language: 'ru', margin: 1, rung: 1, discriminating: true, ...verdict }]);
   const hits = await applyContentFilter(oneNodeModel('Лампа'), {
     candidateCodes: FILTER_LANGS,
     enabled: new Set(['uk', 'en']),

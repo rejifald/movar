@@ -62,7 +62,6 @@ const HIDDEN_SINCE_BASELINE: ReadonlySet<string> = new Set([
   'Шуба куртка женская т. шоколад из натурального полированного мутона Автоледи р. 44 T-LUX',
   'Шуба из натурального меха норки с капюшоном, длина 100 см. Цвет мокко',
   'Belov Крем для лица для сухой кожи с конским жиром Horse oil Moods 70 гр — Крем, Таиланд',
-  'Шампунь Head & Shoulders Основной уход 800 мл',
   'Евро комплект постельного белья Бязь 200x220 Н0179',
   'Евро комплект постельного белья Бязь 200x220 Н0094',
   'Samsung Gear VR - обзор очков виртуальной реальности',
@@ -115,7 +114,7 @@ describe('real titles — the ship gate, against 1.11.0', () => {
   });
 
   it('hides more Russian titles', () => {
-    expect(labelled('ru').filter((title) => hiddenToday(title))).toHaveLength(170);
+    expect(labelled('ru').filter((title) => hiddenToday(title))).toHaveLength(169);
     expect(hiddenAtBaseline('ru')).toHaveLength(150);
   });
 

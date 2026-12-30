@@ -53,7 +53,7 @@ const SAMPLES: readonly { label: string; text: string; expectLang: string }[] = 
   // in this roster, so only an ending neither shares can prove anything.
   { label: 'ru word endings', text: 'Мощность, влажность', expectLang: 'ru' },
   // Rung 2c — two curated words neither Bulgarian nor Belarusian has.
-  { label: 'ru curated words', text: 'Чехол, коврик', expectLang: 'ru' },
+  { label: 'ru curated words', text: 'Чехол, кошелек', expectLang: 'ru' },
   // Latin → lone candidate (en) by script alone.
   { label: 'en (Latin, lone candidate)', text: 'The quick brown fox', expectLang: 'en' },
   // bg — ъ-as-vowel density in longer text.

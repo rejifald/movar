@@ -24,15 +24,19 @@ summary: Russian titles without a marker letter (ы, э, ъ, ё) often stay visi
 - **No card in the saved page fixtures changes.** One Russian question in a unit test does, «Для чего
   нужно реле напряжения?»: only franc recognised it.
 - **Release 2 (words) is implemented.** `langtell` cleaned its Ukrainian frequent list (105 of 377
-  entries were Russian words or fragments) and reads 1,099 Russian words beside the endings, behind the
-  same option ([rejifald/langtell#47](https://github.com/rejifald/langtell/pull/47)). No form of the
+  entries were Russian words or fragments) and reads 982 Russian words beside the endings, behind the
+  same option ([rejifald/langtell#47](https://github.com/rejifald/langtell/pull/47), released in 0.9.0). No form of the
   Ukrainian dictionary reads as one of them, also when it is typed without its apostrophe.
 - **How the words were chosen:** by theme, guided by about 8,400 Russian product titles collected for
-  it from Ukrainian shops that are not in the title set below. The set was run once, after the list was
-  final. «линия» and other words that mostly name a brand or a character were left out by hand, so an
-  unquoted «Крем Чистая линия» stays at one piece.
+  it from Ukrainian shops that are not in the title set below. No word was added or removed because of
+  that set.
+- **The word list is a glossary (owner, 2026-12-30).** It states only whether a word belongs to
+  Russian alone, and knows nothing of brands or context. A word Ukrainian has too stays out, even with another
+  meaning or only as an old form («корзина», «огорода»). So does known surzhyk («упаковка», «коврик»,
+  «заказ»); see [Out of scope](#out-of-scope). A word that is Russian only goes in, also when brands use
+  it («здоровье», «линия»). The rule took out 123 words and added six.
 - **The ship gate for release 2, against 1.11.0** on the same titles: no Ukrainian title is newly
-  hidden, and hidden Russian titles go from 150 to 170 (156 after release 1). «Набор для разборки
+  hidden, and hidden Russian titles go from 150 to 169 (156 after release 1). «Набор для разборки
   мотоциклетной цепи 13ед.» is hidden, and so is the question release 1 had shown again. On another
   8,236 titles from Ukrainian shop pages, the 21 hidden ones are all Russian titles left on those pages.
 
@@ -232,8 +236,8 @@ Two places do not follow by themselves:
 - **Wrong hides by franc end** for Ukrainian titles with no Russian ending or word.
 - **Some Russian titles become visible again:** those only franc recognised. Decision 5 has them
   counted first.
-- **Unquoted Russian brands remain a risk.** «Крем Чистая линия» without quotation marks can still
-  give two pieces.
+- **Unquoted Russian brands remain a risk.** «Крем Чистая линия» without quotation marks gives
+  two pieces since release 2 and is hidden.
 - **Some titles cannot be decided.** «Кабель для зарядки телефона» is spelled the same in both
   languages and stays visible.
 - **Bulgarian and Belarusian are more exposed for default users.** Neither is a candidate by default,
@@ -259,6 +263,16 @@ Two places do not follow by themselves:
 
 ## Out of scope
 
+- **Surzhyk as a layer of its own.** Surzhyk is Russian vocabulary inside Ukrainian speech, so a
+  surzhyk word does not say which of the two languages a title is in, and it is neither a Russian piece
+  nor a Ukrainian one. A separate layer could recognise it later. What is known so far:
+  - _It occurs in Ukrainian titles._ Of the 8,236 titles from Ukrainian shop pages, 40 have one of the
+    words left out, and 35 of those also have a Ukrainian letter («Прищепки 8 шт … світло-зелений»).
+  - _What leaving it out costs._ Of 8,434 Russian shop titles, 449 have such a word. 166 of them have no
+    letter that decides and stay visible.
+  - _The limit any such layer must keep:_ surzhyk alone never hides a card, since that would hide
+    Ukrainian speakers. At most it could support a Russian piece that is already there, in a title with
+    no Ukrainian evidence, and it would need its own labelled titles to prove that.
 - A Russian title with `ъ` read as Bulgarian when the user has added Bulgarian («Съемник цепи…»).
   The cause is thin Bulgarian data:
   [rejifald/langtell#42](https://github.com/rejifald/langtell/issues/42).

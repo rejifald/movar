@@ -326,6 +326,8 @@ describe('applyContentFilter — curated evidence (docs/markerless-russian-title
     'Лампа настольная светодиодная',
     // One ending; the curated words «набор» and «цепи» decide it.
     'Набор для разборки мотоциклетной цепи 13ед.',
+    // The accepted cost: an unquoted Russian brand hides a Ukrainian product.
+    'Крем Чистая линия',
   ])('hides «%s»', async (text) => {
     expect(await runFilter(oneNodeModel(text), ['ru'])).toHaveLength(1);
   });
@@ -334,8 +336,6 @@ describe('applyContentFilter — curated evidence (docs/markerless-russian-title
     // franc alone put this Ukrainian title over its bar.
     ['a Ukrainian title only franc calls Russian', 'Лампа настольна для школяра'],
     ['a quoted Russian brand', 'Крем "Чистая вечерняя линия"'],
-    // Unquoted: one ending. «линия» is not a curated word because of this brand.
-    ['an unquoted Russian brand with one ending', 'Крем Чистая линия'],
     ['a Russian title with one curated word', 'Набор для бара'],
   ])('keeps %s', async (_case, text) => {
     expect(await runFilter(oneNodeModel(text), ['ru'])).toHaveLength(0);

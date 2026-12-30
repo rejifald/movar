@@ -27,6 +27,11 @@ describe('buildDeclaredClassifier', () => {
     );
   });
 
+  it('reads curated endings too: the option reaches the declared path', () => {
+    // No marker letter, no listed word: only rung 2c can overrule the label.
+    expect(fuse('Сумка женская кожаная', 'uk').language).toBe('ru');
+  });
+
   it('brands its result as a fused verdict with a positive confidence', () => {
     const verdict = fuse('', 'ru');
     expect(isFusedVerdict(verdict)).toBe(true);

@@ -511,12 +511,18 @@ export interface ContentFilterOptions {
  *  docs/per-snippet-language-detection.md). */
 /** Rung 3 (franc) minimum score-gap needed to commit a hide. Calibrated
  *  against distinctive-free residual titles: genuinely-Russian ones franc-rank
- *  ru at ~0.24–0.45, while Ukrainian almost always trips rung 1/2a; 0.22
- *  catches the ru residual without an observed uk over-hide. */
+ *  ru at ~0.24–0.45, while Ukrainian almost always trips rung 1/2a. Not enough
+ *  by itself: see {@link FRANC_MIN_HIDE_PIECES}. */
 const FRANC_MIN_HIDE_MARGIN = 0.22;
 
 /** Rung identifier for the franc (character-trigram) classifier. */
 const FRANC_RUNG = 3;
+
+/** Curated pieces (rung 2c's net lead) a franc verdict needs behind it to commit
+ *  a hide. franc alone put a Ukrainian title over its bar, so it only confirms
+ *  what a Russian word ending already says: docs/markerless-russian-titles.md,
+ *  decision 5. */
+const FRANC_MIN_HIDE_PIECES = 1;
 
 function minHideMargin(rung: SnippetVerdict['rung']): number {
   switch (rung) {
@@ -524,6 +530,7 @@ function minHideMargin(rung: SnippetVerdict['rung']): number {
     case '2a': {
       return 1;
     }
+    case '2c':
     case '2b': {
       return 2;
     }
@@ -535,6 +542,13 @@ function minHideMargin(rung: SnippetVerdict['rung']): number {
       return Number.POSITIVE_INFINITY;
     }
   }
+}
+
+/** Whether a text verdict is strong enough to hide on: its rung's lead, and for
+ *  franc a curated piece as well. */
+function clearsHideBar({ rung, margin, pieces = 0 }: SnippetVerdict): boolean {
+  if (rung === FRANC_RUNG && pieces < FRANC_MIN_HIDE_PIECES) return false;
+  return margin >= minHideMargin(rung);
 }
 
 /** One card queued for the classifier: the node to conceal, the wire item (its
@@ -660,9 +674,7 @@ function concealIfBlocked(
   // closed-set classifier already guarantees its candidate clause. Stating the
   // rule once, for both, is what stops the next verdict source from arriving
   // without it — the fused path was exactly that source.
-  const blocked =
-    concealsLanguage(verdict.language, enabled, candidates) &&
-    verdict.margin >= minHideMargin(verdict.rung);
+  const blocked = concealsLanguage(verdict.language, enabled, candidates) && clearsHideBar(verdict);
   settleCard(node, blocked ? verdict.language : null, hits, opts);
 }
 

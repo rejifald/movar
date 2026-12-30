@@ -541,7 +541,7 @@ describe('the head-string rung gate', () => {
   };
 
   it('accepts a distinctive-signal rung', () => {
-    for (const rung of [1, '2a', '2b'] as const) {
+    for (const rung of [1, '2a', '2c', '2b'] as const) {
       const classified = classifyHeadTexts(() => verdictAtRung(rung), [TITLE_SAMPLE]);
       expect(classified).toHaveLength(1);
     }

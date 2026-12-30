@@ -271,7 +271,11 @@ text is easy to mis-attribute (see
   Rung 2a.
 - <a id="word-endings"></a>**Word endings** — Endings one language in the candidate set
   uses and no other does (`-ая`, `-ость` for Russian against Ukrainian), read on words of
-  four letters or more outside quotations. Rung 2c, which answers only on two of them.
+  four letters or more outside quotations. Rung 2c, together with the curated words.
+- <a id="curated-words"></a>**Curated words** — Hand-picked words of product and video
+  titles that Russian has and Ukrainian does not (`набор`, `чехол`), each checked against a
+  Ukrainian dictionary in `langtell`. Rung 2c, which answers only on a lead of two
+  [pieces](#piece).
 - <a id="piece"></a>**Piece** — One word that rung 2c counts as evidence. The verdict's
   `pieces` is the winner's net lead: its pieces minus the evidence for the strongest other
   candidate. A franc verdict hides a card only with at least one behind it.
@@ -311,8 +315,8 @@ text is easy to mis-attribute (see
 - <a id="divergence"></a>**Divergence** — A logged disagreement between the classifier
   and the shadow oracle, classified as `confirm` / `contradict` / `abstain`.
 - <a id="language-profile"></a>**LanguageProfile** — The declarative data for one
-  language used by the classifier: its alphabet, function words, word endings, and
-  frequent words. No neural weights — fully auditable.
+  language used by the classifier: its alphabet, function words, word endings,
+  curated words, and frequent words. No neural weights — fully auditable.
 
 ## Browser-extension & web platform
 

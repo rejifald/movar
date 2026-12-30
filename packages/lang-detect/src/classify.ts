@@ -34,8 +34,9 @@ export type { LanguageProfile } from 'langtell';
  * name is read as Russian, and franc never judges a short Cyrillic name on the
  * strength of the English around it. See docs/mixed-script-snippets.md.
  *
- * `curatedEvidence` reads rung 2c, the Russian word endings: a title without a
- * marker letter («Сумка женская кожаная») is read as Russian on two of them. The
+ * `curatedEvidence` reads rung 2c, Russian word endings and title words: a title
+ * without a marker letter («Сумка женская кожаная») is read as Russian on two of
+ * them. The
  * verdict then carries `pieces`, the net lead rung 2c counted, which the conceal
  * gate asks for behind a franc verdict. See docs/markerless-russian-titles.md.
  */

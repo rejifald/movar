@@ -20,7 +20,6 @@ const entry = {
   url: 'https://example.com/',
   summary: { uk: 'Опис.', en: 'Summary.' },
   lastVerified: '2026-11-12',
-  funding: 'volunteer',
 };
 
 const markConsent = { date: '2026-11-12', channel: 'email' };

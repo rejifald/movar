@@ -262,10 +262,6 @@ const markStyle = (mark: { src: string; width: number; height: number }): string
                     </p>
                   </div>
                   <p class="flex-1 text-sm text-ink-soft">{entry.data.summary[lang]}</p>
-                  {/* Plain text, not a chip: the information stays, the box goes. */}
-                  <p class="pt-1 font-mono text-ui-xs font-semibold tracking-label text-ink-faint uppercase">
-                    {t.funding[entry.data.funding]}
-                  </p>
                   {entry.data.activeAt && (
                     <p class="text-xs text-ink-faint">
                       {t.activeAtLabel}{' '}

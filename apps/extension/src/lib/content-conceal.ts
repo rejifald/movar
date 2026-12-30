@@ -542,7 +542,7 @@ const FRANC_RUNG = 3;
 
 /** Curated pieces (rung 2c's net lead) a franc verdict needs behind it to commit
  *  a hide. franc alone put a Ukrainian title over its bar, so it only confirms
- *  what a Russian word ending already says: docs/markerless-russian-titles.md,
+ *  what a Russian word or word ending already says: docs/markerless-russian-titles.md,
  *  decision 5. */
 const FRANC_MIN_HIDE_PIECES = 1;
 

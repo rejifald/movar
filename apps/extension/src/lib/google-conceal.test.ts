@@ -437,10 +437,9 @@ describe('GOOGLE_EXTRACTOR — applyContentFilter integration', () => {
     // questions and one Ukrainian. Atomic per-row filtering hides only the RU
     // ones — the Ukrainian question stays so the block remains useful.
     //
-    // The first Russian question stays too. Only franc recognises it, and franc
-    // no longer hides without a Russian word ending behind it
-    // (docs/markerless-russian-titles.md, decision 5). The word layer is what
-    // would give it a piece.
+    // Only franc recognises the first Russian question, and franc hides only with
+    // a curated piece behind it (docs/markerless-russian-titles.md, decision 5):
+    // here the words «нужно» and «напряжения».
     setBody(
       paa([
         { q: 'Для чего нужно реле напряжения?', id: 'q-ru-1' },
@@ -450,11 +449,8 @@ describe('GOOGLE_EXTRACTOR — applyContentFilter integration', () => {
       ]),
     );
     const hits = await runFilter(GOOGLE_EXTRACTOR.extract(document), ['ru']);
-    expect(hits).toHaveLength(2);
-    expect(document.querySelector<HTMLElement>('#q-ru-1')!.dataset).not.toHaveProperty(
-      'movarContentBlurred',
-    );
-    for (const id of ['q-ru-2', 'q-ru-3']) {
+    expect(hits).toHaveLength(3);
+    for (const id of ['q-ru-1', 'q-ru-2', 'q-ru-3']) {
       expect(document.querySelector<HTMLElement>(`#${id}`)!.style.display).toBe('');
       expect(document.querySelector<HTMLElement>(`#${id}`)!.dataset['movarContentBlurred']).toBe(
         'ru',

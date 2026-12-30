@@ -618,25 +618,19 @@ interface ScannableCard {
 /** Collect the cards to classify this pass. A node the model declares carries
  *  its declaration and is scannable even with empty text; an undeclared node
  *  with no text yet is lazy-loading — skipped (unmarked) for the next mutation
- *  pass. A node whose `revealKey` the user already showed is marked revealed and
- *  skipped, as is one inside a card that is concealed or shown. A card is collected only when it has never been judged on exactly this
- *  input ({@link judgmentKey}), so a declaration-only card (empty text) re-fuses
- *  once its text streams, and a kept card whose text later changes is judged
- *  again. The stamp is provisional until the tick actually commits a verdict —
+ *  pass. A node already settled ({@link isSettled}) is skipped. A card is
+ *  collected only when it has never been judged on exactly this input
+ *  ({@link judgmentKey}), so a declaration-only card (empty text) re-fuses once
+ *  its text streams, and a kept card whose text later changes is judged again.
+ *  The stamp is provisional until the tick actually commits a verdict —
  *  if the tick is superseded before then, {@link applyContentFilter}'s isStale
  *  bail restores the prior stamp via {@link uncheckSupersededCards} (#289). */
 function collectScannableCards(nodes: readonly ContentNode[]): ScannableCard[] {
   const cards: ScannableCard[] = [];
   for (const node of nodes) {
-    if (node.revealKey !== undefined && wasShown(node.revealKey)) {
-      node.el.setAttribute(REVEALED_ATTR, 'true');
-      continue;
-    }
-    if (isSettledByOuterCard(node)) continue;
-    const declared = isDeclaredLangNode(node) ? node.declaredLang : undefined;
-    if (declared === undefined && !node.text && node.translatedFrom === undefined) continue;
-    const item: SnippetItem =
-      declared === undefined ? { text: node.text } : { text: node.text, declared };
+    if (isSettled(node)) continue;
+    const item = wireItem(node);
+    if (item === null) continue;
     const key = judgmentKey(item, node);
     const priorStamp = node.el.getAttribute(CHECKED_ATTR);
     if (priorStamp === key || !mayJudge(node, item, priorStamp)) continue;
@@ -644,6 +638,23 @@ function collectScannableCards(nodes: readonly ContentNode[]): ScannableCard[] {
     cards.push({ node, item, priorStamp });
   }
   return cards;
+}
+
+/** The node as the classifier takes it, or null while it has nothing to judge:
+ *  no text, no declared language, no translation label. */
+function wireItem(node: ContentNode): SnippetItem | null {
+  if (isDeclaredLangNode(node)) return { text: node.text, declared: node.declaredLang };
+  return node.text || node.translatedFrom !== undefined ? { text: node.text } : null;
+}
+
+/** True when the user's "Show" or an outer card already decides this node. A
+ *  rebuilt element whose `revealKey` was shown gets its revealed mark back. */
+function isSettled(node: ContentNode): boolean {
+  if (node.revealKey !== undefined && wasShown(node.revealKey)) {
+    node.el.setAttribute(REVEALED_ATTR, 'true');
+    return true;
+  }
+  return isSettledByOuterCard(node);
 }
 
 /** True when the card containing this one is concealed or shown by the user:

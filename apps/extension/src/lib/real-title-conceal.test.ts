@@ -16,7 +16,9 @@
  *   - `page-version`: labelled by page version; the product was not on the other
  *     version's listing, so there was nothing to compare.
  *   - `read`: labelled by reading it: every video title, and shop titles whose
- *     text is plainly not in the language of the page that carried them.
+ *     text is plainly not in the language of the page that carried them. Read as
+ *     `unclear` when every Cyrillic word in it is good Ukrainian and good
+ *     Russian («Кабель»), whichever page carried it.
  *   - `same-in-both`: both versions spell it the same, so it is `unclear`, waits
  *     for the owner's label and is not counted.
  *
@@ -42,8 +44,8 @@ beforeEach(() => {
 describe('real titles — the corpus', () => {
   it('holds about 200 titles per language, none twice', () => {
     expect(labelled('uk')).toHaveLength(233);
-    expect(labelled('ru')).toHaveLength(223);
-    expect(labelled('unclear')).toHaveLength(27);
+    expect(labelled('ru')).toHaveLength(220);
+    expect(labelled('unclear')).toHaveLength(30);
     expect(new Set(textsOf(corpus.titles)).size).toBe(corpus.titles.length);
   });
 

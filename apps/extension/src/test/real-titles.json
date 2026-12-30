@@ -2116,10 +2116,10 @@
     },
     {
       "text": "Привод маслонасоса L-75.5 мм, Suzuki Let's, Address 50, LIPAI",
-      "label": "ru",
+      "label": "unclear",
       "category": "auto-moto",
       "source": "motozilla.com.ua",
-      "basis": "page-pair",
+      "basis": "read",
       "hiddenAtBaseline": false
     },
     {
@@ -3092,10 +3092,10 @@
     },
     {
       "text": "Кабель USB Type-C Xiaomi USB Type-C White 1m (BHR4422GL)",
-      "label": "ru",
+      "label": "unclear",
       "category": "electronics",
       "source": "allo.ua",
-      "basis": "page-pair",
+      "basis": "read",
       "hiddenAtBaseline": false
     },
     {
@@ -3636,7 +3636,7 @@
     },
     {
       "text": "Xiaomi Mi CC10 Pro / Mi 10S Pro - СУПЕР КАМЕРА НА 144 Мп",
-      "label": "ru",
+      "label": "unclear",
       "category": "video",
       "source": "youtube.com/@allo",
       "basis": "read",

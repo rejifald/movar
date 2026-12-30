@@ -328,7 +328,7 @@ const ogLocaleMalformed: CoreRule<'page'> = {
  * independent franc verdict. The gate therefore substitutes two properties the
  * seam does expose, both of which must hold for a passage to reach `fail`:
  *
- * - the deciding rung was a **distinctive-signal** rung (1 / 2a / 2b). A rung-3
+ * - the deciding rung was a **distinctive-signal** rung (1 / 2a / 2c / 2b). A rung-3
  *   verdict means nothing distinctive was found and franc guessed alone, and
  *   franc is the weakest engine measured in `docs/no-llm-language-detection.md`
  *   (73.2 %) — it cannot carry an accusation on its own.
@@ -338,7 +338,7 @@ const ogLocaleMalformed: CoreRule<'page'> = {
  */
 const UNMARKED_PART_FAIL_RUNGS: ReadonlySet<ClassifiedText['rung']> = new Set<
   ClassifiedText['rung']
->([1, '2a', '2b']);
+>([1, '2a', '2c', '2b']);
 
 /** See {@link UNMARKED_PART_FAIL_RUNGS}. Calibration-pending. */
 export const UNMARKED_PART_FAIL_MIN_CHARS = 80;

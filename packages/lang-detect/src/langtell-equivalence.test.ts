@@ -10,9 +10,8 @@
  * ever diverges. It is also the gate that lets later phases re-export the shared
  * core from langtell with confidence.
  *
- * langtell additionally carries a `discriminating` flag that this package's
- * verdict lacks; consumers read only language/margin/rung, so the comparison is
- * deliberately scoped to that triple.
+ * The verdict also carries `discriminating` and, from rung 2c on, `pieces`. The
+ * comparison is scoped to the triple; the conceal gate's own tests cover `pieces`.
  *
  * movar classifies under `MOVAR_CLASSIFY_OPTIONS` (./classify), so the langtell
  * side is called with the same options: this guards the delegation, not the
@@ -50,6 +49,9 @@ const SAMPLES: readonly { label: string; text: string; expectLang: string }[] = 
   { label: 'uk slogan (distinctive і/ї)', text: 'Слава Україні', expectLang: 'uk' },
   // Rung 2a — function-word marker (no distinctive letter in scope).
   { label: 'ru function word', text: 'Кофе и чай', expectLang: 'ru' },
+  // Rung 2c — two word endings only Russian uses. Bulgarian and Belarusian are
+  // in this roster, so only an ending neither shares can prove anything.
+  { label: 'ru word endings', text: 'Мощность, влажность', expectLang: 'ru' },
   // Latin → lone candidate (en) by script alone.
   { label: 'en (Latin, lone candidate)', text: 'The quick brown fox', expectLang: 'en' },
   // bg — ъ-as-vowel density in longer text.

@@ -274,6 +274,7 @@ function countVote(classify: Classifier, page: PageEvidence): DominantLanguage |
 const HEAD_REPORT_RUNGS: ReadonlySet<ClassifiedText['rung']> = new Set<ClassifiedText['rung']>([
   1,
   '2a',
+  '2c',
   '2b',
 ]);
 

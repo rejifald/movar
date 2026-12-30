@@ -14,7 +14,7 @@ summary: Replace the bespoke `detectCyrillicLanguage` cascade — the sole autho
 
 This ADR does not touch the engine roster, orchestrator, sampler, or page-language path.
 
-**Amended (2026-12-30)** by [markerless-russian-titles.md](./markerless-russian-titles.md), decisions 4–6: rung 2c (word endings) sits between 2a and 2b, and a franc verdict hides only with a rung-2c piece behind it.
+**Amended (2026-12-30)** by [markerless-russian-titles.md](./markerless-russian-titles.md), decisions 4–6: rung 2c (word endings and curated words) sits between 2a and 2b, and a franc verdict hides only with a rung-2c piece behind it.
 
 ## Implementation status (2026-06-04)
 
@@ -130,7 +130,7 @@ The `be-pure` fixture ([fixtures.ts:80-83](../packages/lang-detect/test/fixtures
 | ------------------- | ------------------------------------- | ------------------------------------------- | --------------- |
 | 1 — alphabet        | winner ≥1 distinctive char, margin ≥1 | 1                                           | none            |
 | 2a — function words | winner ≥1 marker, margin ≥1           | **1** (closed-class → highest precision)    | none            |
-| 2c — word endings   | winner ≥2 pieces net of the runner-up | **2** (a brand name supplies one by itself) | none            |
+| 2c — endings, words | winner ≥2 pieces net of the runner-up | **2** (a brand name supplies one by itself) | none            |
 | 2b — frequent words | winner ≥1 marker, margin ≥1           | **2** (resist single-word contamination)    | none            |
 | 3 — franc           | `franc()` non-`und`, margin ≥ bar     | 0.22, **and** a rung-2c net lead ≥ 1        | **≥ ~24 chars** |
 

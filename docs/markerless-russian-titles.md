@@ -23,7 +23,18 @@ summary: Russian titles without a marker letter (ы, э, ъ, ё) often stay visi
   4 shown again.
 - **No card in the saved page fixtures changes.** One Russian question in a unit test does, «Для чего
   нужно реле напряжения?»: only franc recognised it.
-- **Release 2 (words) is open.**
+- **Release 2 (words) is implemented.** `langtell` cleaned its Ukrainian frequent list (105 of 377
+  entries were Russian words or fragments) and reads 1,099 Russian words beside the endings, behind the
+  same option ([rejifald/langtell#47](https://github.com/rejifald/langtell/pull/47)). No form of the
+  Ukrainian dictionary reads as one of them, also when it is typed without its apostrophe.
+- **How the words were chosen:** by theme, guided by about 8,400 Russian product titles collected for
+  it from Ukrainian shops that are not in the title set below. The set was run once, after the list was
+  final. «линия» and other words that mostly name a brand or a character were left out by hand, so an
+  unquoted «Крем Чистая линия» stays at one piece.
+- **The ship gate for release 2, against 1.11.0** on the same titles: no Ukrainian title is newly
+  hidden, and hidden Russian titles go from 150 to 170 (156 after release 1). «Набор для разборки
+  мотоциклетной цепи 13ед.» is hidden, and so is the question release 1 had shown again. On another
+  8,236 titles from Ukrainian shop pages, the 21 hidden ones are all Russian titles left on those pages.
 
 ## Context
 

@@ -39,7 +39,8 @@ const textsOf = (titles: readonly { text: string }[]) => titles.map((title) => t
 const hiddenAtBaseline = (label: string) =>
   labelled(label).filter((title) => title.hiddenAtBaseline);
 
-/** Russian titles 1.11.0 showed, hidden now on two word endings (rung 2c). */
+/** Russian titles 1.11.0 showed, hidden now on word endings and curated words:
+ *  two of them (rung 2c), or one behind franc. */
 const HIDDEN_SINCE_BASELINE: ReadonlySet<string> = new Set([
   'Аккумуляторная угловая шлифмашина STROMO AGA-216',
   'Аккумуляторная угловая шлифмашина Procraft PWA-220 (032201)',
@@ -51,15 +52,29 @@ const HIDDEN_SINCE_BASELINE: ReadonlySet<string> = new Set([
   'Щетка для ногтей с кольцом круглая (Черная) RichColor (376999906)',
   'Кофе с шоколадом! стойкость! тестер, парфюмерия, парфюмированная вода chocolate greedy montale No Brand (361893280)',
   'Знакомство с гладильной системой Tefal IXEO QT1020',
+  // Since the word layer:
+  'Угловая шлифмашина AEG WS13-125SXE (4935451309)',
+  'Угловая шлифмашина Metabo WQ 1100-125 (610035000)',
+  'Набор инструментов Intertool STORM 1/4" 46 ед. Cr-V (ET-8046)',
+  'Cантехнические клещи Knipex Cobra (87 01 250)',
+  'Свеча зажигания SKODA/Fiat/Ford/Mersedes124 /Daewoo/Nissan/Renault/Peugeot 1.6-2.8 16 клап.(Пр-во DENSO) K20TT',
+  'Свеча зажигания DENSO 3145 K20PR-U (138651)',
+  'Шуба куртка женская т. шоколад из натурального полированного мутона Автоледи р. 44 T-LUX',
+  'Шуба из натурального меха норки с капюшоном, длина 100 см. Цвет мокко',
+  'Belov Крем для лица для сухой кожи с конским жиром Horse oil Moods 70 гр — Крем, Таиланд',
+  'Шампунь Head & Shoulders Основной уход 800 мл',
+  'Евро комплект постельного белья Бязь 200x220 Н0179',
+  'Евро комплект постельного белья Бязь 200x220 Н0094',
+  'Samsung Gear VR - обзор очков виртуальной реальности',
 ]);
 
-/** Titles 1.11.0 hid on franc alone, shown now because no word ending backs it.
+/** Titles 1.11.0 hid on franc alone, shown now because no Russian word or ending
+ *  backs it.
  *  The first is the wrong hide of a Ukrainian title; the Russian ones are the
  *  price of ending it (decision 5). */
 const SHOWN_SINCE_BASELINE: ReadonlySet<string> = new Set([
   'Прожектор AllTop з датчиком руху 0860B100-01 (10340010)',
   'Угольник-транспортир метрический Milwaukee 4932472124',
-  'Цепь трансмиссии 415H-110L, для веломотора 2T F80, LIPAI',
   'Конструктор Robotime Rolife 3D Мерцающий рождественский домик (DS036)',
   'Haval H2: Китайский Sportage? Тест-драйв Хавейл Н2',
 ]);
@@ -100,7 +115,7 @@ describe('real titles — the ship gate, against 1.11.0', () => {
   });
 
   it('hides more Russian titles', () => {
-    expect(labelled('ru').filter((title) => hiddenToday(title))).toHaveLength(156);
+    expect(labelled('ru').filter((title) => hiddenToday(title))).toHaveLength(170);
     expect(hiddenAtBaseline('ru')).toHaveLength(150);
   });
 

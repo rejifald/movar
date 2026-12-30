@@ -70,7 +70,8 @@ apostrophe were checked with the macOS Ukrainian spellchecker:
 | `-ка`, `-ки`    |              80 and 72 |           20 and 12 | **rejected**                 |
 
 `-ого` looks Russian and would have hidden Ukrainian titles. That is why entries are admitted by a
-gate and not by eye.
+gate and not by eye. The zeros are only what this repository's words show: the same spellchecker
+accepts «зграя» and «шахрая», so `-ая` will need exceptions too.
 
 ## Decisions
 
@@ -82,14 +83,20 @@ gate and not by eye.
 
 Each layer has its own hand-picked data and its own exception list. Both feed one new rung, **2c**:
 
-- A token gives **at most one piece**, even when it matches both layers.
+- A token gives **at most one piece**, even when it matches both layers. A repeated word counts once.
+- Endings are read only on words of four letters or more, the range measured above.
 - Pieces are candidate-relative, like every other signal (decision 3 of the per-snippet ADR): an
   ending or word counts for a language only if no other candidate shares it. `-ая` therefore proves
-  nothing once Belarusian is a candidate. This needs each Cyrillic profile to state the endings it
-  uses, not only Russian's.
-- Evidence for another candidate counts against the lead. That includes the words in the existing
-  Ukrainian lists.
-- Rung 2c answers only with a lead of **two or more**. Below that it abstains.
+  nothing once Belarusian is a candidate. This needs each Cyrillic profile to state which of the
+  admitted endings it uses, not only Russian's.
+- A language's lead is its own pieces minus the evidence for the strongest other candidate. Own pieces
+  come only from the two new layers. Evidence for another candidate is its pieces plus the words in
+  its existing lists (`words.function`, `words.frequent`), so Ukrainian words count against Russian.
+- A word that two candidates share, in a layer or in an existing list, counts for neither.
+- Rung 2c answers only with a lead of **two or more**. Below that it abstains, and the ladder goes on
+  to 2b and 3.
+- The contradiction veto applies to rung 2c as to every other rung. Under `isolateScripts`, 2c also
+  runs on a minority-script span, in the same place between 2a and 2b.
 
 Rung 2c sits **between 2a and 2b**. The ladder stops at the first rung with a lead of one, so placed
 after 2b it would never be read for a title where 2b has one weak word («Обогреватель для дома» is
@@ -99,8 +106,9 @@ after 2b it would never be read for a title where 2b has one weak word («Обо
 
 An entry ships only if a test has checked it against a full Ukrainian dictionary:
 
-- **An ending** may match Ukrainian words only if each one is on the ending's exception list. An
-  ending whose list would be long is dropped, as `-ого` is.
+- **An ending** may match Ukrainian words only if each one is on the ending's exception list. A word
+  on the list gives no piece. An ending is dropped when Ukrainian forms words with it freely, so that
+  the list could never be complete, as with `-ого`.
 - **A word** that is itself a Ukrainian word is not admitted.
 - The gate fails the build on any collision that is not listed.
 
@@ -115,17 +123,29 @@ piece is not enough, because a Russian brand inside a Ukrainian title supplies o
 
 ### 4. Quoted text does not count
 
-Rung 2c reads the title without its quotations, using the `stripQuoted` helper the contradiction
-veto already uses. Without this, «Чистая линия» gives two pieces, an ending and a word, as soon as
-the word layer knows «линия», and a Ukrainian product is hidden for its brand name.
+Rung 2c reads the title without its quotations. Without this, «Чистая линия» gives two pieces, an
+ending and a word, as soon as the word layer knows «линия», and a Ukrainian product is hidden for its
+brand name.
+
+It uses the quotation patterns of `langtell`'s `stripQuoted` (`src/internal/scrub.ts`), but **not that
+helper as it is**. `stripQuoted` returns the text untouched when quotations hold more than half of its
+letters, which is the case for «Крем "Чистая линия"»: 11 letters of 15. Rung 2c drops the quoted part
+whatever its size. The contradiction veto keeps the helper unchanged. The cost: a Russian title that
+is quoted whole gives no pieces, so rung 2c and franc cannot hide it.
 
 ### 5. franc no longer hides on its own
 
 A rung-3 `ru` verdict hides only when the bar of 0.22 is met **and** rung 2c found a net lead of at
 least one Russian piece. In the sample this keeps all five correct hides and stops the wrong one.
 
-The classifier reports how many pieces it found with its verdict. The hide rule stays in Movar's
-`content-conceal.ts`; `langtell` states evidence and does not decide what is hidden.
+With the option on, the classifier's verdict carries one more number: the net lead in pieces that
+rung 2c counted for the verdict's language, also when a later rung decided. It is negative when the
+evidence points the other way. The hide rule stays in Movar's `content-conceal.ts`; `langtell` states
+evidence and does not decide what is hidden.
+
+This rule covers cards judged on text alone. A card whose language the page declares
+(`packages/lang-detect/src/declared.ts`) never reaches franc and has no per-rung bar. There a rung 2c
+verdict counts as a clear text read, as 2a and 2b do today, and overrides the declaration.
 
 Before this ships, the change is run over the saved fixtures, and every Russian card that becomes
 visible is listed in the pull request.
@@ -148,6 +168,16 @@ The layers, rung 2c and the piece count ship in `langtell` as an opt-in option, 
 way `isolateScripts` did. Movar turns the option on once, in `MOVAR_CLASSIFY_OPTIONS`
 (`packages/lang-detect/src/classify.ts`), so the worker, Movar Audit, the diagnostics panel and the
 Safari host app judge a title the same way.
+
+Two places do not follow by themselves:
+
+- **The declared path** goes through `langtell`'s `compile`, which hands options to the classifier one
+  by one (`src/compile.ts`). The new option must be added to its config as well, or it is silently
+  ignored there.
+- **Lists of rungs in Movar.** `2c` joins the trusted rungs in Movar Audit
+  (`UNMARKED_PART_FAIL_RUNGS` in `rules/page-declaration.ts`, `HEAD_REPORT_RUNGS` in
+  `text-samples.ts`). Otherwise a title that 2b decides today would drop out of the report once 2c
+  decides it. The diagnostics panel needs a label for it, and `minHideMargin` a bar of 2.
 
 ## Rollout
 

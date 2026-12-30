@@ -11,13 +11,13 @@ summary: Russian titles without a marker letter (ы, э, ъ, ё) often stay visi
 ## Implementation status (2026-12-30)
 
 - **Release 1 (endings) is implemented.** `langtell` has rung 2c and the dictionary gate behind the
-  opt-in `curatedEvidence` ([rejifald/langtell#45](https://github.com/rejifald/langtell/pull/45)). The
-  verdict carries the net lead as `pieces`. Movar turns the option on in `MOVAR_CLASSIFY_OPTIONS`, and
+  opt-in `curatedEvidence` ([rejifald/langtell#45](https://github.com/rejifald/langtell/pull/45),
+  released in 0.8.0). The verdict carries the net lead as `pieces`. Movar turns the option on in `MOVAR_CLASSIFY_OPTIONS`, and
   `clearsHideBar` in `content-conceal.ts` asks for a piece behind a franc verdict.
 - **All seven candidate endings passed the gate.** Checked against every inflected form of a full
   Ukrainian dictionary, their exception lists hold 173 words for `-ая`, 99 for `-ой`, 17 for `-ость`,
   8 for `-яя`, 7 for `-ое`, and none for `-ие` and `-ция`.
-- **The ship gate, against 1.11.0** on 233 Ukrainian and 223 Russian titles
+- **The ship gate, against 1.11.0** on 233 Ukrainian and 220 Russian titles
   (`apps/extension/src/lib/real-title-conceal.test.ts`): no Ukrainian title is newly hidden, and the
   one hidden by franc alone is shown again. Hidden Russian titles go from 150 to 156: 10 newly hidden,
   4 shown again.

@@ -292,7 +292,7 @@ text is easy to mis-attribute (see
 - <a id="margin"></a>**Margin** — A confidence measure: the gap between the top-scoring
   language and the runner-up. A bigger margin means a more confident verdict.
 - <a id="verdict"></a>**Verdict** — A detection result. A **snippet verdict** is
-  `{ language, margin, rung }`. An **unknown verdict** is the safe outcome when nothing
+  `{ language, margin, rung }`, plus [`pieces`](#piece). An **unknown verdict** is the safe outcome when nothing
   is confident — and a card with an `unknown` verdict is always kept, never hidden.
 - <a id="page-language-verdict"></a>**Page-language verdict** — The redirect layer's
   answer to "what language is this site serving?", produced by `@movar/page-language`
@@ -311,8 +311,8 @@ text is easy to mis-attribute (see
 - <a id="divergence"></a>**Divergence** — A logged disagreement between the classifier
   and the shadow oracle, classified as `confirm` / `contradict` / `abstain`.
 - <a id="language-profile"></a>**LanguageProfile** — The declarative data for one
-  language used by the classifier: its alphabet, function words, and frequent words. No
-  neural weights — fully auditable.
+  language used by the classifier: its alphabet, function words, word endings, and
+  frequent words. No neural weights — fully auditable.
 
 ## Browser-extension & web platform
 

@@ -173,7 +173,9 @@ content and capability. Digital and offline both.
 - **Unlicensed distribution.** Trackers and re-upload communities are excluded
   even when their Ukrainian-dubbing work is real and popular — the directory
   cannot recommend unlicensed distribution. (Encountered during research; this
-  is a live case, not a hypothetical.)
+  is a live case, not a hypothetical.) The exclusion is about what a project
+  distributes itself: reposting another team's post that links a game archive
+  does not by itself exclude it (Little Bit, listed 2026-12-30).
 - **State bodies and political organisations.** They do not need promotion from
   us and listing them entangles the directory in politics. Government language
   resources may be _linked_ from the criteria page as a resource without being
@@ -210,6 +212,12 @@ tell that story about itself.
 evidenced in **the project's own account of itself**, not inferred by us. Куншт
 saying it was founded because no Ukrainian popular-science magazine existed
 qualifies; our deciding on a project's behalf that it fills a gap does not.
+
+**Since the goal was restated (2026-12-30)** the guard covers a claim of a
+founding gap, not every producer. One that states no aim can also be admitted on
+what it has done in fact; its seed-table row records that record. We still never
+write a founding reason for it, and publishing in Ukrainian is still not enough
+on its own.
 
 **The distinction is a review-time criterion, not a label.** No `tier` field is
 recorded, and the two kinds are never separated on the page — Куншт sits in
@@ -252,7 +260,8 @@ than felt.
 **The standard of evidence splits by class, and that is the actual change.** A
 producer's claim is about why it was founded — unverifiable from outside, so it
 must be evidenced in the project's own account of itself. The Куншт guard stands
-unchanged. An enabler's or an amplifier's claim is about what the thing does,
+for that claim; a producer admitted on its record instead (see "Content-supply
+projects") makes none. An enabler's or an amplifier's claim is about what the thing does,
 which is inspectable, so the artefact is the evidence and motive is never asked
 about. Fixel's complete Ukrainian layout and its 18 Ukrainian glyphs are the
 evidence; MacPaw's reasons are neither needed nor inferred.
@@ -774,18 +783,18 @@ worth listing.
 
 ### Ігри
 
-| Project                                     | Note                                                                                                                                           |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Шлякбитраф / SBT Localization               | Since 2012, 14th anniversary; 2025 releases incl. S.T.A.L.K.E.R. 2, Kingdom Come 2. Marked **active** in КУЛІ                                  |
-| КУЛІ — каталог української локалізації ігор | By UnlocTeam; 3,314 official + 82 semi-official + 985 unofficial localisations                                                                 |
-| UnlocTeam                                   | Studio behind Cyberpunk 2077, Silent Hill 2 and КУЛІ. Own site 403s automated fetch; **active** per КУЛІ                                       |
-| Traductores Sin Fronteras (TSF)             | Classic games with Ukrainian voiceover; involves volunteers and voice studios                                                                  |
-| Ігровий пристанок                           | Shows which games in a library have Ukrainian localisation, using КУЛІ, Steam and GOG data; spreading localisation is its stated aim           |
-| LOCult                                      | Team since 2023, fan and official work. No shared game copies found in its public posts, 2026-12-30                                            |
-| Муркотливі Перекладачі                      | Team since 2024, fan and official work. No shared game copies found in its public posts, 2026-12-30                                            |
-| Little Bit                                  | Fan translations; co-creators of LBK Launcher. Its own releases are patches; it has reposted another team's game archives. Verified 2026-12-30 |
-| Народний переклад                           | Fan translations, patches only. No shared game copies found in its public posts, 2026-12-30                                                    |
-| Екзордіум                                   | Volunteer localisation team, active per КУЛІ                                                                                                   |
+| Project                                     | Note                                                                                                                                                           |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Шлякбитраф / SBT Localization               | Since 2012, 14th anniversary; 2025 releases incl. S.T.A.L.K.E.R. 2, Kingdom Come 2. Marked **active** in КУЛІ                                                  |
+| КУЛІ — каталог української локалізації ігор | By UnlocTeam; 3,314 official + 82 semi-official + 985 unofficial localisations                                                                                 |
+| UnlocTeam                                   | Studio behind Cyberpunk 2077, Silent Hill 2 and КУЛІ. Own site 403s automated fetch; **active** per КУЛІ                                                       |
+| Traductores Sin Fronteras (TSF)             | Classic games with Ukrainian voiceover; involves volunteers and voice studios                                                                                  |
+| Ігровий пристанок                           | Shows which games in a library have Ukrainian localisation, using КУЛІ, Steam and GOG data; spreading localisation is its stated aim                           |
+| LOCult                                      | Team since 2023, fan and official work. No shared game copies found in its public posts, 2026-12-30                                                            |
+| Муркотливі Перекладачі                      | Team since 2024, fan and official work. No shared game copies found in its public posts, 2026-12-30                                                            |
+| Little Bit                                  | Fan translations; co-creators of LBK Launcher. Its own releases are patches; it has reposted another team's posts that link game archives. Verified 2026-12-30 |
+| Народний переклад                           | Fan translations, patches only. No shared game copies found in its public posts, 2026-12-30                                                                    |
+| Екзордіум                                   | Volunteer localisation team, active per КУЛІ                                                                                                                   |
 
 This sphere **links to КУЛІ rather than reproducing it**. КУЛІ already catalogues
 every team with an active/inactive marker and is maintained by people closer to
@@ -825,7 +834,7 @@ list the majors and point at the index.
 | Куншт            | Ukrainian popular-science media, free, article dated 12.08.2026. Founded because Ukrainian-language science publishing did not exist                                                                 |
 | Локальна історія | History platform and magazine, Lviv; issue #5/2026. Mixed free/paid                                                                                                                                  |
 | Маніфест         | Community and catalogue of ~12,200 Ukrainian-language YouTube channels; own stated goal «поширювати україномовний контент і спонукати до його створення»; donations and Patreon. Verified 2026-08-20 |
-| PlayUA           | Online outlet on games, film, comics and tech; "17+ years of Ukrainian-language content" in its own words. Verified 2026-12-30                                                                       |
+| PlayUA           | Online outlet on games, film, comics and tech; "17+ years of Ukrainian-language content" in its own words; admitted on that record, not a stated aim. Verified 2026-12-30                            |
 
 ### Типографіка
 

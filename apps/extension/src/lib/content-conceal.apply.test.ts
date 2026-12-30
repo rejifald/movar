@@ -324,6 +324,10 @@ describe('applyContentFilter — curated evidence (docs/markerless-russian-title
     'Перчатки мужские зимние',
     'Рюкзак городской для ноутбука',
     'Лампа настольная светодиодная',
+    // One ending; the curated words «набор» and «цепи» decide it.
+    'Набор для разборки мотоциклетной цепи 13ед.',
+    // The accepted cost: an unquoted Russian brand hides a Ukrainian product.
+    'Крем Чистая линия',
   ])('hides «%s»', async (text) => {
     expect(await runFilter(oneNodeModel(text), ['ru'])).toHaveLength(1);
   });
@@ -332,8 +336,7 @@ describe('applyContentFilter — curated evidence (docs/markerless-russian-title
     // franc alone put this Ukrainian title over its bar.
     ['a Ukrainian title only franc calls Russian', 'Лампа настольна для школяра'],
     ['a quoted Russian brand', 'Крем "Чистая вечерняя линия"'],
-    // One ending; it waits for the word layer.
-    ['a Russian title with one ending', 'Набор для разборки мотоциклетной цепи 13ед.'],
+    ['a Russian title with one curated word', 'Набор для бара'],
   ])('keeps %s', async (_case, text) => {
     expect(await runFilter(oneNodeModel(text), ['ru'])).toHaveLength(0);
   });

@@ -137,6 +137,7 @@ src/
     capability-loader.ts    — provisionCapabilities(needs): loads the chunks via runtime.getURL
     concealment.ts        — takes site elements out of sight and puts them back; owns the record undo reads
     content-conceal.ts    — applyContentFilter: card concealment
+    revealed-keys.ts      — posts the user showed, by `revealKey`, for feeds that rebuild elements (memory only)
     picker-filter.ts      — filterPickers: picker-entry concealment
     inline-style.ts       — reads and puts back one inline property exactly; shared by concealment + curtain
     movar-markers.ts      — `data-movar-*` names, split into inserted nodes and stamps
@@ -204,7 +205,7 @@ store-assets/             — browser store screenshots, copy, storyboards
 | `@movar/lang-detect`              | Language detection + BCP-47 normalization + `LanguageCode`, used in content filter and strategy |
 | `@movar/host-match`               | Host predicates (`isGoogleHost`/`isYouTubeHost`) consumed by `src/sites/` adapters              |
 | `@movar/lang-pickers`             | Classify, extract, redirect, and build models for on-site language pickers                      |
-| `@movar/page-content`             | Host-specific content-node models (registry + Google + YouTube plug-ins)                        |
+| `@movar/page-content`             | Host-specific content-node models (registry + Google + YouTube + X plug-ins)                    |
 | `@movar/page-language`            | Detects the language the page is actually serving                                               |
 | `@movar/page-mode`                | Detects page mode (light/dark, page type) and drives `watchPageMode`                            |
 | `@movar/settings`                 | `MovarSettings`, `defaultSettings`, locked-language policy                                      |
@@ -247,7 +248,7 @@ pass with `splitting: true` over `CAPABILITY_ENTRY_POINTS`:
 
 - `features/conceal.js` — the concealment feature (imports `content-modification.ts`)
 - `features/curtain-ui.js` — curtain + tooltip + page-mode presenter cluster (gated behind `concealMode === 'curtain'`)
-- `models/google.js`, `models/youtube.js` — the per-site `@movar/page-content` extractors (one per host)
+- `models/google.js`, `models/youtube.js`, `models/x.js` — the per-site `@movar/page-content` extractors (one per host)
 
 esbuild factors shared code into `chunks/*.js`. All three families are exposed
 to pages via `web_accessible_resources: [{ resources: ['features/*.js', 'models/*.js', 'chunks/*.js'], matches: ['<all_urls>'] }]`,
@@ -258,7 +259,7 @@ decide which chunks this page needs, then `provisionCapabilities(needs)`
 (`capability-loader.ts`) imports them in one parallel batch via
 `runtime.getURL`. A page loads only what it needs — most pages load nothing.
 Per-chunk byte budgets live in `CAPABILITY_BUDGETS_KB` (conceal 35 / curtain-ui
-35 / google 18 / youtube 18) and are enforced by `assertCapabilityBundlesSlim`,
+35 / google 18 / youtube 18 / x 18) and are enforced by `assertCapabilityBundlesSlim`,
 a second `build:done` guard.
 
 ### Static preview (no real browser APIs)
@@ -345,7 +346,7 @@ same merge itself. Snooze and resume go the same way (`movar:setSnooze`). See
 [`docs/pitfalls.md`](../../docs/pitfalls.md), entry 10.
 
 **Per-site adapters (`src/sites/`)** — each site has its own folder (`google/`,
-`youtube/`, `bing/`, `duckduckgo/`, `electrica-shop/`). `index.ts` holds the
+`youtube/`, `x/`, `bing/`, `duckduckgo/`, `electrica-shop/`). `index.ts` holds the
 eager `SiteRule` (redirect strategy + value maps) and, for extractable sites, a
 `model` descriptor `{ chunk, matches }`. `model.ts` is the lazy extractor chunk
 entry. `src/sites/registry.ts` is the eager resolver exporting `getRuleForHost`

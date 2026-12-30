@@ -49,7 +49,7 @@ pnpm + nx workspace: `apps/*`, `packages/*`, `tooling/*`.
 | Member                                                       | What it is                                                                                                       |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | [`packages/page-mode`](packages/page-mode/AGENTS.md)         | Page color-scheme (light/dark) detect / observe / apply (self-contained leaf)                                    |
-| [`packages/page-content`](packages/page-content/AGENTS.md)   | Per-site content extractor **model** (DOM → `ContentNode` model); self-registering google/youtube extractors     |
+| [`packages/page-content`](packages/page-content/AGENTS.md)   | Per-site content extractor **model** (DOM → `ContentNode` model); self-registering google/youtube/x extractors   |
 | [`packages/lang-pickers`](packages/lang-pickers/AGENTS.md)   | On-site language-picker discovery / classify / active-lang / redirect-target **model**                           |
 | [`packages/page-language`](packages/page-language/AGENTS.md) | Redirect-layer verdict: "what language is the site serving?" (consumes the picker model only)                    |
 | [`packages/lang-detect`](packages/lang-detect/AGENTS.md)     | UA-vs-RU (+be/bg) text detection **and** BCP-47 code normalization (`normalizeBCP47`/`normalizeLanguageCode`)    |

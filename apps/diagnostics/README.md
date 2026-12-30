@@ -26,7 +26,7 @@ the published `@movar/extension`. See the ADR:
 On each sweep, the content script runs the product's own models over the live
 DOM and classifies what they find:
 
-- **Page-content model** (`buildModelForHost` — Google & YouTube today) →
+- **Page-content model** (`buildModelForHost` — Google, YouTube & X today) →
   content cards. Each card's pre-serialized text is classified with
   `classifyBySnippet` and marked **blocked** when its language is in the blocked
   set (i.e. the product would conceal it).

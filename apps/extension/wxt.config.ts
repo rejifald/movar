@@ -345,6 +345,7 @@ const CAPABILITY_ENTRY_POINTS = {
   'features/curtain-ui': path.resolve(import.meta.dirname, 'src/dynamic/features/curtain-ui.ts'),
   'models/google': path.resolve(import.meta.dirname, 'src/sites/google/model.ts'),
   'models/youtube': path.resolve(import.meta.dirname, 'src/sites/youtube/model.ts'),
+  'models/x': path.resolve(import.meta.dirname, 'src/sites/x/model.ts'),
 } as const;
 
 const CAPABILITY_BUDGETS_KB = {
@@ -352,6 +353,7 @@ const CAPABILITY_BUDGETS_KB = {
   'features/curtain-ui.js': 35,
   'models/google.js': 18,
   'models/youtube.js': 18,
+  'models/x.js': 18,
 } as const;
 
 /**

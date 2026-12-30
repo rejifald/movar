@@ -43,9 +43,10 @@ import { describe, expect, it } from 'vitest';
 import { buildDeclaredClassifier, classifyBySnippet, getProfiles } from '@movar/lang-detect';
 import type { LanguageCode } from '@movar/lang-detect';
 import { francRung3Resolver } from '@movar/lang-detect/franc';
-import { concealsLanguage } from './content-conceal';
+import { blockedTextLanguage, concealsLanguage } from './content-conceal';
 import { GOOGLE_EXTRACTOR } from '@movar/page-content/google';
 import { YOUTUBE_EXTRACTOR } from '@movar/page-content/youtube';
+import { X_EXTRACTOR } from '@movar/page-content/x';
 import type { PageExtractor } from '@movar/page-content/types';
 
 const FIXTURES_ROOT = path.resolve(__dirname, '../../../../packages/page-content/fixtures');
@@ -178,6 +179,40 @@ describe('content corpus — real saved pages', () => {
   describe('youtube', () => {
     for (const name of fixtureNames('youtube')) {
       runSurface('youtube', name, YOUTUBE_EXTRACTOR);
+    }
+  });
+
+  // X carries a language hint and a translation label, so its verdict is the
+  // product's whole text gate, hide bar included.
+  describe('x', () => {
+    for (const name of fixtureNames('x')) {
+      const manifest = loadManifest('x', name);
+      const profiles = getProfiles(manifest.roster);
+      const roster = new Set<LanguageCode>(manifest.roster);
+      const model = X_EXTRACTOR.extract(loadDocument('x', name));
+
+      describe(`x/${name}`, () => {
+        it('matches the pinned fixture shape', () => {
+          const doc = loadDocument('x', name);
+          for (const [selector, count] of Object.entries(manifest.shape.selectors)) {
+            expect(doc.querySelectorAll(selector).length, `selector "${selector}"`).toBe(count);
+          }
+          expect(model.extractor).toBe(manifest.extractor);
+          expect(model.nodes).toHaveLength(manifest.nodes.length);
+        });
+
+        for (const expected of manifest.nodes) {
+          it(`${expected.selector} → ${expected.verdict} (${expected.fromLang})`, () => {
+            const node = model.nodes.find((n) => n.el.matches(expected.selector));
+            expect(node, `no extracted node matched "${expected.selector}"`).toBeDefined();
+            const verdict = classifyBySnippet(node!.text, profiles, francRung3Resolver);
+            const hidden = blockedTextLanguage(node!, verdict, enabledFor(roster), roster);
+
+            expect(hidden ?? verdict.language).toBe(expected.fromLang);
+            expect(hidden === null ? 'keep' : 'hide').toBe(expected.verdict);
+          });
+        }
+      });
     }
   });
 });

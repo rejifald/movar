@@ -18,6 +18,7 @@ import { googleLocaleParamRule, googleModel, googleRule } from './google';
 import { bingRule } from './bing';
 import { duckduckgoRule } from './duckduckgo';
 import { youtubeLocaleParamRule, youtubeModel, youtubeRule } from './youtube';
+import { xModel } from './x';
 
 // Order preserved from the original rules database; getRuleForHost sorts by
 // match length, so this only fixes the stable order among equal-length matches.
@@ -29,7 +30,7 @@ export const rules: readonly SiteRule[] = [
   youtubeRule,
 ];
 
-const models: readonly SiteModel[] = [googleModel, youtubeModel];
+const models: readonly SiteModel[] = [googleModel, youtubeModel, xModel];
 
 /** Find the most specific rule for `host`. A rule matches when its `matchHost`
  *  predicate accepts the host, or — with no predicate — when `match` equals the
@@ -54,8 +55,13 @@ export function getLocaleParamForHost(host: string): string | null {
   return localeParamRules.find((r) => r.matchHost(host))?.param ?? null;
 }
 
+/** The site model this host needs, if any. */
+export function findSiteModel(host: string): SiteModel | undefined {
+  return models.find((m) => m.matches(host));
+}
+
 /** The lazy page-content model chunk this host needs, or null when no site
  *  extractor matches. */
 export function resolveModelChunk(host: string): ModelChunk | null {
-  return models.find((m) => m.matches(host))?.chunk ?? null;
+  return findSiteModel(host)?.chunk ?? null;
 }

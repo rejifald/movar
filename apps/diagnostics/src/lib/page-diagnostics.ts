@@ -2,7 +2,7 @@
  * Build the page diagnostics snapshot by running the **product's own models**
  * (reused as library code) over the live DOM:
  *
- *   • `buildModelForHost` (page-content extractor; Google/YouTube today) →
+ *   • `buildModelForHost` (page-content extractor; Google/YouTube/X today) →
  *     content cards. Each card's pre-serialized text is classified with
  *     `@movar/lang-detect` and marked blocked (detected language ∈ blocked set).
  *   • `findLanguagePickers` + `buildPickerModel` (language-picker model) → the
@@ -23,6 +23,7 @@ import type { LanguageCode, LanguageProfile, SnippetVerdict } from '@movar/lang-
 import { buildModelForHost } from '@movar/page-content/registry';
 import '@movar/page-content/google';
 import '@movar/page-content/youtube';
+import '@movar/page-content/x';
 import { findLanguagePickers } from '@movar/lang-pickers/extract';
 import { buildPickerModel } from '@movar/lang-pickers/build-model';
 import { detectPickerActiveLanguage } from '@movar/lang-pickers/detect-page-language';

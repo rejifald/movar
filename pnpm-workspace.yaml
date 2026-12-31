@@ -5,7 +5,9 @@ packages:
 allowBuilds:
   esbuild: true
   fallow: true
-  lefthook: true
+  # lefthook's postinstall would run `lefthook install -f` in any tree, a linked
+  # worktree included. The root `prepare` installs the hooks (docs/pitfalls.md §19).
+  lefthook: false
   nx: true
   sharp: true
   spawn-sync: true

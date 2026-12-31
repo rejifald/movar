@@ -1442,3 +1442,50 @@ in Nx 24.0.1).
 - Does a new hook command reach Nx, through any script or file?
 - Does a new hook command start a process that outlives it? Which `GIT_*` variables does that
   process keep?
+
+---
+
+## 19. A linked worktree rewrites the hooks every checkout shares ("borrowed hooks")
+
+> _Tags: git-hooks, lefthook, pnpm, worktree_
+
+**Summary.** Linked worktrees have no hooks of their own: they all use the primary checkout's
+`.git/hooks`. lefthook writes the installing tree's `node_modules` path into those files. An
+install from a worktree repoints every checkout's hooks at that tree, and they break when the
+worktree is removed.
+
+**Signature.** `Can't find lefthook in PATH` from a hook, or a hook under `.git/hooks` that names
+a path under `.claude/worktrees/`. More widely, anything that writes a tree's own path into the
+shared git directory.
+
+**Root cause.** lefthook installs from three places, none of which asks which tree it is in:
+
+- the `lefthook` package's own `postinstall` (`lefthook install -f`, outside CI);
+- the root `prepare` script, which ran `lefthook install`;
+- `lefthook run`, which reinstalls the hooks when `lefthook.yml` has changed since the last
+  install.
+
+A dependency install in a worktree reaches the first two, and pnpm 11 starts one by itself before
+a script in a tree with no `node_modules`.
+
+**Guard.**
+
+1. `pnpm-workspace.yaml` sets `allowBuilds.lefthook: false`, so its `postinstall` never runs.
+2. `prepare` runs `scripts/install-git-hooks.mts`, which skips a linked worktree (its git dir
+   differs from the common one).
+3. `lefthook.yml` sets `no_auto_install: true`. A hook type added to the file appears after the
+   next `prepare` in the primary checkout.
+4. `scripts/install-git-hooks.test.mts` (in `pnpm test:scripts`) covers the script and the two
+   settings.
+
+A worktree on a branch without this guard still rewrites the hooks.
+
+**Repair.** In the primary checkout, on a branch with the guard: `pnpm exec lefthook install -f`.
+
+**Instances.**
+
+- **Shared hooks pointing into a removed worktree (2026-12-30).**
+
+**Review checklist.**
+
+- Does a new install step write to the git directory? What does it write from a linked worktree?

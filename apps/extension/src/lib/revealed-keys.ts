@@ -1,9 +1,11 @@
 /**
- * The posts the user chose to show, by `ContentNode.revealKey`, for a feed that
- * removes elements and builds new ones for the same content (X). Held in memory
- * for the life of the document: nothing is stored or sent.
+ * What is remembered about a post by `ContentNode.revealKey`, for a feed that
+ * removes elements and builds new ones for the same content (X): whether the
+ * user chose to show it, and whether its concealment was already counted. Held
+ * in memory for the life of the document: nothing is stored or sent.
  */
 const shownKeys = new Set<string>();
+const countedKeys = new Set<string>();
 
 /** The key each concealed element carries, for the "Show" click and the sweeps
  *  that only have the element. */
@@ -27,4 +29,12 @@ export function wasShown(key: string): boolean {
  *  again" arrives (issue #700). */
 export function forgetShownKeys(): void {
   shownKeys.clear();
+}
+
+/** True the first time `key` is asked about: a rebuilt post that is concealed
+ *  again is no new hit. */
+export function countOnce(key: string): boolean {
+  if (countedKeys.has(key)) return false;
+  countedKeys.add(key);
+  return true;
 }

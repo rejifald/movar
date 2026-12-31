@@ -27,7 +27,8 @@
  * Covered: both front ends above, quoted posts and translated posts in the
  * signed-in markup. A post with no text block gets no node (fail open).
  *
- * NOT verified: the home feed, long reply threads, mobile X, how a signed-out
+ * NOT verified: the running extension on the signed-in home feed and long reply
+ * threads (only the selectors were checked there), mobile X, how a signed-out
  * quote is marked up, and the translation line's wording under a non-Ukrainian
  * UI (unrecognised wording leaves `translatedFrom` unset). Because of the quote
  * gap, a post's text is its FIRST unquoted block: a second one is left unread

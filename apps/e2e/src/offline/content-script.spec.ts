@@ -190,6 +190,17 @@ test.describe('content script — mocked sites', () => {
     const ukCard = movarPage.locator('ytd-video-renderer[data-uk-card]');
     await expect(ukCard).not.toHaveAttribute('data-movar-content-blurred', /.*/);
 
+    // A real click on the curtain, outside its buttons, is not a click on the
+    // card: the site's own handler on it must not hear it.
+    const card = blurredCards.first();
+    await card.evaluate((el) => {
+      el.addEventListener('click', () => {
+        el.dataset['testOpened'] = '';
+      });
+    });
+    await card.locator('[data-movar-curtain]').click({ position: { x: 4, y: 4 } });
+    await expect(card).not.toHaveAttribute('data-test-opened', /.*/);
+
     // Item 8: CorrectionEvent assertion — content.ts logs one 'dom' event
     // per blurred card. Two RU cards → at least 2 events with mechanism:'dom'.
     await expect

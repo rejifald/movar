@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { containerBand } from '@movar/theme';
 import { attachCurtain } from './curtain';
-import { setBody, getHost } from './dom.test-utils';
+import { setBody, getHost, getShadow } from './dom.test-utils';
 
 // Global setup in test-setup.ts clears body/head/lang before each test and
 // invokes detachAllCurtains in afterEach when a [data-movar-curtain] host
@@ -660,4 +660,24 @@ describe('attachCurtain — cover mode, children streamed in after attach', () =
     expect(late.hasAttribute('inert')).toBe(false);
     expect(late.getAttribute('aria-hidden')).not.toBe('true');
   });
+});
+
+describe('attachCurtain — cover mode clicks', () => {
+  it.each(['click', 'auxclick'])(
+    'keeps a %s outside the buttons away from the covered page',
+    (type) => {
+      setBody('<a href="/post"><div id="t"><span>a</span></div></a>');
+      const target = document.querySelector<HTMLElement>('#t')!;
+      const handle = attachCurtain(target, { mode: 'cover', title: 'x', actions: [] });
+      const heard = vi.fn();
+      document.body.addEventListener(type, heard, { once: true });
+      const backdrop = getShadow(handle.host).querySelector('.curtain')!;
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, composed: true });
+
+      backdrop.dispatchEvent(event);
+
+      expect(heard).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(true);
+    },
+  );
 });

@@ -59,7 +59,7 @@ No runtime dependencies — intentional, keeps the module testable in Node with 
 
 ## Consumers
 
-- `@movar/page-content` — Google and YouTube extractors call `isGoogleHost` / `isYouTubeHost` from their `matches()` predicate to guard content-model activation.
+- `@movar/page-content` — Google, YouTube and X extractors call `isGoogleHost` / `isYouTubeHost` / `isXHost` from their `matches()` predicate to guard content-model activation.
 - `apps/extension/src/sites/google/` and `apps/extension/src/sites/youtube/` — site adapters import these predicates for their `matchHost` field, keeping the ccTLD logic in one place.
 
 ## Working on it

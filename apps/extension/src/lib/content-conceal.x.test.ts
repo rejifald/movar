@@ -5,12 +5,23 @@ import { francRung3Resolver } from '@movar/lang-detect/franc';
 import { X_EXTRACTOR } from '@movar/page-content/x';
 import { defaultSettings } from '@movar/settings';
 import type { ConcealMode } from '@movar/settings';
-import { applyContentFilter, hideAllConcealed, revealNode } from './content-conceal';
+import type { FilteredCard } from '@movar/page-content/types';
+import {
+  applyContentFilter,
+  hideAllConcealed,
+  revealAllNodes,
+  revealNode,
+} from './content-conceal';
 import type { SnippetClassifier } from './content-conceal';
 import { applyContentModification } from './content-modification';
 import type { ContentPresenter } from './content-presenter';
 import { createContentPresenterAdapter } from './content-presenter-factory';
-import { CONTENT_BLURRED_ATTR, HIDDEN_ATTR, REVEALED_ATTR } from './movar-markers';
+import {
+  CONTENT_BLURRED_ATTR,
+  CURTAIN_HOST_ATTR,
+  HIDDEN_ATTR,
+  REVEALED_ATTR,
+} from './movar-markers';
 import { forgetShownKeys } from './revealed-keys';
 
 vi.mock('./lang-detect-bridge', () => ({ classifySnippets: vi.fn() }));
@@ -55,8 +66,8 @@ beforeEach(() => {
   };
 });
 
-async function filter(concealMode: ConcealMode = 'curtain'): Promise<void> {
-  await applyContentFilter(X_EXTRACTOR.extract(document), {
+async function filter(concealMode: ConcealMode = 'curtain'): Promise<FilteredCard[]> {
+  return applyContentFilter(X_EXTRACTOR.extract(document), {
     candidateCodes: CANDIDATES,
     enabled: new Set<LanguageCode>(['uk']),
     classify,
@@ -177,6 +188,69 @@ describe('Show is remembered per post', () => {
     document.body.innerHTML = tweet(block('ru', CLEAR_RU));
     await filter();
     expect(covered()).toEqual(['ARTICLE']);
+  });
+});
+
+describe('"Show everything" is remembered per post', () => {
+  it('keeps a rebuilt element visible', async () => {
+    const page =
+      tweet(block('uk', CLEAR_UK) + quote(block('ru', CLEAR_RU))) +
+      tweet(block('ru', CLEAR_RU), '2');
+    document.body.innerHTML = page;
+    await filter();
+    revealAllNodes(document, presenter);
+
+    document.body.innerHTML = page;
+    await filter();
+
+    expect(covered()).toEqual([]);
+  });
+
+  it('remembers a post that was hidden because its curtain did not come up', async () => {
+    presenter = { ...presenter, attachContentCurtain: () => null };
+    document.body.innerHTML = tweet(block('ru', CLEAR_RU), '3');
+    await filter();
+    expect(document.querySelectorAll(`[${HIDDEN_ATTR}]`)).toHaveLength(1);
+    revealAllNodes(document, presenter);
+
+    document.body.innerHTML = tweet(block('ru', CLEAR_RU), '3');
+    await filter();
+
+    expect(document.querySelectorAll(`[${HIDDEN_ATTR}]`)).toHaveLength(0);
+  });
+});
+
+describe('a rebuilt post is one hit', () => {
+  it('conceals it again but reports it once, for the post and the quote', async () => {
+    const page =
+      tweet(block('ru', CLEAR_RU), '4') +
+      tweet(block('uk', CLEAR_UK) + quote(block('ru', CLEAR_RU)), '5');
+    document.body.innerHTML = page;
+    expect(await filter()).toHaveLength(2);
+
+    document.body.innerHTML = page;
+
+    expect(await filter()).toEqual([]);
+    expect(covered()).toEqual(['ARTICLE', 'DIV']);
+  });
+});
+
+describe('a click on the curtain', () => {
+  it('does not reach the post or its quote', async () => {
+    document.body.innerHTML =
+      tweet(block('ru', CLEAR_RU), '6') +
+      tweet(block('uk', CLEAR_UK) + quote(block('ru', CLEAR_RU)), '7');
+    await filter();
+    const opened = vi.fn();
+    for (const el of document.querySelectorAll('article, [role="link"]')) {
+      el.addEventListener('click', opened);
+    }
+
+    for (const host of document.querySelectorAll<HTMLElement>(`[${CURTAIN_HOST_ATTR}]`)) {
+      host.shadowRoot!.querySelector<HTMLElement>('.curtain')!.click();
+    }
+
+    expect(opened).not.toHaveBeenCalled();
   });
 });
 

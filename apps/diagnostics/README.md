@@ -92,7 +92,7 @@ process-compose as `extension-diagnostics`). For a one-off build, load
   results match what the product would do — it won't catch
   product-integration-specific quirks.
 - **Content cards are host-scoped.** `buildModelForHost` only has extractors for
-  Google & YouTube; on other hosts the Content section is empty (the picker
+  Google, YouTube & X; on other hosts the Content section is empty (the picker
   model still runs everywhere). This mirrors the product.
 - **Candidate set.** Classifies across `priority ∪ blocked` from the product's
   `defaultSettings` (`uk` ∪ `ru`), and flags `blocked` (`ru`). Edit in

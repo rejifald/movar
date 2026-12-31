@@ -29,7 +29,7 @@ import {
   CONTENT_BLURRED_ATTR as BLURRED_ATTR,
   REVEALED_ATTR,
 } from './movar-markers';
-import { rememberShown, tagRevealKey, wasShown } from './revealed-keys';
+import { countOnce, rememberShown, tagRevealKey, wasShown } from './revealed-keys';
 
 /** Cards concealed as curtain-only, for the sweeps that only have the element:
  *  "hide" must not escalate them. */
@@ -369,11 +369,13 @@ export function revealAllNodes(root: ParentNode = document, presenter?: ContentP
   for (const card of root.querySelectorAll<HTMLElement>(`[${BLURRED_ATTR}]`)) {
     card.removeAttribute(BLURRED_ATTR);
     card.setAttribute(REVEALED_ATTR, 'true');
+    rememberShown(card);
     presenter?.detachCurtains(card);
   }
   for (const card of root.querySelectorAll<HTMLElement>(HIDDEN_CONTENT_SELECTOR)) {
     restoreElement(card);
     card.setAttribute(REVEALED_ATTR, 'true');
+    rememberShown(card);
   }
 }
 
@@ -750,7 +752,8 @@ function settleCard(
     if (isConcealed(node)) unconcealNode(node.el, opts.presenter);
     return;
   }
-  if (concealNode(node, language, opts)) {
+  if (!concealNode(node, language, opts)) return;
+  if (node.revealKey === undefined || countOnce(node.revealKey)) {
     hits.push({ el: node.el, fromLang: language, kind: node.kind });
   }
 }
@@ -796,7 +799,8 @@ function unconcealNode(el: HTMLElement, presenter?: ContentPresenter): void {
  * decision — the block-only rung-margin gate for text cards, the fused gate for
  * declared ones — stays here. The blur curtains' color scheme is read from the
  * page-mode context. Returns the nodes newly concealed on this call, so the
- * caller can log one correction event per card.
+ * caller can log one correction event per card. A node with a `revealKey` is
+ * returned once per document, however often its element is rebuilt.
  */
 export async function applyContentFilter(
   model: PageContentModel,

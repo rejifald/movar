@@ -137,7 +137,7 @@ src/
     capability-loader.ts    — provisionCapabilities(needs): loads the chunks via runtime.getURL
     concealment.ts        — takes site elements out of sight and puts them back; owns the record undo reads
     content-conceal.ts    — applyContentFilter: card concealment
-    revealed-keys.ts      — posts the user showed, by `revealKey`, for feeds that rebuild elements (memory only)
+    revealed-keys.ts      — posts shown or already counted, by `revealKey`, for feeds that rebuild elements (memory only)
     picker-filter.ts      — filterPickers: picker-entry concealment
     inline-style.ts       — reads and puts back one inline property exactly; shared by concealment + curtain
     movar-markers.ts      — `data-movar-*` names, split into inserted nodes and stamps
@@ -203,7 +203,7 @@ store-assets/             — browser store screenshots, copy, storyboards
 | Dep                               | Role                                                                                            |
 | --------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `@movar/lang-detect`              | Language detection + BCP-47 normalization + `LanguageCode`, used in content filter and strategy |
-| `@movar/host-match`               | Host predicates (`isGoogleHost`/`isYouTubeHost`) consumed by `src/sites/` adapters              |
+| `@movar/host-match`               | Host predicates (`isGoogleHost`/`isYouTubeHost`/`isXHost`) consumed by `src/sites/` adapters    |
 | `@movar/lang-pickers`             | Classify, extract, redirect, and build models for on-site language pickers                      |
 | `@movar/page-content`             | Host-specific content-node models (registry + Google + YouTube + X plug-ins)                    |
 | `@movar/page-language`            | Detects the language the page is actually serving                                               |

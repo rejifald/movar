@@ -156,7 +156,7 @@ DoD: [#57](https://github.com/rejifald/movar/issues/57).
 
 - **Override → back-feed loop** → deferred to vNext ([#58](https://github.com/rejifald/movar/issues/58)).
 - **Belarusian / multi-language** — separate theme; not this version.
-- **New site extractors** beyond Google/YouTube.
+- **New site extractors** beyond Google, YouTube and X.
 - **macOS direct-download DMG** — App Store only this version.
 
 ### Version Definition of Done (the wrap-up gate)

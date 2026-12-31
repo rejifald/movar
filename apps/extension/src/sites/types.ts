@@ -5,7 +5,7 @@
  * site's language as a {@link SiteRule}; the content-script applier
  * (`lib/strategy.ts`) reads {@link LangStrategy} and {@link encodedValue}. The
  * redirect rules used to live in `@movar/host-match` — only the host predicates
- * (`isGoogleHost`/`isYouTubeHost`, shared with the page-content extractors)
+ * (`isGoogleHost`/`isYouTubeHost`/`isXHost`, shared with the page-content extractors)
  * remain there now; the rule data is co-located with each site.
  */
 import type { LanguageCode } from '@movar/lang-detect';

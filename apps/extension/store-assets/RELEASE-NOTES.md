@@ -83,6 +83,57 @@ this block is parsed, so it never becomes a category.
 
 ---
 
+## 1.12.0
+
+A minor release. Hiding Russian posts on X leads under Нове: it is the first new
+site for content hiding since YouTube. The bullet says a curtain always stays,
+because the "Приховувати" setting promises the opposite, and it limits translated
+posts to X's Ukrainian interface, the only one where Movar reads that line. Both
+hiding items say «якщо ввімкнено приховування вмісту», since it is off by
+default. The titles item leaves out that a few Russian titles only the old guess
+caught are visible again: many more are hidden now. The macOS floor is stated
+because macOS 11 users will get no update.
+
+### Українська (uk)
+
+```
+Що нового у версії 1.12.0
+
+Нове
+• Якщо ввімкнено приховування вмісту, Мовар ховає російські дописи й у X, зокрема цитовані. Коли інтерфейс X українською — також дописи, які X переклав з російської. На місці дописа завжди лишається завіса, навіть якщо обрано «Приховувати»: інакше X одразу довантажує нові. Після «Показати» допис видно, доки сторінка відкрита.
+• Mac: у застосунку Мовар нове вікно. Аудит сайту, мови, пропущені сайти й приховування вмісту мають окремі розділи на бічній панелі. Потрібна macOS 12 або новіша.
+
+Покращено
+• Якщо ввімкнено приховування вмісту, Мовар краще впізнає короткі російські заголовки й назви товарів — за закінченнями й типовими словами, навіть коли в назві немає жодної літери, що видає російську. Українську назву він більше не ховає лише через статистичну здогадку.
+
+Виправлено
+• Пауза діє одразу, навіть якщо Мовар саме збирався перемкнути сторінку.
+• «Завжди пропускати цей сайт» діє й у вже відкритих вкладках. Коли сайт прибрати з пропущених, вони знову працюють без перезавантаження.
+• Мовар не втручається в перевірку браузера від Cloudflare, тож вона може завершитися.
+• Натискання на завісу більше не відкриває картку під нею.
+• Якщо змінити налаштування, поки Мовар ховає вміст, цей вміст більше не лишається на видноті.
+```
+
+### English (en)
+
+```
+What's new in 1.12.0
+
+New
+• With content hiding on, Movar now hides Russian posts on X too, including quoted ones. When X's interface is in Ukrainian, that covers posts X translated from Russian as well. A curtain always stays in the post's place, even if you chose "Hide": otherwise X loads new posts at once. After "Show", the post stays visible while the page is open.
+• Mac: the Movar app has a new window. Site audits, languages, skipped sites and content hiding each have their own place in the sidebar. It needs macOS 12 or newer.
+
+Improved
+• With content hiding on, Movar is better at recognizing short Russian headlines and product names. It goes by word endings and common words, even when no letter gives Russian away. It no longer hides a Ukrainian name on a statistical guess alone.
+
+Fixed
+• A pause takes effect at once, even if Movar was about to switch the page.
+• "Always skip this site" now covers tabs that are already open. When you stop skipping the site, they work again without a reload.
+• Movar stays out of Cloudflare's browser check, so the check can finish.
+• A click on a curtain no longer opens the card under it.
+• Changing a setting while Movar is hiding content no longer leaves that content in view.
+```
+
 ## 1.11.0
 
 A minor release: the new logo is the change every user sees, so it leads under

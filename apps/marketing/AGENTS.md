@@ -226,8 +226,8 @@ capability-claim guard: a guide page's `movar.claim`/`.body` that uses a hiding 
 host the extension has a page-content model for (`apps/extension/src/sites/registry.ts`'s
 `models`, hand-mirrored because marketing cannot import the extension) or be one of the pages
 about such a host. It was written after seven callouts were found promising per-card hiding on
-Facebook, Instagram, X, Telegram, TikTok, Steam, Netflix, Spotify and Gmail — none of which has
-a model.
+Facebook, Instagram, X, Telegram, TikTok, Steam, Netflix, Spotify and Gmail — none of which had
+a model then (X got one in extension 1.12.0).
 
 **Key sections on the home page** (in render order): `Header`, `Hero`, `Problem`, `Stakes`, `HowItWorks`, `Privacy`, `Examples`, `Limitations`, `Close`, `Footer`. `BeforeAfter` exists as a component and Storybook story but is not currently rendered in any page.
 

@@ -144,7 +144,7 @@
 "concealMode.curtain.label" = "Лишати за завісою";
 "concealMode.curtain.description" = "Розмивається, але лишається на місці — натисніть, щоб зазирнути";
 "concealMode.hide.label" = "Приховувати";
-"concealMode.hide.description" = "Зникає, а сусідні картки змикаються";
+"concealMode.hide.description" = "Зникає, а в X лишається за завісою";
 
 "options.allowlist.title" = "Сайти, які Мовар пропускає";
 "options.allowlist.empty" = "Поки що Мовар не пропускає жодного сайту.";
@@ -479,7 +479,7 @@
 "mac.status.sentenceOn" = "Мовар увімкнений у Safari. Він працює там, а не в цьому вікні.";
 "mac.hide.statusOff" = "Зараз Мовар нічого не ховає.";
 "mac.hide.statusCurtain" = "Мовар ховає вміст заблокованими мовами й лишає його за завісою.";
-"mac.hide.statusHide" = "Мовар ховає вміст заблокованими мовами — він зникає зі сторінки.";
+"mac.hide.statusHide" = "Мовар ховає вміст заблокованими мовами — він зникає зі сторінки, а в X лишається за завісою.";
 "settings.priority.dragHint" = "Перетягніть, щоб змінити порядок.";
 "mac.row.expanded" = "розгорнуто";
 "mac.row.collapsed" = "згорнуто";

@@ -17,6 +17,7 @@
 - e6de54c: "Always skip this site" and turning Movar off now also stop it in tabs that are already open. When you turn it back on, those tabs work again without a reload.
 - 3000f07: Movar no longer switches a page's language after you pause it, snooze the site, choose "Show everything" or move to another page while it is still working out what language the page is in. A settings change made while Movar is hiding content no longer leaves that content visible until the page changes.
 - ecf423c: A click on a hidden card's curtain no longer opens or expands what it covers. On X, posts shown with "Show everything" stay shown after X rebuilds them, and a post rebuilt while scrolling is no longer counted again.
+- The "Hide" setting now says what it does on X: the post stays behind a curtain there instead of disappearing.
 
 ## 1.11.0
 

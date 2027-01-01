@@ -87,7 +87,7 @@ this block is parsed, so it never becomes a category.
 
 A minor release. Hiding Russian posts on X leads under Нове: it is the first new
 site for content hiding since YouTube. The bullet says a curtain always stays,
-because the "Приховувати" setting promises the opposite, and it limits translated
+because "Приховувати" removes cards everywhere else, and it limits translated
 posts to X's Ukrainian interface, the only one where Movar reads that line. Both
 hiding items say «якщо ввімкнено приховування вмісту», since it is off by
 default. The titles item leaves out that a few Russian titles only the old guess

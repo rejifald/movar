@@ -16,7 +16,7 @@ What it does
 
 - Declares your language to search engines. Movar attaches your real language to the query itself, so Google, Bing, DuckDuckGo, and YouTube answer in the right one instead of guessing from your letters.
 - Switches multilingual sites to your language. When a site hides your version behind another language, Movar takes you straight to yours — automatically, no hunting for the switch.
-- Filters out what still slips through (optional). On sites that serve the wrong language no matter what you set, Movar conceals those posts, videos, and results — behind a reversible curtain by default, or hidden outright if you prefer — and prunes the unwanted options from on-site language switchers, item by item, nothing translated. Off by default; turn it on in settings.
+- Filters out what still slips through (optional). On sites that serve the wrong language no matter what you set, Movar conceals those posts, videos, and results — behind a reversible curtain by default, or hidden outright if you prefer, except on X, where the curtain always stays — and prunes the unwanted options from on-site language switchers, item by item, nothing translated. Off by default; turn it on in settings.
 
 Examples
 
@@ -29,7 +29,7 @@ A few concrete cases:
 
 Where it works
 
-The search corrections cover every country version of Google, and the list of multilingual sites Movar can switch keeps growing. You choose your language once on the options page, from the seven Movar currently offers.
+The search corrections cover every country version of Google, and the list of multilingual sites Movar can switch keeps growing. Item-by-item filtering works on Google results, YouTube videos, and X posts. You choose your language once on the options page, from the seven Movar currently offers.
 
 How it works
 

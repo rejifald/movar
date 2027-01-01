@@ -5,7 +5,7 @@
  *
  * Movar hides Russian-language CONTENT CARDS only where the extension has a
  * page-content model for that surface — `apps/extension/src/sites/registry.ts`
- * (`const models: readonly SiteModel[] = [googleModel, youtubeModel];`, per
+ * (`const models: readonly SiteModel[] = [googleModel, youtubeModel, xModel];`, per
  * `apps/extension/AGENTS.md`). A guide page whose callout claims Movar
  * "hides" something on a host with no such model is a claim the product does
  * not back — see `docs/copy.md` and `.claude/skills/movar-copy/SKILL.md` §3,
@@ -43,10 +43,11 @@ const GUIDE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 /**
  * Hand-mirror of `models` in `apps/extension/src/sites/registry.ts`. Display
  * names, not content-collection ids — this is what a reader-facing sentence
- * would actually say ("Google", "YouTube"), matched as a plain substring of
- * the field under test.
+ * would actually say ("Google", "YouTube", "X"), matched as a whole word in
+ * the field under test: a bare substring would let any Latin "X" ("Xbox")
+ * stand in for the network.
  */
-const HOSTS_WITH_CONTENT_MODEL = ['Google', 'YouTube'];
+const HOSTS_WITH_CONTENT_MODEL = ['Google', 'YouTube', 'X'];
 
 /**
  * Guide pages whose entire subject IS a modelled host, so a hiding claim in
@@ -125,10 +126,16 @@ function readGuidePages(): readonly GuidePage[] {
     });
 }
 
+/** Whether `text` names `host` as a word of its own. Letter lookarounds, not
+ *  `\b`, for the reason given at {@link HIDING_VERB_PATTERN}. */
+function namesHost(text: string, host: string): boolean {
+  return new RegExp(String.raw`(?<![\p{L}\p{N}])${host}(?![\p{L}\p{N}])`, 'u').test(text);
+}
+
 /** Whether `text` makes its own hiding claim believable — either it names a
  *  modelled host directly, or the page it belongs to is entirely about one. */
 function namesAModelledHost(text: string, pageId: string): boolean {
-  if (HOSTS_WITH_CONTENT_MODEL.some((host) => text.includes(host))) return true;
+  if (HOSTS_WITH_CONTENT_MODEL.some((host) => namesHost(text, host))) return true;
   return PAGES_ABOUT_MODELLED_HOSTS.has(pageId);
 }
 

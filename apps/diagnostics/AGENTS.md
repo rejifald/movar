@@ -71,7 +71,7 @@ apps/diagnostics/
 | Dep                    | Why                                                                                                             |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `@movar/lang-detect`   | `classifyBySnippet`, `francOracle`, `classifyDivergence`, `getProfiles` — the detection engine being calibrated |
-| `@movar/page-content`  | `buildModelForHost` + Google/YouTube extractors — identical card extraction as the product                      |
+| `@movar/page-content`  | `buildModelForHost` + Google/YouTube/X extractors — identical card extraction as the product                    |
 | `@movar/lang-pickers`  | `findLanguagePickers`, `buildPickerModel`, `detectPickerActiveLanguage` — picker model as the product uses it   |
 | `@movar/page-mode`     | `detectPageMode` + individual signal functions — page-mode tab shows the full signal chain                      |
 | `@movar/page-language` | `detectPageLanguageFromModel` + individual signal functions — page-language tab shows the sync redirect chain   |

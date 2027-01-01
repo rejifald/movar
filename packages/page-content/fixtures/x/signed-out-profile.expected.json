@@ -1,0 +1,32 @@
+{
+  "extractor": "x",
+  "roster": ["uk", "ru"],
+  "shape": {
+    "description": "Reconstructed signed-out X profile",
+    "selectors": {
+      "li > div[role='article'][data-href] > article[role='none']": 3,
+      "[data-testid]": 0,
+      "span[id$='-text']": 3
+    }
+  },
+  "nodes": [
+    {
+      "selector": "[data-fixture-id='ru']",
+      "note": "clear Russian",
+      "verdict": "hide",
+      "fromLang": "ru"
+    },
+    {
+      "selector": "[data-fixture-id='uk']",
+      "note": "clear Ukrainian",
+      "verdict": "keep",
+      "fromLang": "uk"
+    },
+    {
+      "selector": "[data-fixture-id='short-uk']",
+      "note": "short Ukrainian under a ru label",
+      "verdict": "keep",
+      "fromLang": "unknown"
+    }
+  ]
+}

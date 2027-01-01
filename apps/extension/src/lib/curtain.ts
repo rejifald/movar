@@ -55,6 +55,7 @@
  * pointer-events:none (children inherit; our host overrides with
  * pointer-events:auto). So a keyboard or screen-reader user can no longer Tab
  * into or read blocked-language content behind the curtain until they reveal it.
+ * A click that lands on the curtain goes no further than its host.
  * The host (added after the side-effects, never inert) keeps the "Show" action
  * reachable. `aria-hidden` is kept alongside `inert` for engines with only
  * partial `inert` support.
@@ -980,6 +981,14 @@ function buildCurtainHost(opts: CurtainOptions, skin: CurtainSkin): HostWithHand
   return host;
 }
 
+/** A click on a cover curtain is not a click on what it covers: left to bubble,
+ *  it reaches the site's handler on the card (on X, opening the hidden post) or
+ *  follows a link around it. The buttons have run by the time it gets here. */
+function swallowClick(event: Event): void {
+  event.stopPropagation();
+  event.preventDefault();
+}
+
 /** Mount a cover-mode curtain: snapshot + apply the target's side effects,
  *  append the host inside the target, and wire the hover-peek. Returns the
  *  CoverRestore so attachCurtain's detach closure owns the revert. The peek
@@ -995,6 +1004,8 @@ function mountCoverCurtain(
   const peekFilter = opts.peekFilter ?? DEFAULT_PEEK_FILTER;
   const coverRestore = applyCoverSideEffects(target, childFilter);
   target.append(host);
+  host.addEventListener('click', swallowClick);
+  host.addEventListener('auxclick', swallowClick);
 
   // Hover-peek: relax the filter on the target's children when the user
   // mouses over or tabs into the curtain. One write to the CSS variable

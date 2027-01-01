@@ -63,6 +63,11 @@ extraction bugs live exactly in that mess, so a detection or extraction change n
 **real** saved page, not only a synthetic one. See
 [pitfalls §1](./pitfalls.md#1-language-detection-fed-non-content-text-sample-contamination).
 
+A change to how Movar decides that a title is Russian also runs against
+[`real-titles.json`](../apps/extension/src/test/real-titles.json): labelled product and video
+titles from Ukrainian shops and channels, judged through the real hide gate by
+`real-title-conceal.test.ts`. Never edit, relabel or drop a title to make a change pass.
+
 ### Fixtures show the post-Movar state
 
 A visual fixture or demo that shows Movar acting on a page reads as the product's promise: a

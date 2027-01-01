@@ -14,6 +14,8 @@ summary: Replace the bespoke `detectCyrillicLanguage` cascade — the sole autho
 
 This ADR does not touch the engine roster, orchestrator, sampler, or page-language path.
 
+**Amended (2026-12-30)** by [markerless-russian-titles.md](./markerless-russian-titles.md), decisions 4–6: rung 2c (word endings and curated words) sits between 2a and 2b, and a franc verdict hides only with a rung-2c piece behind it.
+
 ## Implementation status (2026-06-04)
 
 Phases 1–4 have landed in `@movar/lang-detect` and `apps/extension`:
@@ -42,6 +44,8 @@ Two facts shape every decision:
 Short text (franc returns `und` below [`MIN_LENGTH = 10`](../packages/lang-detect/src/engines/franc-core.ts:25); shaky well above); false positives on native content are unacceptable; coverage gaps (~45 mapped codes, [franc-core.ts:33](../packages/lang-detect/src/engines/franc-core.ts:33)); hot-path cost. So franc is the **rung-3 backstop** and an **off-path oracle** — never the primary authority.
 
 ## Decisions
+
+> **Amended 2026-12-30** by [markerless-russian-titles.md](./markerless-russian-titles.md): a new rung 2c (word endings and curated words) joins the ladder in decision 4, and franc may no longer hide on its own (decisions 5 and 6). Accepted, not yet implemented.
 
 1. **Replace `detectCyrillicLanguage` with `classifyBySnippet(text, candidates)`** — a synchronous, candidate-set-scoped set-difference classifier; sole authority for per-snippet concealment.
 2. **Each language ships a declarative `LanguageProfile = { code, alphabet, words: { function, frequent } }`.** No per-character weights, no `scriptDefault`, no coverage metric. `alphabet` and `words.function` are hand-auditable; `words.frequent` is corpus-generated.
@@ -84,7 +88,7 @@ export interface LanguageProfile {
 export interface SnippetVerdict {
   language: LanguageCode | 'unknown'; // 'unknown' = do not conceal
   margin: number; // winner − runner-up, normalized 0..1
-  rung: 1 | '2a' | '2b' | 3 | null; // which rung decided; for telemetry + divergences
+  rung: 1 | '2a' | '2c' | '2b' | 3 | null; // which rung decided; for telemetry + divergences
 }
 
 /** Sync. Candidates = the user's enabled languages ∪ imposed overlay. */
@@ -122,12 +126,13 @@ The `be-pure` fixture ([fixtures.ts:80-83](../packages/lang-detect/test/fixtures
 
 `classifyBySnippet` stays symmetric; the block-only asymmetry lives in the conceal predicate. Shipped strict, loosened from the oracle's measured per-pair false-positive vs. leak rates:
 
-| Rung                | Verdict fires when                    | `minHideMargin` (to hide)                | Length gate     |
-| ------------------- | ------------------------------------- | ---------------------------------------- | --------------- |
-| 1 — alphabet        | winner ≥1 distinctive char, margin ≥1 | 1                                        | none            |
-| 2a — function words | winner ≥1 marker, margin ≥1           | **1** (closed-class → highest precision) | none            |
-| 2b — frequent words | winner ≥1 marker, margin ≥1           | **2** (resist single-word contamination) | none            |
-| 3 — franc           | `franc()` non-`und`, margin ≥ bar     | hide-only (asymmetric)                   | **≥ ~24 chars** |
+| Rung                | Verdict fires when                    | `minHideMargin` (to hide)                   | Length gate     |
+| ------------------- | ------------------------------------- | ------------------------------------------- | --------------- |
+| 1 — alphabet        | winner ≥1 distinctive char, margin ≥1 | 1                                           | none            |
+| 2a — function words | winner ≥1 marker, margin ≥1           | **1** (closed-class → highest precision)    | none            |
+| 2c — endings, words | winner ≥2 pieces net of the runner-up | **2** (a brand name supplies one by itself) | none            |
+| 2b — frequent words | winner ≥1 marker, margin ≥1           | **2** (resist single-word contamination)    | none            |
+| 3 — franc           | `franc()` non-`und`, margin ≥ bar     | 0.22, **and** a rung-2c net lead ≥ 1        | **≥ ~24 chars** |
 
 Rung 2a's bar of 1 is justified because grammatical markers are closed-class (no borrowing, no proper-noun collisions) and short (present in short titles). Rung 2b's bar of 2 guards against a single contaminating marker; cognates spelled identically cancel via set-difference, and the oracle surfaces systematic false-markers to fix. The integers are not load-bearing — the oracle calibrates them.
 
@@ -165,7 +170,7 @@ export interface DetectionDivergence {
   classifier: {
     language: LanguageCode | 'unknown';
     margin: number;
-    rung: 1 | '2a' | '2b' | 3 | null;
+    rung: 1 | '2a' | '2c' | '2b' | 3 | null;
   };
   oracle: { language: LanguageCode | null; margin: number; engine: string };
   sample: string; // local-only, ephemeral, trimmed. Never sent.

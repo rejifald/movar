@@ -9,7 +9,8 @@ export interface ContentCurtainRequest {
   target: HTMLElement;
   language: LanguageCode;
   reveal(): void;
-  hideAll(): void;
+  /** Absent on a curtain-only card, which "Hide all" could not change. */
+  hideAll?: (() => void) | undefined;
 }
 
 export interface PickerSurvivorTooltipRequest {

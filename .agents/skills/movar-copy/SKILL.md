@@ -66,7 +66,7 @@ catching it. Recent examples of claims that were false when written:
 - «список сайтів, який ми постійно розширюємо» — there is no list;
   `@movar/lang-pickers` walks the DOM for any switcher.
 - Per-element filtering implied to work on marketplaces — `models` is
-  `[googleModel, youtubeModel]` and nothing else.
+  `[googleModel, youtubeModel, xModel]` and nothing else.
 - «Знімки з реальної збірки — не макет» on the homepage drum — the PNGs are
   Storybook-rendered approximations with fictitious `.example` domains, which
   `apps/extension/store-assets/REQUIREMENTS.md` in fact **requires**.

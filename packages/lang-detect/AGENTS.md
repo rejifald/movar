@@ -1,15 +1,15 @@
 # Language Detection — `@movar/lang-detect`
 
-> Two detection stacks in one package: a cheap Cyrillic letter-signal heuristic (uk/ru/be/bg) plus a four-rung snippet classifier backed by BCP-47 code normalization — everything the rest of the monorepo needs to identify and act on a language signal.
+> Two detection stacks in one package: a cheap Cyrillic letter-signal heuristic (uk/ru/be/bg) plus a five-rung snippet classifier backed by BCP-47 code normalization — everything the rest of the monorepo needs to identify and act on a language signal.
 
 ## What it does
 
 - **Cheap heuristic** (`detectCyrillicLanguage`, `isRussian`): single-pass regex count over distinctive Cyrillic letters (і/ї/є/ґ → uk; ы/ё → ru; ў → be; dense ъ → bg), then a contradiction check that withdraws a call the text argues with (Belarusian without a `ў` is not Ukrainian, however many `і` it has). Returns a `DetectionResult` with `language` and `ukScore`/`ruScore` — the tallies survive a withdrawal. Used where performance matters most (content-script hot path).
-- **Snippet classifier** (`classifyBySnippet`): four-rung ladder — (1) candidate-set-relative distinctive alphabet chars, (2a) function words, (2b) corpus-frequent words, (3) franc trigram backstop — over which sits one veto: a winner whose own alphabet cannot account for 2% of the text's letters (`CONTRADICTION_SHARE`) loses to `'unknown'`, and the runner-up is not promoted. Returns a `SnippetVerdict` with `language`, `margin`, and the deciding `rung`. Distinctiveness is always computed at runtime against the passed candidate set; nothing is pre-differenced.
+- **Snippet classifier** (`classifyBySnippet`): five-rung ladder, in reading order — (1) candidate-set-relative distinctive alphabet chars, (2a) function words, (2c) word endings and curated title words, on a lead of two, (2b) corpus-frequent words, (3) franc trigram backstop — over which sits one veto: a winner whose own alphabet cannot account for 2% of the text's letters (`CONTRADICTION_SHARE`) loses to `'unknown'`, and the runner-up is not promoted. Returns a `SnippetVerdict` with `language`, `margin`, and the deciding `rung`. Distinctiveness is always computed at runtime against the passed candidate set; nothing is pre-differenced.
 - **Tier-7 engine orchestrator** (`detectLanguageFromText`, `ENGINES`): walks `[chromeAiEngine, francEngine]` in order, returns the first non-null result. chrome-ai (the browser's on-device LanguageDetector, Chrome 138+) is opportunistic — never triggers a download; falls through to franc (always available, ~170 KB, 187 languages).
 - **Shadow oracle** (`classifyDivergence`, `francOracle`): off-path comparison between the snippet classifier's verdict and a franc oracle, producing a `DivergenceKind` trichotomy (`confirm`/`contradict`/`abstain`). Used by the diagnostics dev-extension only — never ships in the published extension.
 - **BCP-47 normalization** (`normalizeLanguageCode`, `normalizeBCP47`): ALIASES table maps URL slugs, hreflang values, localized picker text, and UA exonyms (e.g. `ua`→`uk`, `по-русски`→`ru`, `російська мова`→`ru`) to canonical ISO 639-1 codes. Two entry points: `normalizeLanguageCode` is strict exact-match (never splits on hyphens — safe for URL paths); `normalizeBCP47` additionally strips region/script suffixes (only for documented BCP-47 inputs like `<html lang>` or `hreflang`).
-- **Profile registry** (`PROFILES`, `getProfiles`): declarative `LanguageProfile` records for uk/ru/be/en with alphabets, hand-curated function words, and generated frequent-word lists.
+- **Profile registry** (`PROFILES`, `getProfiles`): declarative `LanguageProfile` records for uk/ru/be/en with alphabets, hand-curated function words, word endings, curated title words, and generated frequent-word lists.
 
 ## Boundaries & invariants
 
@@ -41,10 +41,10 @@ behind the opt-in `@movar/lang-detect/franc` subpath (`src/franc.ts`).
 - `LanguageDetectionEngine` — interface: `id`, `isAvailable()`, `detect()`
 - `detectLanguageFromTextWith(engines, text, ctx?): Promise<DetectedLanguage | null>` — engine-agnostic dispatcher; caller supplies the roster (franc-free)
 - `chromeAiEngine` / `createChromeAiEngine()` — opportunistic chrome-ai engine singleton + factory (never triggers a model download)
-- `classifyBySnippet(text, candidates, rung3?): SnippetVerdict` — multi-rung snippet classifier (franc-free core; rung 3 fires only when a `Rung3Resolver` is injected). Delegates to langtell under `MOVAR_CLASSIFY_OPTIONS` (`isolateScripts`: each script of a mixed-script snippet is judged on its own evidence — see `../../docs/mixed-script-snippets.md`). Movar code must import it from here, never from `langtell/classify` directly
-- `LanguageProfile` — `{ code, alphabet, words: { function, frequent }, iso6393? }`
+- `classifyBySnippet(text, candidates, rung3?): SnippetVerdict` — multi-rung snippet classifier (franc-free core; rung 3 fires only when a `Rung3Resolver` is injected). Delegates to langtell under `MOVAR_CLASSIFY_OPTIONS` (`isolateScripts`: each script of a mixed-script snippet is judged on its own evidence — see `../../docs/mixed-script-snippets.md`; `curatedEvidence`: rung 2c reads Russian word endings — see `../../docs/markerless-russian-titles.md`). Movar code must import it from here, never from `langtell/classify` directly
+- `LanguageProfile` — `{ code, alphabet, words: { function, frequent }, endings?, iso6393? }`
 - `Rung3Resolver` — `(text, scoped) => SnippetVerdict | null` — injectable rung-3 backstop seam (the franc implementation lives on the `/franc` subpath)
-- `SnippetVerdict` — `{ language, margin, rung: 1 | '2a' | '2b' | 3 | null }`
+- `SnippetVerdict` — `{ language, margin, rung: 1 | '2a' | '2c' | '2b' | 3 | null, discriminating, pieces? }`; `pieces` is rung 2c's net lead for `language`, present when 2c or a later rung decided
 - `PROFILES` — registry of shipped profiles keyed by BCP-47 code (uk/ru/be/en)
 - `getProfiles(codes): LanguageProfile[]` — resolves codes, skips unknowns
 - `classifyDivergence(classifier, oracle, opts?): DivergenceKind` — shadow oracle comparison

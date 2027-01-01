@@ -29,6 +29,7 @@ const COPY_FEEDBACK_MS = 1_500;
 const RUNG_METHOD: Record<string, string> = {
   '1': 'distinctive letters',
   '2a': 'function words',
+  '2c': 'word endings and title words',
   '2b': 'frequent words',
   '3': 'letter trigrams',
 };

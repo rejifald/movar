@@ -33,6 +33,7 @@ export function createContentPresenterAdapter({
     },
     attachContentCurtain(request: ContentCurtainRequest): PresenterHandle {
       const content = getContentMessages();
+      const { hideAll } = request;
       return attachCurtain(request.target, {
         mode: 'cover',
         icon: defaultHiddenIcon(),
@@ -55,13 +56,17 @@ export function createContentPresenterAdapter({
               request.reveal();
             },
           },
-          {
-            label: content.contentHidden.hideAll,
-            variant: 'ghost',
-            onClick: () => {
-              request.hideAll();
-            },
-          },
+          ...(hideAll
+            ? [
+                {
+                  label: content.contentHidden.hideAll,
+                  variant: 'ghost' as const,
+                  onClick: () => {
+                    hideAll();
+                  },
+                },
+              ]
+            : []),
         ],
       });
     },

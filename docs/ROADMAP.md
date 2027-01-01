@@ -141,7 +141,7 @@ Upgrade `apps/diagnostics` from generic text sampling to running the product's
 per-item language verdict.
 
 A note on "page structure": Movar doesn't classify arbitrary structure — it runs
-per-host extractors (currently **Google SERP + YouTube**,
+per-host extractors (currently **Google SERP, YouTube, X**,
 `apps/extension/src/lib/page-content/`) that emit typed `ContentNode` cards. This
 view surfaces exactly that — which extractor matched, each card's `CardKind`, its
 sampled text, the `SnippetVerdict` (language, rung, margin), and whether the
@@ -156,7 +156,7 @@ DoD: [#57](https://github.com/rejifald/movar/issues/57).
 
 - **Override → back-feed loop** → deferred to vNext ([#58](https://github.com/rejifald/movar/issues/58)).
 - **Belarusian / multi-language** — separate theme; not this version.
-- **New site extractors** beyond Google/YouTube.
+- **New site extractors** beyond Google, YouTube and X.
 - **macOS direct-download DMG** — App Store only this version.
 
 ### Version Definition of Done (the wrap-up gate)
@@ -202,7 +202,7 @@ there's real card-scoped observation data. Full design: [#58](https://github.com
 - **Belarusian (be→uk), then multi-language separability.** Reuses the existing
   blocking; the constraint is linguistic separability, not politics. Belarusian
   is the natural first addition; the diagnostics candidate set already hints `be`.
-- **More site extractors** — broaden card-scoped coverage beyond Google/YouTube.
+- **More site extractors** — broaden card-scoped coverage beyond Google/YouTube/X.
 - **macOS direct-download** — a notarized, Developer-ID-signed DMG (the worktree
   already scaffolds `exportOptions/developer-id.plist`).
 
@@ -212,5 +212,6 @@ there's real card-scoped observation data. Full design: [#58](https://github.com
 
 - **Diagnostics architecture:** [docs/diagnostics-devtools-panel.md](diagnostics-devtools-panel.md)
 - **Per-snippet detection & oracle:** [docs/per-snippet-language-detection.md](per-snippet-language-detection.md)
+- **Russian titles without marker letters:** [docs/markerless-russian-titles.md](markerless-russian-titles.md)
 - **Page-language detection tiers:** [docs/on-device-language-detection.md](on-device-language-detection.md)
 - **Shipping:** [deployment-checklist.md](../deployment-checklist.md), [docs/release-credentials.md](release-credentials.md)

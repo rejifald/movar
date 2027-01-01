@@ -26,7 +26,7 @@ the published `@movar/extension`. See the ADR:
 On each sweep, the content script runs the product's own models over the live
 DOM and classifies what they find:
 
-- **Page-content model** (`buildModelForHost` — Google & YouTube today) →
+- **Page-content model** (`buildModelForHost` — Google, YouTube & X today) →
   content cards. Each card's pre-serialized text is classified with
   `classifyBySnippet` and marked **blocked** when its language is in the blocked
   set (i.e. the product would conceal it).
@@ -92,7 +92,7 @@ process-compose as `extension-diagnostics`). For a one-off build, load
   results match what the product would do — it won't catch
   product-integration-specific quirks.
 - **Content cards are host-scoped.** `buildModelForHost` only has extractors for
-  Google & YouTube; on other hosts the Content section is empty (the picker
+  Google, YouTube & X; on other hosts the Content section is empty (the picker
   model still runs everywhere). This mirrors the product.
 - **Candidate set.** Classifies across `priority ∪ blocked` from the product's
   `defaultSettings` (`uk` ∪ `ru`), and flags `blocked` (`ru`). Edit in

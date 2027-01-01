@@ -29,6 +29,11 @@ import {
   CONTENT_BLURRED_ATTR as BLURRED_ATTR,
   REVEALED_ATTR,
 } from './movar-markers';
+import { countOnce, rememberShown, tagRevealKey, wasShown } from './revealed-keys';
+
+/** Cards concealed as curtain-only, for the sweeps that only have the element:
+ *  "hide" must not escalate them. */
+const curtainOnlyCards = new WeakSet<HTMLElement>();
 
 // ─── Data attributes (stable contract — must not change) ─────────────────
 // Names live in ./movar-markers (imported at the top) so the content-script
@@ -60,7 +65,8 @@ const STAMP_RADIX = 36;
 
 /**
  * The CHECKED stamp's value: a fingerprint of the exact input a card was last
- * judged on — its declared language and its sampled text.
+ * judged on — its declared language, its sampled text, and the platform's
+ * language hint and translated-from label where the model carries them.
  *
  * A bare "was checked" flag made the FIRST read of a card final. That is wrong
  * for any card whose content changes after Movar first sees it: Google streams
@@ -72,8 +78,11 @@ const STAMP_RADIX = 36;
  * content — and only then: an unchanged card costs one hash per pass, never a
  * classifier call. FNV-1a over the input, plus its length, in base 36.
  */
-function judgmentKey(item: SnippetItem): string {
-  const input = `${item.declared ?? ''}\u0000${item.text}`;
+function judgmentKey(
+  item: SnippetItem,
+  { langHint = '', translatedFrom = '' }: Partial<ContentNode> = {},
+): string {
+  const input = `${item.declared ?? ''}\u0000${item.text}\u0000${langHint}\u0000${translatedFrom}`;
   let hash = FNV1A_OFFSET_BASIS;
   for (let i = 0; i < input.length; i++) {
     hash ^= input.codePointAt(i) ?? 0;
@@ -102,7 +111,7 @@ function mayJudge(node: ContentNode, item: SnippetItem, priorStamp: string | nul
   return (
     item.declared !== undefined &&
     item.text !== '' &&
-    priorStamp === judgmentKey({ text: '', declared: item.declared })
+    priorStamp === judgmentKey({ text: '', declared: item.declared }, node)
   );
 }
 
@@ -154,11 +163,14 @@ function curtainCard(
       reveal: () => {
         el.removeAttribute(BLURRED_ATTR);
         el.setAttribute(REVEALED_ATTR, 'true');
+        rememberShown(el);
       },
-      hideAll: () => {
-        hideAllConcealed(document, presenter);
-        onHideAll?.();
-      },
+      hideAll: curtainOnlyCards.has(el)
+        ? undefined
+        : () => {
+            hideAllConcealed(document, presenter);
+            onHideAll?.();
+          },
     });
     if (handle !== null) return true;
     el.removeAttribute(BLURRED_ATTR);
@@ -290,7 +302,7 @@ function concealEmptyAncestors(el: HTMLElement): void {
 /**
  * Conceal a ContentNode whose language is blocked. Dispatches on the
  * user's `opts.concealMode`: 'curtain' attaches a reversible curtain, 'hide'
- * sets display:none.
+ * sets display:none. A `curtainOnly` node gets the curtain in either mode.
  *
  * The blur curtain is delegated to an injected presenter. In hide mode, or when
  * presenter loading fails, the fallback is a hard hide so blocked content still
@@ -310,6 +322,13 @@ export function concealNode(
   // directly by callers who set their own gate before this point.
   if (isRevealed(node) || isConcealed(node)) return false;
   const reason = cardReason(node.kind, language);
+  if (node.revealKey !== undefined) tagRevealKey(node.el, node.revealKey);
+  if (node.curtainOnly === true) {
+    curtainOnlyCards.add(node.el);
+    // No ancestor climb: a collapsed wrapper is what sets such a feed loading.
+    curtainCard(node.el, language, reason, opts);
+    return true;
+  }
   if (concealModeToHideMode(opts.concealMode) === 'hide') hideElement(node.el, reason);
   else curtainCard(node.el, language, reason, opts);
   concealEmptyAncestors(node.el);
@@ -323,6 +342,8 @@ export function concealNode(
 export function revealNode(node: ContentNode, presenter?: ContentPresenter): void {
   node.el.removeAttribute(BLURRED_ATTR);
   node.el.setAttribute(REVEALED_ATTR, 'true');
+  if (node.revealKey !== undefined) tagRevealKey(node.el, node.revealKey);
+  rememberShown(node.el);
   presenter?.detachCurtains(node.el);
 }
 
@@ -348,11 +369,13 @@ export function revealAllNodes(root: ParentNode = document, presenter?: ContentP
   for (const card of root.querySelectorAll<HTMLElement>(`[${BLURRED_ATTR}]`)) {
     card.removeAttribute(BLURRED_ATTR);
     card.setAttribute(REVEALED_ATTR, 'true');
+    rememberShown(card);
     presenter?.detachCurtains(card);
   }
   for (const card of root.querySelectorAll<HTMLElement>(HIDDEN_CONTENT_SELECTOR)) {
     restoreElement(card);
     card.setAttribute(REVEALED_ATTR, 'true');
+    rememberShown(card);
   }
 }
 
@@ -372,6 +395,7 @@ const ESCALATED_KIND = 'escalated';
  */
 export function hideAllConcealed(root: ParentNode = document, presenter?: ContentPresenter): void {
   for (const card of root.querySelectorAll<HTMLElement>(`[${BLURRED_ATTR}]`)) {
+    if (curtainOnlyCards.has(card)) continue;
     const language = card.getAttribute(BLURRED_ATTR) ?? '';
     presenter?.detachCurtains(card);
     card.removeAttribute(BLURRED_ATTR);
@@ -511,12 +535,18 @@ export interface ContentFilterOptions {
  *  docs/per-snippet-language-detection.md). */
 /** Rung 3 (franc) minimum score-gap needed to commit a hide. Calibrated
  *  against distinctive-free residual titles: genuinely-Russian ones franc-rank
- *  ru at ~0.24–0.45, while Ukrainian almost always trips rung 1/2a; 0.22
- *  catches the ru residual without an observed uk over-hide. */
+ *  ru at ~0.24–0.45, while Ukrainian almost always trips rung 1/2a. Not enough
+ *  by itself: see {@link FRANC_MIN_HIDE_PIECES}. */
 const FRANC_MIN_HIDE_MARGIN = 0.22;
 
 /** Rung identifier for the franc (character-trigram) classifier. */
 const FRANC_RUNG = 3;
+
+/** Curated pieces (rung 2c's net lead) a franc verdict needs behind it to commit
+ *  a hide. franc alone put a Ukrainian title over its bar, so it only confirms
+ *  what a Russian word or word ending already says: docs/markerless-russian-titles.md,
+ *  decision 5. */
+const FRANC_MIN_HIDE_PIECES = 1;
 
 function minHideMargin(rung: SnippetVerdict['rung']): number {
   switch (rung) {
@@ -524,6 +554,7 @@ function minHideMargin(rung: SnippetVerdict['rung']): number {
     case '2a': {
       return 1;
     }
+    case '2c':
     case '2b': {
       return 2;
     }
@@ -535,6 +566,45 @@ function minHideMargin(rung: SnippetVerdict['rung']): number {
       return Number.POSITIVE_INFINITY;
     }
   }
+}
+
+/** Whether a text verdict is strong enough to hide on: its rung's lead, and for
+ *  franc a curated piece as well. */
+function clearsHideBar({ rung, margin, pieces = 0 }: SnippetVerdict): boolean {
+  if (rung === FRANC_RUNG && pieces < FRANC_MIN_HIDE_PIECES) return false;
+  return margin >= minHideMargin(rung);
+}
+
+/** Whether a text verdict rests on at least one curated piece of evidence: any
+ *  letter or word rung, or franc with a Russian word ending behind it. */
+function hasCuratedEvidence({ rung, pieces = 0 }: SnippetVerdict): boolean {
+  if (rung === null) return false;
+  return rung !== FRANC_RUNG || pieces >= FRANC_MIN_HIDE_PIECES;
+}
+
+/**
+ * The language a node is concealed in on its text path, or null to keep it.
+ *
+ * A translation label comes first: a node the platform translated from a blocked
+ * language counts as that language. Otherwise the text verdict decides, on the
+ * rung's own hide bar. The platform's hint only stands in for the missing margin
+ * of a verdict in that same language that has curated evidence behind it; it
+ * never turns an 'unknown' or contrary verdict into a hide, nor rescues one.
+ *
+ * Exported for the corpus harness, for the reason {@link concealsLanguage} is.
+ */
+export function blockedTextLanguage(
+  { langHint, translatedFrom }: Pick<ContentNode, 'langHint' | 'translatedFrom'>,
+  verdict: SnippetVerdict | null,
+  enabled: ReadonlySet<LanguageCode>,
+  candidates: ReadonlySet<LanguageCode>,
+): LanguageCode | null {
+  if (translatedFrom !== undefined && concealsLanguage(translatedFrom, enabled, candidates)) {
+    return translatedFrom;
+  }
+  if (verdict === null || !concealsLanguage(verdict.language, enabled, candidates)) return null;
+  const hinted = verdict.language === langHint && hasCuratedEvidence(verdict);
+  return clearsHideBar(verdict) || hinted ? verdict.language : null;
 }
 
 /** One card queued for the classifier: the node to conceal, the wire item (its
@@ -550,26 +620,50 @@ interface ScannableCard {
 /** Collect the cards to classify this pass. A node the model declares carries
  *  its declaration and is scannable even with empty text; an undeclared node
  *  with no text yet is lazy-loading — skipped (unmarked) for the next mutation
- *  pass. A card is collected only when it has never been judged on exactly this
- *  input ({@link judgmentKey}), so a declaration-only card (empty text) re-fuses
- *  once its text streams, and a kept card whose text later changes is judged
- *  again. The stamp is provisional until the tick actually commits a verdict —
+ *  pass. A node already settled ({@link isSettled}) is skipped. A card is
+ *  collected only when it has never been judged on exactly this input
+ *  ({@link judgmentKey}), so a declaration-only card (empty text) re-fuses once
+ *  its text streams, and a kept card whose text later changes is judged again.
+ *  The stamp is provisional until the tick actually commits a verdict —
  *  if the tick is superseded before then, {@link applyContentFilter}'s isStale
  *  bail restores the prior stamp via {@link uncheckSupersededCards} (#289). */
 function collectScannableCards(nodes: readonly ContentNode[]): ScannableCard[] {
   const cards: ScannableCard[] = [];
   for (const node of nodes) {
-    const declared = isDeclaredLangNode(node) ? node.declaredLang : undefined;
-    if (declared === undefined && !node.text) continue;
-    const item: SnippetItem =
-      declared === undefined ? { text: node.text } : { text: node.text, declared };
-    const key = judgmentKey(item);
+    if (isSettled(node)) continue;
+    const item = wireItem(node);
+    if (item === null) continue;
+    const key = judgmentKey(item, node);
     const priorStamp = node.el.getAttribute(CHECKED_ATTR);
     if (priorStamp === key || !mayJudge(node, item, priorStamp)) continue;
     node.el.setAttribute(CHECKED_ATTR, key);
     cards.push({ node, item, priorStamp });
   }
   return cards;
+}
+
+/** The node as the classifier takes it, or null while it has nothing to judge:
+ *  no text, no declared language, no translation label. */
+function wireItem(node: ContentNode): SnippetItem | null {
+  if (isDeclaredLangNode(node)) return { text: node.text, declared: node.declaredLang };
+  return node.text || node.translatedFrom !== undefined ? { text: node.text } : null;
+}
+
+/** True when the user's "Show" or an outer card already decides this node. A
+ *  rebuilt element whose `revealKey` was shown gets its revealed mark back. */
+function isSettled(node: ContentNode): boolean {
+  if (node.revealKey !== undefined && wasShown(node.revealKey)) {
+    node.el.setAttribute(REVEALED_ATTR, 'true');
+    return true;
+  }
+  return isSettledByOuterCard(node);
+}
+
+/** True when the card containing this one is concealed or shown by the user:
+ *  either way this one gets no curtain of its own. */
+function isSettledByOuterCard({ within }: ContentNode): boolean {
+  if (within === undefined) return false;
+  return [BLURRED_ATTR, HIDDEN_ATTR, REVEALED_ATTR].some((attr) => within.hasAttribute(attr));
 }
 
 /** Undo the CHECKED stamps {@link collectScannableCards} set for this pass,
@@ -645,27 +739,6 @@ function decideFused(
   settleCard(node, blocked ? verdict.language : null, hits, opts);
 }
 
-/** Conceal `node` when `verdict` is a confident, non-enabled language clearing
- *  the rung's hide margin, and push the hit. 'unknown', an enabled language, or
- *  a sub-bar lead all mean "keep". Shared by both filter phases. */
-function concealIfBlocked(
-  node: ContentNode,
-  verdict: SnippetVerdict,
-  enabled: ReadonlySet<LanguageCode>,
-  candidates: ReadonlySet<LanguageCode>,
-  hits: FilteredCard[],
-  opts: ConcealOptions,
-): void {
-  // Routed through the same predicate as the fused path even though the
-  // closed-set classifier already guarantees its candidate clause. Stating the
-  // rule once, for both, is what stops the next verdict source from arriving
-  // without it — the fused path was exactly that source.
-  const blocked =
-    concealsLanguage(verdict.language, enabled, candidates) &&
-    verdict.margin >= minHideMargin(verdict.rung);
-  settleCard(node, blocked ? verdict.language : null, hits, opts);
-}
-
 /** Apply one committed verdict: conceal `node` in `language` and record the hit,
  *  or — on a keep (`null`) — lift the concealment a declaration-only judgment
  *  put on it ({@link mayJudge} is the only way a concealed card reaches here). */
@@ -679,7 +752,8 @@ function settleCard(
     if (isConcealed(node)) unconcealNode(node.el, opts.presenter);
     return;
   }
-  if (concealNode(node, language, opts)) {
+  if (!concealNode(node, language, opts)) return;
+  if (node.revealKey === undefined || countOnce(node.revealKey)) {
     hits.push({ el: node.el, fromLang: language, kind: node.kind });
   }
 }
@@ -725,7 +799,8 @@ function unconcealNode(el: HTMLElement, presenter?: ContentPresenter): void {
  * decision — the block-only rung-margin gate for text cards, the fused gate for
  * declared ones — stays here. The blur curtains' color scheme is read from the
  * page-mode context. Returns the nodes newly concealed on this call, so the
- * caller can log one correction event per card.
+ * caller can log one correction event per card. A node with a `revealKey` is
+ * returned once per document, however often its element is rebuilt.
  */
 export async function applyContentFilter(
   model: PageContentModel,
@@ -774,11 +849,24 @@ export async function applyContentFilter(
     uncheckSupersededCards(cards);
     return hits;
   }
-  cards.forEach(({ node }, i) => {
-    const verdict = verdicts[i];
-    if (!verdict) return;
-    if (isFusedVerdict(verdict)) decideFused(node, verdict, enabled, candidates, hits, concealOpts);
-    else concealIfBlocked(node, verdict, enabled, candidates, hits, concealOpts);
+  cards.forEach((card, i) => {
+    // An outer card concealed earlier in this very loop covers its quote. Take
+    // the stamp back: the quote was never judged.
+    if (isSettledByOuterCard(card.node)) {
+      uncheckSupersededCards([card]);
+      return;
+    }
+    const verdict = verdicts[i] ?? null;
+    if (verdict !== null && isFusedVerdict(verdict)) {
+      decideFused(card.node, verdict, enabled, candidates, hits, concealOpts);
+      return;
+    }
+    // No verdict (the worker did not answer) is no keep: leave the card as it
+    // is, unless its translation label alone decides it.
+    const language = blockedTextLanguage(card.node, verdict, enabled, candidates);
+    if (verdict !== null || language !== null) {
+      settleCard(card.node, language, hits, concealOpts);
+    }
   });
   return hits;
 }

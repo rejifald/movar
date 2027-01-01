@@ -50,7 +50,8 @@ export interface ContentModificationContext {
   target: LanguageCode | undefined;
   pickers: Picker[];
   model: PageContentModel | null;
-  /** Active presenter for this pass. Present only in curtain mode. */
+  /** Active presenter for this pass. Present in curtain mode, and in hide mode
+   *  on a site whose cards are curtain-only. */
   presenter?: ContentPresenter;
   /** Previous presenter to use while revoking curtain-mode DOM on a pass that
    *  no longer wants presentation (for example curtain -> hide). */
@@ -196,12 +197,15 @@ export async function applyContentModification(
 ): Promise<ContentCorrection[]> {
   const { settings, pageLang, target, pickers, model, onHideAll, isStale } = ctx;
   const presenter = settings.concealMode === 'curtain' ? ctx.presenter : undefined;
+  // Curtain-only cards are curtained in hide mode too; pickers are not.
+  const cardPresenter =
+    model?.nodes.some((node) => node.curtainOnly === true) === true ? ctx.presenter : presenter;
   const contentDone = collectContentCorrections(
     settings,
     pageLang,
     target,
     model,
-    presenter,
+    cardPresenter,
     ctx.cleanupPresenter,
     onHideAll,
     isStale,

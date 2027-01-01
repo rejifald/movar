@@ -42,7 +42,7 @@ export interface SiteRule {
 - **`matchHost`** is for coverage a single suffix can't express — most often a
   site spread across many ccTLDs. Use a shared predicate from
   [`@movar/host-match`](../../../../packages/host-match/AGENTS.md)
-  (`isGoogleHost` / `isYouTubeHost`) so the same "is this host site X" answer is
+  (`isGoogleHost` / `isYouTubeHost` / `isXHost`) so the same "is this host site X" answer is
   used by the redirect layer **and** the page-content extractors. When `matchHost`
   is set, `match` is **only** the label/weight.
 - **`enforce`** makes the rule fire on every page load instead of only when the
@@ -155,7 +155,7 @@ would re-run), so `enforce` would be wrong here.
    per-engine tests.
 4. **For an extractable site only** (page-content content-filter layer): also
    export a `model` descriptor and add a lazy `model.ts` chunk — see
-   `./google/` and `./youtube/`. Most redirect-only rules do not need this.
+   `./google/`, `./youtube/` and `./x/`. Most redirect-only rules do not need this.
 
 ## Risks: read before you PR
 

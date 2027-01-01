@@ -436,6 +436,10 @@ describe('GOOGLE_EXTRACTOR — applyContentFilter integration', () => {
     // The "Схожі запитання" accordion from a real ru→uk SERP: three Russian
     // questions and one Ukrainian. Atomic per-row filtering hides only the RU
     // ones — the Ukrainian question stays so the block remains useful.
+    //
+    // Only franc recognises the first Russian question, and franc hides only with
+    // a curated piece behind it (docs/markerless-russian-titles.md, decision 5):
+    // here the words «нужно» and «напряжения».
     setBody(
       paa([
         { q: 'Для чего нужно реле напряжения?', id: 'q-ru-1' },

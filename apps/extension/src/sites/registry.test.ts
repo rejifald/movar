@@ -239,6 +239,18 @@ describe('resolveModelChunk', () => {
     expect(resolveModelChunk('m.youtube.com')).toBe('models/youtube.js');
   });
 
+  it.each(['x.com', 'www.x.com', 'mobile.x.com', 'twitter.com', 'mobile.twitter.com'])(
+    'maps %s to the x model chunk, with no redirect rule',
+    (host) => {
+      expect(resolveModelChunk(host)).toBe('models/x.js');
+      expect(getRuleForHost(host)).toBeUndefined();
+    },
+  );
+
+  it.each(['pro.x.com', 'api.twitter.com'])('provisions no model chunk on %s', (host) => {
+    expect(resolveModelChunk(host)).toBeNull();
+  });
+
   // Model scope ≠ redirect scope (#372): genuine YouTube hosts — the
   // path-gated redirect rule still matches them harmlessly — but sibling
   // frontends the extractor cannot parse (music. is 100% ytmusic-* components),

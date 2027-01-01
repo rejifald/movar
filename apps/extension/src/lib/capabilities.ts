@@ -1,6 +1,6 @@
 import type { MovarSettings } from '@movar/settings';
 import type { ModelChunk } from '../sites/types';
-import { resolveModelChunk } from '../sites/registry';
+import { findSiteModel } from '../sites/registry';
 
 export type ConcealFeatureChunk = 'features/conceal.js';
 export type CurtainUiFeatureChunk = 'features/curtain-ui.js';
@@ -17,16 +17,18 @@ const CONCEAL_CHUNK: ConcealFeatureChunk = 'features/conceal.js';
 const CURTAIN_UI_CHUNK: CurtainUiFeatureChunk = 'features/curtain-ui.js';
 
 /** Resolve the deferred chunks a (host, settings) pair needs. The host model
- *  comes from the eager site registry; conceal and the curtain presenter are
- *  pure settings gates. */
+ *  comes from the eager site registry; conceal is a pure settings gate, and the
+ *  curtain presenter is too except on a curtain-only site. */
 export function resolveNeeds(host: string, settings: MovarSettings): CapabilityNeeds {
   if (!settings.contentModification) {
     return { conceal: null, model: null, presenter: null };
   }
+  const site = findSiteModel(host);
+  const curtain = settings.concealMode === 'curtain' || site?.curtainOnly === true;
   return {
     conceal: CONCEAL_CHUNK,
-    model: resolveModelChunk(host),
-    presenter: settings.concealMode === 'curtain' ? CURTAIN_UI_CHUNK : null,
+    model: site?.chunk ?? null,
+    presenter: curtain ? CURTAIN_UI_CHUNK : null,
   };
 }
 

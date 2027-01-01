@@ -10,6 +10,8 @@ Exports pure boolean host predicates at two deliberate scopes (plus a derived do
 - `isYouTubeHost(host)` — returns `true` for `youtube.com` and its `www.`/country subdomains. Used by the YouTube site adapter and the `@movar/page-content` YouTube extractor.
 - `isGoogleSerpHost(host)` / `isYouTubeContentHost(host)` — the narrower _model-provisioning_ scope (issue #372): only hosts whose DOM the page-content models can actually parse (`google.<suffix>`±`www.`; `youtube.com`/`www.`/`m.`). YouTube sibling frontends (`music.youtube.com`, …) stay inside the broad predicate for the redirect rule, whose path/param gate keeps it harmless there, but are excluded from model-chunk provisioning, which would otherwise download an extractor that finds zero nodes. Google's redirect rule uses `isGoogleSerpHost` too: `news.google.com` serves its own `/search?q=` and 302s a rewritten `hl` back, so a path gate is not enough on Google subdomains.
 
+- `isXHost(host)` — `x.com` / `twitter.com`, bare, `www.` or `mobile.` only. Gates the X content model; X has no redirect rule.
+
 Neither predicate imports any external package — the module has no runtime dependencies.
 
 ## Boundaries & invariants
@@ -29,6 +31,7 @@ Single entry point: `packages/host-match/src/index.ts` (re-exported as `"."` in 
 | `isYouTubeHost`          | `function` | `(host: string) => boolean` — matches `youtube.com` and any subdomain (captcha detection, extractor guard)                                                      |
 | `isGoogleSerpHost`       | `function` | `(host: string) => boolean` — model-provisioning scope (#372): `google.<suffix>` with optional `www.` only; `news.`/`scholar.`/`translate.` subdomains rejected |
 | `isYouTubeContentHost`   | `function` | `(host: string) => boolean` — model-provisioning scope (#372): exactly `youtube.com`/`www.`/`m.`; `music.`/`studio.`/`kids.` rejected                           |
+| `isXHost`                | `function` | `(host: string) => boolean` — model-provisioning scope for X: `x.com`/`twitter.com` ±`www.`/`mobile.`; `pro.` rejected                                          |
 | `GOOGLE_REQUEST_DOMAINS` | `const`    | `readonly string[]` — every registrable `google.<suffix>` domain, for the extension's DNR `requestDomains` condition; derived from the same suffix set          |
 
 ## Layout
@@ -56,7 +59,7 @@ No runtime dependencies — intentional, keeps the module testable in Node with 
 
 ## Consumers
 
-- `@movar/page-content` — Google and YouTube extractors call `isGoogleHost` / `isYouTubeHost` from their `matches()` predicate to guard content-model activation.
+- `@movar/page-content` — Google, YouTube and X extractors call `isGoogleHost` / `isYouTubeHost` / `isXHost` from their `matches()` predicate to guard content-model activation.
 - `apps/extension/src/sites/google/` and `apps/extension/src/sites/youtube/` — site adapters import these predicates for their `matchHost` field, keeping the ccTLD logic in one place.
 
 ## Working on it

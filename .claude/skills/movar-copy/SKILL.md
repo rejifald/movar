@@ -66,7 +66,7 @@ catching it. Recent examples of claims that were false when written:
 - «список сайтів, який ми постійно розширюємо» — there is no list;
   `@movar/lang-pickers` walks the DOM for any switcher.
 - Per-element filtering implied to work on marketplaces — `models` is
-  `[googleModel, youtubeModel]` and nothing else.
+  `[googleModel, youtubeModel, xModel]` and nothing else.
 - The same claim again, in seven `/uk/guide` callouts: «ховає російські дописи
   на сторінці — у Facebook, Instagram та X» and six siblings (Telegram, TikTok,
   Steam, Netflix, Spotify, Gmail). The guide's callouts are now guarded by

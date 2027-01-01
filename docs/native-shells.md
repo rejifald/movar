@@ -118,12 +118,12 @@ consequences:
 
 ## Platform scope
 
-| Platform             | Stack                                 | Status                                                                               |
-| -------------------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
-| iOS / iPadOS / macOS | SwiftUI                               | **shipped** — all three tabs and About are native; nothing displays the React bundle |
-| Android              | Compose, `LazyColumn`                 | after iOS/macOS                                                                      |
-| Windows              | WinUI 3, `ItemsRepeater` + `Expander` | after Android                                                                        |
-| Linux                | GTK4 / libadwaita, `AdwExpanderRow`   | **designed for, not built**                                                          |
+| Platform             | Stack                                 | Status                                                                  |
+| -------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
+| iOS / iPadOS / macOS | SwiftUI                               | **shipped** — every screen is native; nothing displays the React bundle |
+| Android              | Compose, `LazyColumn`                 | after iOS/macOS                                                         |
+| Windows              | WinUI 3, `ItemsRepeater` + `Expander` | after Android                                                           |
+| Linux                | GTK4 / libadwaita, `AdwExpanderRow`   | **designed for, not built**                                             |
 
 Linux is deliberately deferred rather than designed out: nothing in the engine,
 the contract, or the conformance suite is allowed to assume a platform, so a GTK
@@ -196,7 +196,16 @@ mail, source and site URLs, changelog paths) and stays that way; a third
 brand-shaped package would leave three plausible homes for a colour and no rule
 for picking one.
 
-### One list instead of tabs (2026-11)
+### The bottom bar is back on iOS (2026-12-31)
+
+The owner reversed the iOS half of the section below: the iPhone app always has a bottom
+bar. It has two tabs, Аудит (where the app opens, with the setup card on top) and
+Налаштування (languages, skipped sites, hide content, Safari help, About), in
+`HomeTabs.swift`. The Detector stays removed and the Mac keeps its sidebar.
+`scripts/test-ios-navigation.sh` fails when the bar, or a screen behind it, is gone; the
+Safari archive job runs it. On iPad the system draws the same tabs at the top.
+
+### One list instead of tabs (2026-11, reversed on iOS)
 
 The tab bar (iOS) and segmented strip (macOS) are gone. iOS is one navigation stack
 titled «Мовар»: setup card until confirmed → Audit → language settings → more. macOS
@@ -459,7 +468,7 @@ settings sits further from that line than React in a `WKWebView` does. What has
 to be protected is that the container keeps doing real work rather than decaying
 into "here is how to enable the extension in Safari." Since the 2026-11 redesign
 Audit is the only feature that works with the extension off (the Detector was
-removed), which is why it is the first section of the main screen.
+removed), which is why it is the tab the app opens on.
 
 **Accessibility is an upside, not just compliance.** The current tab bar is a
 `<div role="tablist">` with hand-rolled arrow-key handling. Stock `TabView` /

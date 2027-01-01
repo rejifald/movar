@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		3BA11E0B2FCE1FC200E8A5FF /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BA11E0A2FCE1FC200E8A5FF /* ScreenshotTests.swift */; };
+		3BA11F0B2FCE1FC200E8A5FF /* NavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BA11F0A2FCE1FC200E8A5FF /* NavigationTests.swift */; };
 		3B701C552FCE1FC200E8A5FF /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701C542FCE1FC200E8A5FF /* AppDelegate.swift */; };
 		3B701C572FCE1FC200E8A5FF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701C562FCE1FC200E8A5FF /* SceneDelegate.swift */; };
 		3B701C5A2FCE1FC200E8A5FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 3B701C582FCE1FC200E8A5FF /* LaunchScreen.storyboard */; };
@@ -88,7 +89,7 @@
 		3B701D0200000000000000B1 /* features in Resources */ = {isa = PBXBuildFile; fileRef = 3B701D0200000000000000F1 /* features */; };
 		3B701D0200000000000000A2 /* models in Resources */ = {isa = PBXBuildFile; fileRef = 3B701D0200000000000000F2 /* models */; };
 		3B701D0200000000000000B2 /* models in Resources */ = {isa = PBXBuildFile; fileRef = 3B701D0200000000000000F2 /* models */; };
-		3B701D070000000000000101 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000001 /* HomeView.swift */; };
+		3B701D070000000000000101 /* HomeTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000001 /* HomeTabs.swift */; };
 		3B701D070000000000000102 /* MacSidebarShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000002 /* MacSidebarShell.swift */; };
 		3B701D070000000000000103 /* AuditHomeSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000003 /* AuditHomeSection.swift */; };
 		3B701D070000000000000104 /* AuditProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000004 /* AuditProgressView.swift */; };
@@ -132,7 +133,7 @@
 		3B701D080000000000000121 /* MovarButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000021 /* MovarButtons.swift */; };
 		3B701D080000000000000122 /* MovarChoiceTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000022 /* MovarChoiceTiles.swift */; };
 		3B701D080000000000000123 /* MovarOrderedRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D080000000000000023 /* MovarOrderedRows.swift */; };
-		3B701D070000000000000201 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000001 /* HomeView.swift */; };
+		3B701D070000000000000201 /* HomeTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000001 /* HomeTabs.swift */; };
 		3B701D070000000000000202 /* MacSidebarShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000002 /* MacSidebarShell.swift */; };
 		3B701D070000000000000203 /* AuditHomeSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000003 /* AuditHomeSection.swift */; };
 		3B701D070000000000000204 /* AuditProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B701D070000000000000004 /* AuditProgressView.swift */; };
@@ -186,6 +187,13 @@
 			remoteGlobalIDString = 3B701C622FCE1FC200E8A5FF;
 			remoteInfo = "Movar (macOS)";
 		};
+		3BA11F0D2FCE1FC200E8A5FF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3B701C3E2FCE1FC100E8A5FF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3B701C502FCE1FC200E8A5FF;
+			remoteInfo = "Movar (iOS)";
+		};
 		3B701C712FCE1FC200E8A5FF /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 3B701C3E2FCE1FC100E8A5FF /* Project object */;
@@ -229,7 +237,9 @@
 
 /* Begin PBXFileReference section */
 		3BA11E022FCE1FC200E8A5FF /* MovarScreenshotsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MovarScreenshotsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3BA11F022FCE1FC200E8A5FF /* MovarNavigationUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MovarNavigationUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3BA11E0A2FCE1FC200E8A5FF /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
+		3BA11F0A2FCE1FC200E8A5FF /* NavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTests.swift; sourceTree = "<group>"; };
 		3B701C452FCE1FC100E8A5FF /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = Base; path = Base.lproj/Main.html; sourceTree = "<group>"; };
 		3B701C462FCE1FC100E8A5FF /* Icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Icon.png; sourceTree = "<group>"; };
 		3B701D010000000000000001 /* host-app.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = host-app.js; sourceTree = "<group>"; };
@@ -283,7 +293,7 @@
 		3B701CA72FCE1FC300E8A5FF /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = Resources/assets; sourceTree = "<group>"; };
 		3B701D0200000000000000F1 /* features */ = {isa = PBXFileReference; lastKnownFileType = folder; name = features; path = Resources/features; sourceTree = "<group>"; };
 		3B701D0200000000000000F2 /* models */ = {isa = PBXFileReference; lastKnownFileType = folder; name = models; path = Resources/models; sourceTree = "<group>"; };
-		3B701D070000000000000001 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeView.swift"; sourceTree = "<group>"; };
+		3B701D070000000000000001 /* HomeTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeTabs.swift"; sourceTree = "<group>"; };
 		3B701D070000000000000002 /* MacSidebarShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MacSidebarShell.swift"; sourceTree = "<group>"; };
 		3B701D070000000000000003 /* AuditHomeSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AuditHomeSection.swift"; sourceTree = "<group>"; };
 		3B701D070000000000000004 /* AuditProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AuditProgressView.swift"; sourceTree = "<group>"; };
@@ -337,6 +347,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3BA11F072FCE1FC200E8A5FF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		3B701C4E2FCE1FC200E8A5FF /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -376,6 +393,14 @@
 			path = ScreenshotsUITests;
 			sourceTree = "<group>";
 		};
+		3BA11F082FCE1FC200E8A5FF /* NavigationUITests */ = {
+			isa = PBXGroup;
+			children = (
+				3BA11F0A2FCE1FC200E8A5FF /* NavigationTests.swift */,
+			);
+			path = NavigationUITests;
+			sourceTree = "<group>";
+		};
 		3B701C3D2FCE1FC100E8A5FF = {
 			isa = PBXGroup;
 			children = (
@@ -386,6 +411,7 @@
 				3B701C732FCE1FC200E8A5FF /* iOS (Extension) */,
 				3B701C7D2FCE1FC200E8A5FF /* macOS (Extension) */,
 				3BA11E082FCE1FC200E8A5FF /* ScreenshotsUITests */,
+				3BA11F082FCE1FC200E8A5FF /* NavigationUITests */,
 				3B701C522FCE1FC200E8A5FF /* Products */,
 			);
 			sourceTree = "<group>";
@@ -409,7 +435,7 @@
 				3B701D030000000000000002 /* HostState.swift */,
 				3B701D030000000000000003 /* HostActions.swift */,
 				3B701D030000000000000001 /* HostStrings.swift */,
-				3B701D070000000000000001 /* HomeView.swift */,
+				3B701D070000000000000001 /* HomeTabs.swift */,
 				3B701D070000000000000002 /* MacSidebarShell.swift */,
 				3B701D080000000000000001 /* HostStrings+Mac.swift */,
 				3B701D080000000000000002 /* AuditReportPresentation.swift */,
@@ -469,6 +495,7 @@
 				3B701C6F2FCE1FC200E8A5FF /* Movar Extension.appex */,
 				3B701C792FCE1FC200E8A5FF /* Movar Extension.appex */,
 				3BA11E022FCE1FC200E8A5FF /* MovarScreenshotsUITests.xctest */,
+				3BA11F022FCE1FC200E8A5FF /* MovarNavigationUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -581,6 +608,25 @@
 			productReference = 3BA11E022FCE1FC200E8A5FF /* MovarScreenshotsUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		3BA11F012FCE1FC200E8A5FF /* MovarNavigationUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3BA11F032FCE1FC200E8A5FF /* Build configuration list for PBXNativeTarget "MovarNavigationUITests" */;
+			buildPhases = (
+				3BA11F062FCE1FC200E8A5FF /* Sources */,
+				3BA11F072FCE1FC200E8A5FF /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3BA11F0C2FCE1FC200E8A5FF /* PBXTargetDependency */,
+			);
+			name = MovarNavigationUITests;
+			packageProductDependencies = (
+			);
+			productName = MovarNavigationUITests;
+			productReference = 3BA11F022FCE1FC200E8A5FF /* MovarNavigationUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		3B701C502FCE1FC200E8A5FF /* Movar (iOS) */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3B701C932FCE1FC200E8A5FF /* Build configuration list for PBXNativeTarget "Movar (iOS)" */;
@@ -687,6 +733,10 @@
 						CreatedOnToolsVersion = 26.3;
 						TestTargetID = 3B701C622FCE1FC200E8A5FF;
 					};
+					3BA11F012FCE1FC200E8A5FF = {
+						CreatedOnToolsVersion = 26.3;
+						TestTargetID = 3B701C502FCE1FC200E8A5FF;
+					};
 				};
 			};
 			buildConfigurationList = 3B701C412FCE1FC100E8A5FF /* Build configuration list for PBXProject "Movar" */;
@@ -707,6 +757,7 @@
 				3B701C502FCE1FC200E8A5FF /* Movar (iOS) */,
 				3B701C622FCE1FC200E8A5FF /* Movar (macOS) */,
 				3BA11E012FCE1FC200E8A5FF /* MovarScreenshotsUITests */,
+				3BA11F012FCE1FC200E8A5FF /* MovarNavigationUITests */,
 				3B701C6E2FCE1FC200E8A5FF /* Movar Extension (iOS) */,
 				3B701C782FCE1FC200E8A5FF /* Movar Extension (macOS) */,
 			);
@@ -794,6 +845,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3BA11F062FCE1FC200E8A5FF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3BA11F0B2FCE1FC200E8A5FF /* NavigationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		3B701C4D2FCE1FC200E8A5FF /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -814,7 +873,7 @@
 				3B701D030000000000000012 /* HostState.swift in Sources */,
 				3B701D030000000000000013 /* HostActions.swift in Sources */,
 				3B701D030000000000000011 /* HostStrings.swift in Sources */,
-				3B701D070000000000000101 /* HomeView.swift in Sources */,
+				3B701D070000000000000101 /* HomeTabs.swift in Sources */,
 				3B701D070000000000000102 /* MacSidebarShell.swift in Sources */,
 				3B701D070000000000000103 /* AuditHomeSection.swift in Sources */,
 				3B701D070000000000000104 /* AuditProgressView.swift in Sources */,
@@ -883,7 +942,7 @@
 				3B701D030000000000000022 /* HostState.swift in Sources */,
 				3B701D030000000000000023 /* HostActions.swift in Sources */,
 				3B701D030000000000000021 /* HostStrings.swift in Sources */,
-				3B701D070000000000000201 /* HomeView.swift in Sources */,
+				3B701D070000000000000201 /* HomeTabs.swift in Sources */,
 				3B701D070000000000000202 /* MacSidebarShell.swift in Sources */,
 				3B701D070000000000000203 /* AuditHomeSection.swift in Sources */,
 				3B701D070000000000000204 /* AuditProgressView.swift in Sources */,
@@ -954,6 +1013,11 @@
 			isa = PBXTargetDependency;
 			target = 3B701C622FCE1FC200E8A5FF /* Movar (macOS) */;
 			targetProxy = 3BA11E0D2FCE1FC200E8A5FF /* PBXContainerItemProxy */;
+		};
+		3BA11F0C2FCE1FC200E8A5FF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3B701C502FCE1FC200E8A5FF /* Movar (iOS) */;
+			targetProxy = 3BA11F0D2FCE1FC200E8A5FF /* PBXContainerItemProxy */;
 		};
 		3B701C722FCE1FC200E8A5FF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1031,6 +1095,24 @@
 			};
 			name = Debug;
 		};
+		3BA11F042FCE1FC200E8A5FF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = RQSR4UU3VB;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.4;
+				PRODUCT_BUNDLE_IDENTIFIER = fyi.movar.safari.NavigationUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "Movar (iOS)";
+			};
+			name = Debug;
+		};
 		3BA11E052FCE1FC200E8A5FF /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1045,6 +1127,24 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TEST_TARGET_NAME = "Movar (macOS)";
+			};
+			name = Release;
+		};
+		3BA11F052FCE1FC200E8A5FF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = RQSR4UU3VB;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.4;
+				PRODUCT_BUNDLE_IDENTIFIER = fyi.movar.safari.NavigationUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "Movar (iOS)";
 			};
 			name = Release;
 		};
@@ -1492,6 +1592,15 @@
 			buildConfigurations = (
 				3BA11E042FCE1FC200E8A5FF /* Debug */,
 				3BA11E052FCE1FC200E8A5FF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3BA11F032FCE1FC200E8A5FF /* Build configuration list for PBXNativeTarget "MovarNavigationUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3BA11F042FCE1FC200E8A5FF /* Debug */,
+				3BA11F052FCE1FC200E8A5FF /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

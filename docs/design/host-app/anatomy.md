@@ -39,7 +39,15 @@ allowlist, content modification off. On iOS the extension's state is unknowable.
 
 ## 2. Decisions
 
-- **One list, no tab bar (iOS).** The root is one navigation stack titled «Мовар». Order:
+> **Changed 2026-12-31 (owner):** the iPhone app always has a bottom bar. The first decision
+> below no longer holds on iOS. The bar has two tabs: Аудит (setup card until confirmed, the
+> audit field, this session's audits, «Що таке Мовар Аудит»; the app opens here) and
+> Налаштування (Мови, then Більше with «Мовар у Safari» always listed and «Про Мовар»). Titles
+> are inline, because the bar already names the tab. The root artboard,
+> `reference/01-ios-home.png`, still shows the one list. The screens each row pushes, the
+> removal of the Detector and the Mac sidebar are unchanged.
+
+- **One list, no tab bar (iOS). Reversed, see above.** The root is one navigation stack titled «Мовар». Order:
   Safari setup card (until confirmed) → Audit (URL field + this session's audits) → Мови
   (priority, skipped sites, hide content) → Більше (Мовар у Safari, Про Мовар). — Tabs
   made three peers out of one primary job and two rare ones.
@@ -220,7 +228,7 @@ All new code lives in `S/` (the app target); MovarKit in `S/MovarKit/`. Every ne
 | Audit field + history + options                           | `AuditHomeSection`                          | extend (from `AuditView` composer)                          | AuditHomeSection.swift           | diverges → D2, D3                                      | 01, 04     |
 | Audit running                                             | `AuditProgressView`                         | extend                                                      | AuditView.swift                  | diverges → D1                                          | 02         |
 | Report                                                    | `AuditReportView`                           | extend                                                      | AuditReportView.swift            | as-drawn; D4                                           | 02, 04     |
-| Home (iOS root)                                           | `HomeView`                                  | new                                                         | HomeView.swift                   | as-drawn                                               | 01         |
+| Home (iOS root)                                           | `HomeTabs`                                  | new                                                         | HomeTabs.swift                   | as-drawn                                               | 01         |
 | Sidebar shell (macOS)                                     | `MacSidebarShell`                           | new                                                         | MacSidebarShell.swift            | as-drawn                                               | 04         |
 | Language priority screen                                  | `LanguagePriorityView`                      | new (from SettingsView)                                     | LanguagePriorityView.swift       | as-drawn; D5                                           | 03, 04     |
 | Skipped sites screen                                      | `SkippedSitesView`                          | new (from SettingsView + AddSiteSheet)                      | SkippedSitesView.swift           | as-drawn                                               | 03         |
@@ -315,10 +323,10 @@ shown only while on; stored mode kept while off.
 що працює» steps + footnote that iOS cannot report the state. macOS: not used (the
 status pane covers it).
 
-**HomeView** (iOS) — the root list: status card (until dismissed) → Аудит
-(`AuditHomeSection`) → Мови (three `.nav` rows with values: priority names joined,
-skipped count or «немає», hide mode or «Вимкнено») → Більше («Мовар у Safari» once
-dismissed, «Що таке Мовар Аудит», «Про Мовар»). Large title «Мовар».
+**HomeTabs** (iOS) — the bottom bar. Аудит: status card (until dismissed) →
+`AuditHomeSection` → «Що таке Мовар Аудит». Налаштування: Мови (three `.nav` rows with
+values: priority names joined, skipped count or «немає», hide mode or «Вимкнено») → Більше
+(«Мовар у Safari», «Про Мовар»). Inline titles.
 
 **MacSidebarShell** (macOS) — `NavigationView { sidebar; detail }`, sidebar 240 pt,
 `.listStyle(.sidebar)`; groups: status row → Аудит («Новий аудит» + runs) → Мови →
@@ -334,9 +342,9 @@ the Detector states and baselines.
 
 ## 6. Composition
 
-- **iOS** — one `movarNavigationContainer` at the root; inset grouped list; section
-  gap = platform default; large title collapses on scroll; pushed screens use inline
-  titles via `movarPushedTitle`. iPad: same list under the existing 660 pt cap.
+- **iOS** — one `movarNavigationContainer` per tab; inset grouped list; section
+  gap = platform default; inline titles; pushed screens set theirs
+  via `movarPushedTitle`. iPad: same list under the existing 660 pt cap.
 - **macOS** — window 940×640, floor 720×480; sidebar 240 pt fixed min 200; detail form
   content capped by the existing `movarColumnMeasure` (660 pt — the artboard's 560 pt
   was drawn before checking; the shipped cap is the system's value, not a new one) and

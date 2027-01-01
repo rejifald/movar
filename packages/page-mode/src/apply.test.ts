@@ -80,4 +80,16 @@ describe('detachAllBySelector', () => {
     detachAllBySelector(document, '.ov', HANDLE_KEY);
     expect(wrongKeyDetach).not.toHaveBeenCalled();
   });
+
+  it("passes over a page element whose stored value isn't a handle", () => {
+    // `<form data-movar-curtain><input name="__movarCurtainHandle">`: the form
+    // gives its control for that property. jsdom has no named form properties, so
+    // the test stores the control itself.
+    document.body.innerHTML = `<form class="ov"><input /></form><div class="ov" id="b"></div>`;
+    const form = document.querySelector('form')!;
+    (form as HTMLElement & Record<string, unknown>)[HANDLE_KEY] = form.querySelector('input');
+    const detachB = attachHandle(document.querySelector('#b')!);
+    detachAllBySelector(document, '.ov', HANDLE_KEY);
+    expect(detachB).toHaveBeenCalledTimes(1);
+  });
 });

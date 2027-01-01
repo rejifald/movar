@@ -727,6 +727,8 @@ export interface ForUkrainianStrings {
     /** Says outright that nothing is required in return. A reader's first
      *  assumption is that something is. */
     noConditions: string;
+    /** The one exclusion the page states: sites mainly for adults. */
+    adultSites: string;
     issueLabel: string;
     emailLabel: string;
   };
@@ -881,6 +883,7 @@ const en: Strings = {
       body: 'Know an initiative that belongs here? Tell us and we will add it. Spot something wrong and we will fix it.',
       noConditions:
         'Nothing is asked in return: no link back, no mention, no payment. A place here is not for sale.',
+      adultSites: "Sites mainly for adults (18+) aren't listed, whatever their language work.",
       issueLabel: 'Open an issue on GitHub',
       emailLabel: 'Write to us',
     },
@@ -1766,6 +1769,8 @@ const uk: Strings = {
       body: 'Знаєте ініціативу, якої тут немає? Напишіть — додамо. Помітили неточність — виправимо.',
       noConditions:
         'У відповідь не треба нічого: ні зворотного посилання, ні згадки, ні оплати. Місце тут не продається.',
+      adultSites:
+        'Сайти переважно для дорослих (18+) до переліку не додаємо, хоч би що вони робили для мови.',
       issueLabel: 'Створити запит на GitHub',
       emailLabel: 'Написати нам',
     },

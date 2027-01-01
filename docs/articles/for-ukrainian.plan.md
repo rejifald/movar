@@ -188,6 +188,8 @@ content and capability. Digital and offline both.
 - **Merely publishing in Ukrainian.** A shop, bank or studio that happens to
   operate in Ukrainian is not thereby promoting the language. The test is
   purpose, not language of operation.
+- **Adult sites.** Sites mainly for adults (18+) aren't listed, whatever their
+  language work (decided 2027-01-02). The submit block on the page says so.
 - **Dormant projects.** See "What counts as alive".
 
 ### Content-supply projects (decided 2026-08-14: in, and unlabelled)

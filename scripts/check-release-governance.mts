@@ -16,8 +16,9 @@
  *
  *   2. STORE-JOB ENVIRONMENT GATE. Every store-submission job in
  *      `.github/workflows/release.yml` (release-firefox / -chrome / -edge /
- *      -safari) must declare an `environment:` so a published Release pauses for
- *      manual approval before any store sees the upload. The `prepare` job must
+ *      -safari) must run in the `production` environment, so a published Release
+ *      pauses for manual approval before any store sees the upload. Any other
+ *      environment has other reviewers, or none. The `prepare` job must
  *      NOT be gated (it has to run unattended for dry-runs).
  *
  *   3. EVERY JOB IS CLASSIFIED, AND THE ONE EXCEPTION STAYS NARROW. The list in
@@ -47,6 +48,14 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  jobBody,
+  jobConditions,
+  jobEnvironment,
+  jobNames,
+  jobNeeds,
+  withoutComments,
+} from './lib/workflow-jobs.mts';
 
 const repoRoot = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -56,6 +65,8 @@ const releaseWorkflowPath = nodePath.resolve(repoRoot, '.github/workflows/releas
 
 /** Store-submission jobs that must each gate on an environment. */
 const STORE_JOBS = ['release-firefox', 'release-chrome', 'release-edge', 'release-safari'] as const;
+/** The environment whose reviewers approve a store submission (.github/settings). */
+const STORE_ENVIRONMENT = 'production';
 /** The build/validate job that must stay OUTSIDE the environment so dry-runs run unattended. */
 const UNGATED_JOB = 'prepare';
 /** Build/validate jobs that legitimately carry no environment — neither reaches a store. */
@@ -113,64 +124,23 @@ if (jsonSaysEmpty && !docSaysEmpty) {
 // --- 2. store jobs declare an environment ------------------------------------
 const workflow = readFileSync(releaseWorkflowPath, 'utf8');
 
-/** The job a line is the header of: `  build:`, a trailing comment allowed. */
-function jobHeader(line: string): string | undefined {
-  return /^ {2}([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line)?.[1];
-}
-
-/** Extract the YAML block (job body) for `jobName` from the `jobs:` map: every
- *  line after `  <jobName>:` up to (but not including) the next two-space-indented
- *  `  <key>:` sibling. */
-function jobBody(source: string, jobName: string): string | null {
-  const lines = source.split('\n');
-  const headerIndex = lines.findIndex((line) => jobHeader(line) === jobName);
-  if (headerIndex === -1) return null;
-  const body: string[] = [];
-  for (let i = headerIndex + 1; i < lines.length; i += 1) {
-    const line = lines[i] ?? '';
-    // A sibling job header is a non-comment line indented exactly two spaces.
-    if (/^ {2}\S/.test(line) && !line.trimStart().startsWith('#')) break;
-    body.push(line);
-  }
-  return body.join('\n');
-}
-
-/** True if the job body declares a job-level `environment:` (four-space indent,
- *  i.e. a direct child of the job — not a deeper nested key). */
-function declaresEnvironment(body: string): boolean {
-  return /^ {4}environment:\s*\S/m.test(body);
-}
-
 for (const job of STORE_JOBS) {
   const body = jobBody(workflow, job);
   if (body === null) {
     failures.push(`release.yml: store job "${job}" not found — did it get renamed?`);
     continue;
   }
-  if (!declaresEnvironment(body)) {
+  const environment = jobEnvironment(body);
+  if (environment !== STORE_ENVIRONMENT) {
     failures.push(
-      `release.yml: store job "${job}" is missing a job-level \`environment:\` — add ` +
-        `\`environment: production\` so a published Release pauses for manual approval before ` +
-        `submitting to the store.`,
+      `release.yml: store job "${job}" runs in ${environment ? `"${environment}"` : 'no environment'} ` +
+        `— it needs \`environment: ${STORE_ENVIRONMENT}\`, the one with required reviewers, so a ` +
+        `published Release pauses for manual approval before submitting to the store.`,
     );
   }
 }
 
 // --- 3. every job classified; the ungated store job stays chained -----------
-/** Every job name in release.yml, in file order. `jobs:` is the last top-level
- *  key, so two-space-indented keys after it are job headers. */
-function jobNames(source: string): string[] {
-  const lines = source.split('\n');
-  const start = lines.indexOf('jobs:');
-  if (start === -1) return [];
-  const names: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    const name = jobHeader(line);
-    if (name) names.push(name);
-  }
-  return names;
-}
-
 const classified = new Set<string>([
   ...STORE_JOBS,
   ...BUILD_JOBS,
@@ -197,7 +167,7 @@ if (downstreamBody === null) {
 } else {
   // It must NOT be gated: a second approval is what would leave an approved
   // release uploaded-but-unsubmitted, which is the whole reason this job exists.
-  if (declaresEnvironment(downstreamBody)) {
+  if (jobEnvironment(downstreamBody) !== undefined) {
     failures.push(
       `release.yml: "${DOWNSTREAM_JOB.name}" declares an \`environment:\`. It must not — the ` +
         `approval on "${DOWNSTREAM_JOB.needs}" already authorised shipping Safari, and a second ` +
@@ -207,13 +177,13 @@ if (downstreamBody === null) {
   }
   // …and it must stay chained to the approved upload, which is what makes the
   // missing gate safe.
-  if (!downstreamBody.includes(DOWNSTREAM_JOB.needs)) {
+  if (!jobNeeds(downstreamBody).includes(DOWNSTREAM_JOB.needs)) {
     failures.push(
       `release.yml: "${DOWNSTREAM_JOB.name}" no longer declares \`needs: ${DOWNSTREAM_JOB.needs}\`. ` +
         `Without it the job is an ungated store submission that can run on its own.`,
     );
   }
-  if (!downstreamBody.includes(DOWNSTREAM_JOB.guard)) {
+  if (!jobConditions(downstreamBody).includes(DOWNSTREAM_JOB.guard)) {
     failures.push(
       `release.yml: "${DOWNSTREAM_JOB.name}" no longer gates on ` +
         `\`${DOWNSTREAM_JOB.guard}\` — it could then submit when the approved upload was skipped ` +
@@ -224,9 +194,6 @@ if (downstreamBody === null) {
 
 // --- 4. no job both installs dependencies and holds a key --------------------
 const workflowsDir = nodePath.resolve(repoRoot, '.github/workflows');
-/** Source without comments, so prose about a command is not the command. */
-const code = (source: string): string => source.replaceAll(/(?:^|\s)#.*$/gm, '');
-
 /** Every `permissions:` value directly under `indent`, inline or as a block. */
 function permissionsAt(source: string, indent: string): string[] {
   const block = new RegExp(String.raw`^${indent}permissions:.*(?:\n${indent} +.*)*`, 'gm');
@@ -246,7 +213,7 @@ function runsDependencies(body: string): boolean {
 }
 
 for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(name))) {
-  const source = code(readFileSync(nodePath.resolve(workflowsDir, file), 'utf8'));
+  const source = withoutComments(readFileSync(nodePath.resolve(workflowsDir, file), 'utf8'));
   // Everything above `jobs:`: the permissions and the environment a job inherits.
   const header = source.slice(0, source.indexOf('\njobs:') + 1);
   for (const job of jobNames(source)) {
@@ -272,7 +239,7 @@ for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(na
 }
 
 const prepareBody = jobBody(workflow, UNGATED_JOB);
-if (prepareBody !== null && declaresEnvironment(prepareBody)) {
+if (prepareBody !== null && jobEnvironment(prepareBody) !== undefined) {
   failures.push(
     `release.yml: the "${UNGATED_JOB}" job declares an \`environment:\` — it must stay ungated so ` +
       `dry-runs and the pre-submission suite run unattended. Only the store jobs gate on approval.`,
@@ -285,7 +252,7 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  '✓ release governance: metrics-gate bypass is empty (JSON + doc agree); all store jobs gate on ' +
-    `an environment; no job installs dependencies and holds a key; every release.yml job is classified; "${DOWNSTREAM_JOB.name}" stays chained ` +
+  '✓ release governance: metrics-gate bypass is empty (JSON + doc agree); all store jobs run in ' +
+    `"${STORE_ENVIRONMENT}"; no job installs dependencies and holds a key; every release.yml job is classified; "${DOWNSTREAM_JOB.name}" stays chained ` +
     `to the approved "${DOWNSTREAM_JOB.needs}" upload.`,
 );

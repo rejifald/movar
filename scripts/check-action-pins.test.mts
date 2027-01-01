@@ -56,6 +56,46 @@ const cases: Case[] = [
     yaml: `        uses: cloudflare/wrangler-action@${SHA} # v4.0.0`,
     expectPinned: true,
   },
+  {
+    label: 'a tag whose comment ends in a SHA is REJECTED',
+    yaml: `      - uses: actions/checkout@v6 # was actions/checkout@${SHA}`,
+    expectPinned: false,
+  },
+  {
+    label: 'quoted tag is REJECTED',
+    yaml: "      - uses: 'actions/checkout@v6'",
+    expectPinned: false,
+  },
+  {
+    label: 'quoted SHA (with # comment) is ACCEPTED',
+    yaml: `      - uses: "actions/checkout@${SHA}" # v6.0.3`,
+    expectPinned: true,
+  },
+  {
+    label: 'tag under a quoted key is REJECTED',
+    yaml: '      - "uses": actions/checkout@v6',
+    expectPinned: false,
+  },
+  {
+    label: 'tag with a space before the colon is REJECTED',
+    yaml: '      - uses : actions/checkout@v6',
+    expectPinned: false,
+  },
+  {
+    label: 'tag in a flow mapping is REJECTED',
+    yaml: `      - { uses: actions/checkout@v6, name: "x@${SHA}" }`,
+    expectPinned: false,
+  },
+  {
+    label: 'SHA in a flow mapping is ACCEPTED',
+    yaml: `      - { name: checkout, uses: actions/checkout@${SHA} }`,
+    expectPinned: true,
+  },
+  {
+    label: 'value on the next line is REJECTED',
+    yaml: '      - uses: >-',
+    expectPinned: false,
+  },
 ];
 
 let failed = 0;
@@ -93,6 +133,8 @@ const images: [label: string, yaml: string, expected: boolean[]][] = [
   ['image: with only a tag', '      image: example.test/browser:v1', [false]],
   ['container: shorthand with only a tag', '    container: example.test/browser:v1', [false]],
   ['container: as a mapping has no image itself', '    container:', []],
+  ['a tag whose comment ends in a digest', `      image: a.test/b:v1 # @${DIGEST}`, [false]],
+  ['a tag in a flow mapping', '    container: { image: a.test/b:v1 }', [false]],
 ];
 for (const [label, yaml, expected] of images) {
   const got = extractImagePins(yaml).map((pin) => pin.pinned);

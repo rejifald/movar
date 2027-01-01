@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { collectNetwork } from './node';
 import { evaluate } from '../evaluate';
+import { isTargetReached } from '../response-reading';
 import { CORE_RULESET, UA_PACK_FAMILIES, withPack } from '../ruleset';
 import type { Report } from '../report';
 import type { Stub } from './node.test-utils';
@@ -125,6 +126,24 @@ describe('a declared target that redirects to a page the run collected', () => {
     expect(ruleResult(report, PICKER_RULE).findings).toEqual([
       expect.objectContaining({ summary: expect.stringContaining('"Українська"') }),
     ]);
+  });
+
+  it('is not reached when a link naming no language comes back', async () => {
+    const evidence = await collectNetwork({
+      url: SHOP,
+      followDeclaredTargets: true,
+      ignoreRobots: true,
+      fetchImpl: routed({
+        [SHOP]: russian(alternate(`${SHOP}go`, 'ru')),
+        [`${SHOP}go`]: movedTo(SHOP),
+      }),
+    });
+    const from = evidence.pages[0];
+    assert.ok(from);
+    const reached = (promised: string | null): boolean =>
+      isTargetReached(evidence.pages, networkSource(evidence).probes, from, `${SHOP}go`, promised);
+    expect(reached('ru')).toBe(true);
+    expect(reached(null)).toBe(false);
   });
 });
 

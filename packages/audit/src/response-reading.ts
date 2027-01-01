@@ -317,6 +317,24 @@ export function targetUnchecked(source: EvidenceSource, from: PageEvidence, href
   );
 }
 
+/** The collected pages the requests for a declared href ended on. */
+function pagesEndedOn(
+  pages: readonly PageEvidence[],
+  probes: readonly ProbeEvidence[],
+  from: PageEvidence,
+  href: string,
+): readonly PageEvidence[] {
+  const ended = new Set(probesBehindLink(probes, from, href).map((probe) => probe.pageId));
+  return pages.filter((page) => ended.has(page.id));
+}
+
+/** Is this page at the declaring page's own address? */
+function isAtAddressOf(page: PageEvidence, from: PageEvidence): boolean {
+  const locator = locatorOf(page);
+  const own = locatorOf(from);
+  return own !== null && locator !== null && sameLocation(locator, own);
+}
+
 /**
  * The collected pages at a declared href, or, when it redirected, the pages its
  * requests ended on; empty when the run holds neither. A collected page is named
@@ -337,12 +355,7 @@ export function pagesReachedBehindLink(
 ): readonly PageEvidence[] {
   const there = targetPages(pages, from, href);
   if (there.length > 0) return there;
-  const ended = new Set(probesBehindLink(probes, from, href).map((probe) => probe.pageId));
-  const own = locatorOf(from);
-  return pages.filter((page) => {
-    const locator = locatorOf(page);
-    return ended.has(page.id) && !(own !== null && locator !== null && sameLocation(locator, own));
-  });
+  return pagesEndedOn(pages, probes, from, href).filter((page) => !isAtAddressOf(page, from));
 }
 
 /**
@@ -363,13 +376,7 @@ function leadsBackAsPromised(
 ): boolean {
   if (promised === null) return false;
   if (promised !== X_DEFAULT && promised !== declaredPageLanguage(from)?.language) return false;
-  const own = locatorOf(from);
-  if (own === null) return false;
-  const ended = new Set(probesBehindLink(probes, from, href).map((probe) => probe.pageId));
-  return pages.some((page) => {
-    const locator = locatorOf(page);
-    return ended.has(page.id) && locator !== null && sameLocation(locator, own);
-  });
+  return pagesEndedOn(pages, probes, from, href).some((page) => isAtAddressOf(page, from));
 }
 
 /**

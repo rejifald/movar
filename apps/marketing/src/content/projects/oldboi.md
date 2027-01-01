@@ -1,6 +1,6 @@
 ---
 name: 'OLDboi'
-sphere: games
+sphere: [games, creators]
 url: 'https://www.youtube.com/@oldboiua'
 summary:
   uk: 'Авторський канал про відеоігри українською: огляди, ігрові новини, добірки та есеї про індустрію.'
@@ -10,4 +10,8 @@ markConsent:
   date: 2026-11-11
   channel: email
 lastVerified: 2026-11-11
+person: true
+consent:
+  date: 2027-01-01
+  channel: confirmed by the owner
 ---

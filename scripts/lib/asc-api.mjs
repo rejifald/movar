@@ -39,7 +39,7 @@ export function readPrivateKey(b64) {
     const looksLikeRawPem = b64.includes('BEGIN PRIVATE KEY');
     return {
       error: looksLikeRawPem
-        ? 'holds the raw .p8 text, not its base64 encoding. Re-set it with `base64 -i AuthKey_XXXX.p8 | gh secret set <NAME>`.'
+        ? 'holds the raw .p8 text, not its base64 encoding. Re-set it with `base64 -i AuthKey_XXXX.p8 | gh secret set <NAME> --env <environment>`.'
         : 'decodes to something that is not a PKCS#8 PEM (no "BEGIN PRIVATE KEY" header).',
     };
   }

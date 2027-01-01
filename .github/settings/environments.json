@@ -6,6 +6,25 @@
     "wait_timer": 0,
     "deployment_branch_policy": null
   },
+  "store-unattended": {
+    "reviewers": [],
+    "prevent_self_review": false,
+    "can_admins_bypass": false,
+    "wait_timer": 0,
+    "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true },
+    "deployment_branch_policies": [
+      { "name": "main", "type": "branch" },
+      { "name": "extension-v*", "type": "tag" }
+    ]
+  },
+  "marketing-site": {
+    "reviewers": [],
+    "prevent_self_review": false,
+    "can_admins_bypass": false,
+    "wait_timer": 0,
+    "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true },
+    "deployment_branch_policies": [{ "name": "main", "type": "branch" }]
+  },
   "preview": {
     "reviewers": [],
     "prevent_self_review": false,

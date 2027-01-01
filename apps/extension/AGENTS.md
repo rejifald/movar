@@ -82,16 +82,21 @@ shared `src/lib/status-resolver.ts`). It never runs page-side logic.
   pass schedules the next; a new mark on a site element never does, or what the
   site streams into that element goes unread.
 - **Zero network egress in the shipped artifact.** `assertNoNetworkEgress`
-  (`wxt.config.ts`, `build:done`) scans every emitted `.js`/`.html` for
-  `fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon` / `EventSource` and
-  fails the build on a single hit — dependencies and framework runtime
-  included, so it also catches egress nobody here wrote. It asserts absence
+  (`wxt.config.ts`, `build:done`) scans every emitted `.js`/`.html` for the
+  names of the network APIs (`EGRESS_NAME` in `package-guards.ts`), called or
+  only passed on, and fails the build on a single hit — dependencies and
+  framework runtime included, so it also catches egress nobody here wrote. It asserts absence
   with no allowlist, which is why `vite.build.modulePreload.polyfill` is
   `false` (that polyfill was the one benign `fetch` in the bundle). Its
   source-side companion is `scanForEgress` in `scripts/lib/promises.mts`,
   wired into `pnpm check:readme`. A new hit is a product decision, not a lint
   fix: it would also invalidate the marketing promise, the manifest's
   data-collection declaration, and both privacy pages.
+- **The emitted manifest asks for the documented access and no more.**
+  `manifestAccessProblems` (`package-guards.ts`, run at `build:done`) compares
+  every permission field of each target's manifest with a fixed list. A new
+  permission goes there and into `deployment-checklist.md`, which
+  `verify:release` compares with the manifests inside the zips.
 - The content-filter verdict is **never** fed back into the redirect layer.
   Layer 1 (`applyStrategy`) reads only `src/sites/registry` and current URL
   state (`LangStrategy` / `SiteRule` from `src/sites/types`); it must not
@@ -237,7 +242,7 @@ pnpm build:chrome             # wxt build (Chromium MV3)
 pnpm build:firefox            # wxt build -b firefox
 pnpm build:safari             # wxt build -b safari + sync-safari-resources.mts
 pnpm build:safari:app         # full Xcode app build via scripts/build-safari-app.mts
-pnpm zip / pnpm zip:firefox   # produce store-ready zip (refuses if MOVAR_PREVIEW=1)
+pnpm zip / pnpm zip:firefox   # produce store-ready zip (refuses if MOVAR_PREVIEW=1 or MOVAR_E2E=1)
 ```
 
 The always-on `content.js` carries only the language-switching path and is held

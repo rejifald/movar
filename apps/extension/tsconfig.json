@@ -7,6 +7,8 @@
   "include": [
     "src",
     "wxt.config.ts",
+    "package-guards.ts",
+    "package-guards.test.ts",
     ".wxt",
     ".storybook",
     "preview/preview-shim-entry.ts",

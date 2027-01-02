@@ -1,15 +1,26 @@
-# Movar host app > "Hide content" > turn the content-hiding toggle ON.
-# The row has no accessibility identifier (labels are localized SwiftUI text),
-# and the switch is a UISwitch, so it is tapped by position, then asserted.
+# Movar host app > Settings tab > "Hide content" > turn the content-hiding toggle ON.
+# The tab and the row are found by their localized labels. The switch is a UISwitch,
+# so it is tapped by position, then asserted.
 appId: fyi.movar.safari
 ---
 - launchApp:
     appId: fyi.movar.safari
     stopApp: true
-- scrollUntilVisible:
-    element: ${L_HIDE_CONTENT}
+- extendedWaitUntil:
+    visible: ${L_TAB_SETTINGS}
     timeout: 90000
-    centerElement: true
+# The row is on the Settings tab's first screen, so nothing has to scroll.
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow:
+          when:
+            notVisible: ${L_HIDE_CONTENT}
+          commands:
+            - tapOn: ${L_TAB_SETTINGS}
+      - extendedWaitUntil:
+          visible: ${L_HIDE_CONTENT}
+          timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
 - retry:

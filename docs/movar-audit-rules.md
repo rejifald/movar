@@ -336,7 +336,9 @@ A declared target that redirects to another page the run collected is judged by 
 page: `core/hreflang-target-wrong-language`, `core/hreflang-not-reciprocal`,
 `core/switch-no-effect` and `core/switch-loses-path` read it, and the finding names both the
 declared address and the final one. A redirect back to the declaring page is not judged this
-way.
+way. For a link in that page's own declared language, or `x-default`, it is a working
+self-reference; for any other language, `core/hreflang-target-unresolvable` and
+`core/picker-target-unresolvable` report a target that was never reached.
 
 **`core/switch-loses-path`** is the everyday version: switching language from a product
 page dumps you on the homepage. It is a conversion bug as much as a language bug, which is

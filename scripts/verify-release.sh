@@ -286,30 +286,14 @@ verify_reproducible "build:chrome" "apps/extension/.output/chrome-mv3" "chrome"
 step "10/11 reproducibility — firefox (rebuild, compare file hashes)"
 verify_reproducible "build:firefox" "apps/extension/.output/firefox-mv3" "firefox"
 
-# Manifest permissions and the justifications drafted in
-# deployment-checklist.md must agree exactly. If they drift, the
-# wrong copy ends up in the AMO/Chrome submission form's per-permission
-# justification fields.
+# The permissions each store package asks for and the justifications drafted in
+# deployment-checklist.md must agree exactly. If they drift, the wrong copy ends
+# up in the AMO/Chrome submission form's per-permission justification fields.
+# Read from the zips, each of them: that is what the stores get.
 step "11/11 permission/justification drift"
-manifest_perms=$(jq -r '(.permissions // []) + (.host_permissions // []) + (.optional_host_permissions // []) | .[]' \
-  apps/extension/.output/firefox-mv3/manifest.json | sort)
-checklist_perms=$(awk '
-  /^## Permission justifications/ { in_section = 1; next }
-  /^## / && in_section { in_section = 0 }
-  in_section && /^- \*\*`/ {
-    match($0, /`[^`]+`/)
-    if (RSTART > 0) print substr($0, RSTART + 1, RLENGTH - 2)
-  }
-' deployment-checklist.md | sort)
-
-if [ "$manifest_perms" != "$checklist_perms" ]; then
-  printf "    manifest permissions:\n%s\n\n" "$manifest_perms" | sed 's/^/      /'
-  printf "    deployment-checklist.md §Permission justifications:\n%s\n\n" "$checklist_perms" | sed 's/^/      /'
-  printf "    diff (manifest < / checklist >):\n"
-  diff <(echo "$manifest_perms") <(echo "$checklist_perms") || true
-  fail "permissions in the manifest don't match the justifications in deployment-checklist.md"
-fi
-ok "manifest permissions match deployment-checklist.md §Permission justifications"
+unzip -p "$chrome_zip" manifest.json | node scripts/check-permission-docs.mjs "chrome zip"
+unzip -p "$firefox_zip" manifest.json | node scripts/check-permission-docs.mjs "firefox zip"
+ok "both manifests match deployment-checklist.md §Permission justifications"
 
 printf "\n\033[32m●\033[0m All automated checks passed.\n"
 printf "  Next: manual smoke test per deployment-checklist.md §Pre-submission verification.\n"

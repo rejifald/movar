@@ -20,7 +20,7 @@ summary: >-
   independent of Movar, and a written delisting policy — not the disclaimer —
   carries the actual risk. Individuals may be listed, but only with recorded
   consent. Entries are grouped by the reader's sphere — games, education,
-  writing, books, media, typography, technology — and nothing is graded,
+  writing, books, media, creators, typography, technology — and nothing is graded,
   ranked or tiered, in the interface or in the data. A thing that adds no
   Ukrainian content of its own — a typeface, a dictionary, a catalogue of
   channels — is in as an enabler or an amplifier, guarded by the swap test
@@ -271,6 +271,37 @@ evidence; MacPaw's reasons are neither needed nor inferred.
 This is what keeps typography in without a carve-out for typography, which was
 the alternative and is worse: a special case invites a second one.
 
+### Creators and channels (decided 2026-12-30)
+
+People began writing in to have their own Ukrainian-language channels listed.
+Most do not say they promote the language; they make things in it. The goal
+admits an initiative that popularises Ukrainian _in fact_ as well as one that
+declares the aim, and it also says that being in Ukrainian is not enough on its
+own. For an individual creator, "in fact" is judged by what can be checked, and
+all of these have to hold:
+
+- **Original work, made in Ukrainian.** Not a side version, dub or re-upload of
+  a channel that is mainly in another language.
+- **Alive**, by the same test as every other entry.
+- **A creator, not a company's marketing.** A shop's or a studio's promotional
+  channel is still "merely publishing in Ukrainian".
+- **None of the exclusions above** — in particular no unlicensed distribution
+  and no rhetoric that attacks speakers.
+- **Consent**, where the entry names a person rather than a channel (next
+  section).
+
+This replaces the "project's own account of itself" evidence for creators only.
+Outlets with an editorial team stay in «Медіа» and keep that test.
+
+**The list stays small on purpose.** Thousands of channels could pass, and
+Маніфест already catalogues more than 12,000. We add a creator who writes to us
+or whom a reader suggests, and do not go looking for the rest: Маніфест is the
+catalogue.
+
+They get a sphere of their own rather than a separate page or a "content
+projects" block. Splitting projects that promote the language from projects that
+make things in it would be a grade, and the second block would be the lower one.
+
 ### Individuals (decided 2026-08-14: in, with consent)
 
 The initial rule was projects and organisations only. It was reversed because
@@ -308,8 +339,18 @@ place where the directory could be read as ranking its own entries.
 4. **Книжки та знання** — reading and reference: book media, libraries,
    encyclopaedic and free-knowledge projects
 5. **Медіа** — Ukrainian-language magazines and media
-6. **Типографіка** — typefaces and typography
-7. **Технології** — software localisation, open language data, NLP resources
+6. **Автори й канали** — individual creators: video channels, podcasts, blogs
+   (added 2026-12-30)
+7. **Типографіка** — typefaces and typography
+8. **Технології** — software localisation, open language data, NLP resources
+
+**An entry may be in several spheres** (decided 2026-12-30), and is listed in
+full under each. A gaming channel is an answer both to "games" and to "something
+to watch", and picking one would hide it from half its readers. In the entry it
+is `sphere: [games, creators]`; the order of the list means nothing, because no
+sphere is the main one. Name a second sphere only when a reader of that sphere
+would be glad to find the entry there. Totals on the page count projects, not
+cards.
 
 Two notes on what this grouping changed:
 
@@ -317,11 +358,12 @@ Two notes on what this grouping changed:
   it had no listable entries (see "Categories that resisted"); as part of
   **Технології**, which already has three, an upstream team page can be added
   whenever a good one is found without a thin category waiting for it.
-- **Відео / YouTube is not in the list**, because nothing verified would go in
-  it. It is a real sphere and probably the largest gap in the directory — but
-  most Ukrainian-language video is made by individuals, so filling it runs
-  mostly through the consent track rather than through research. Better absent
-  than present-and-empty.
+- **Відео / YouTube was not in the list until 2026-12-30**, because nothing
+  verified would have gone in it: most Ukrainian-language video is made by
+  individuals, so filling it ran through consent rather than research, and
+  absent was better than present-and-empty. It opened as «Автори й канали» once
+  creators started writing in themselves. The name covers podcasts and blogs too,
+  since the medium is not what the reader is choosing by.
 
 Categories are a fixed enum in the schema. Adding one is a deliberate edit, not
 something a submission can do — otherwise the taxonomy dissolves within a month,
@@ -431,7 +473,8 @@ const projects = defineCollection({
   loader: glob({ base: './src/content/projects', pattern: '**/*.md' }),
   schema: z.object({
     name: z.string(),
-    category: z.enum([...]),          // the seven above
+    /** One of the spheres above, or a list of them. */
+    sphere: z.union([z.enum([...]), z.array(z.enum([...]))]),
     url: z.string().url(),
     /** Both required: the page is bilingual, so a missing half is a build
      *  failure rather than an English card in a Ukrainian grid. */
@@ -865,7 +908,8 @@ list the majors and point at the index.
 
 ### Categories that resisted
 
-- **Відео / YouTube** — a real sphere with nothing verified to put in it.
+- **Відео / YouTube** — **shipped 2026-12-30** as «Автори й канали» (see
+  "Creators and channels"). At launch: a real sphere with nothing verified to put in it.
   Ukrainian-language video is overwhelmingly made by individuals, so filling it
   runs through the consent track rather than through research. Not shipped as a
   category; probably the largest single gap in the directory. **Partly answered
@@ -931,7 +975,8 @@ locked".
    mixed-script names (Шлякбитраф, Fixel, `r2u`) sort by the collator's rules
    rather than by intuition, so the criteria-page sentence is what stops it
    looking arbitrary.
-2. **Відео — recommend not shipping the sphere at all**, and opening it once
+2. **Відео — settled 2026-12-30:** the sphere is open, as «Автори й канали».
+   The recommendation was not shipping the sphere at all, and opening it once
    three creators have consented. A category with one card reads as an
    unfinished page. This resolves itself post-launch either way, since it
    depends entirely on outreach track B.

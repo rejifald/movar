@@ -77,6 +77,37 @@ try {
   const afterTest = scanForEgress(fixture);
   if (afterTest.length === 1) ok('scanForEgress ignores *.test.ts files');
   else bad(`scanForEgress should ignore the test file (got ${JSON.stringify(afterTest)})`);
+
+  // Every way to reach the network counts, not only the direct call…
+  const channels = [
+    'const send = fetch;',
+    "globalThis['fetch'](url);",
+    'const { fetch: send } = globalThis;',
+    'const Request = XMLHttpRequest;',
+    'const beacon = navigator.sendBeacon.bind(navigator);',
+    'new self.WebSocket(url);',
+    'const Source = globalThis.EventSource;',
+    'new WebTransport(url);',
+    'new RTCPeerConnection(config);',
+    'importScripts(url);',
+    'fetchLater(url);',
+    'new Image().src = url;',
+    "const all = '*://*/*'; fetch(url); /* a comment */",
+  ];
+  writeFileSync(nodePath.resolve(srcDir, 'leak.ts'), `${channels.join('\n')}\n`);
+  const caught = new Set(scanForEgress(fixture).map((hit) => Number(hit.split(':').at(-1))));
+  const missed = channels.filter((_, i) => !caught.has(i + 1));
+  if (missed.length === 0) ok('scanForEgress REPORTS aliased and less common network APIs');
+  else bad(`scanForEgress missed: ${missed.join(' | ')}`);
+
+  // …while prose about one, and a longer word, do not.
+  writeFileSync(
+    nodePath.resolve(srcDir, 'leak.ts'),
+    '// no fetch here\n/* never a fetch,\n * nor a WebSocket */\nconst prefetch = { fetchPriority: 1 };\n',
+  );
+  const prose = scanForEgress(fixture);
+  if (prose.length === 0) ok('scanForEgress ignores comments and longer words');
+  else bad(`scanForEgress should ignore comments (got ${JSON.stringify(prose)})`);
 } finally {
   rmSync(fixture, { recursive: true, force: true });
 }
@@ -126,6 +157,30 @@ try {
     ok('the sanctioned call passes, and the typeof probe is not counted as a call');
   } else {
     bad(`sanctioned fixture misread (got ${JSON.stringify(clean)})`);
+  }
+
+  // The builder's own result is fine; anything appended to it is not.
+  writeFileSync(
+    nodePath.resolve(srcDir, 'ok.ts'),
+    'await browser.runtime.setUninstallURL(uninstallUrl(locale, version) + `&id=${installId}`);\n',
+  );
+  const appended = scanForUninstallHook(hookFixture);
+  if (appended.unsanctioned.length === 1) ok('data appended to uninstallUrl() is REPORTED');
+  else bad(`missed data appended to uninstallUrl() (got ${JSON.stringify(appended)})`);
+  rmSync(nodePath.resolve(srcDir, 'ok.ts'));
+
+  // The extension bundles the workspace packages, so a call there counts too.
+  const packageDir = nodePath.resolve(hookFixture, 'packages', 'settings', 'src');
+  mkdirSync(packageDir, { recursive: true });
+  writeFileSync(
+    nodePath.resolve(packageDir, 'hook.ts'),
+    'browser.runtime.setUninstallURL(`https://movar.fyi/?id=${id}`);\n',
+  );
+  const inPackage = scanForUninstallHook(hookFixture);
+  if (inPackage.unsanctioned.some((h) => h.endsWith('hook.ts:1'))) {
+    ok('an uninstall URL set from a workspace package is REPORTED');
+  } else {
+    bad(`missed the uninstall URL in a package (got ${JSON.stringify(inPackage)})`);
   }
 } finally {
   rmSync(hookFixture, { recursive: true, force: true });

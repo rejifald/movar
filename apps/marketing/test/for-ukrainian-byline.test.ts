@@ -12,7 +12,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 const base = {
-  sphere: 'games',
+  sphere: ['games'],
   summary: { uk: 'Опис.', en: 'Summary.' },
   lastVerified: new Date('2026-11-12'),
   badge: false,
@@ -29,6 +29,7 @@ const fixtureEntries = [
     data: {
       ...base,
       name: 'Бквадрат',
+      sphere: ['games', 'creators'],
       url: 'https://square.example/',
       mark: { src: '/_astro/square.svg', width: 24, height: 24, format: 'svg' },
       markConsent: { date: new Date('2026-11-12'), channel: 'email' },
@@ -55,9 +56,20 @@ const { default: ForUkrainian } = await import('../src/components/ForUkrainian.a
 /** The rendered `<li data-entry>` blocks, keyed by host so a test reads by card. */
 let cards: Map<string, string>;
 
+/** The whole page, for what is not about a single card. */
+let page: string;
+
 /** The address line: the flex `<p>` right after the card heading. */
 const addressLine = (card: string): string =>
   /<\/h3>\s*(<p[^>]*>[\s\S]*?<\/p>)/.exec(card)?.[1] ?? '';
+
+/** Entry ids under one sphere's heading, in page order. */
+const idsUnder = (sphere: string): string[] => {
+  const section =
+    page.split('<section ').find((chunk) => chunk.startsWith(`data-sphere-section="${sphere}"`)) ??
+    '';
+  return [...section.matchAll(/data-entry="([^"]+)"/g)].map((match) => match[1] ?? '');
+};
 
 beforeAll(async () => {
   const container = await AstroContainer.create();
@@ -67,6 +79,7 @@ beforeAll(async () => {
     / data-astro-source-(?:file|loc)="[^"]*"/g,
     '',
   );
+  page = html;
   cards = new Map(
     html
       .split('<li data-entry')
@@ -121,5 +134,16 @@ describe('«Для української» card — address line', () => {
     expect(line).toMatch(
       /<span aria-hidden="true" class="shrink-0">\s*·\s*<\/span>\s*<span class="min-w-0 truncate">/,
     );
+  });
+});
+
+describe('«Для української» — an entry in several spheres', () => {
+  it('has a card under each of them', () => {
+    expect(idsUnder('games')).toEqual(['globe', 'square', 'wordmark']);
+    expect(idsUnder('creators')).toEqual(['square']);
+  });
+
+  it('is counted once in the total', () => {
+    expect(page).toMatch(/data-directory-count[^>]*>\s*3 \/ 3\s*</);
   });
 });

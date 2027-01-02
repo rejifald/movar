@@ -15,13 +15,18 @@
 import type { Locale } from '../i18n';
 
 /**
- * The seven spheres, in the order the page renders them.
+ * The spheres, in the order the page renders them.
  *
  * Grouped by what a reader arrives wanting — games, a way to write better, a
  * typeface — rather than by what a project does to the language. That ordering
  * is deliberate and is also why there is no rank, score or tier anywhere in
  * this feature: the directory promotes these projects, and it is in no
  * position to grade them.
+ *
+ * `creators` is the one sphere named for a form rather than a subject: a
+ * channel, podcast or blog by an individual author. It is still what a reader
+ * arrives wanting — something to watch or listen to — and because a channel is
+ * also about something, its entries usually name a second sphere as well.
  *
  * Fixed enum, mirrored by the collection schema. Adding a sphere is a
  * deliberate edit here and there; a submission cannot invent one, or the
@@ -33,11 +38,24 @@ export const SPHERES = [
   'writing',
   'books',
   'media',
+  'creators',
   'typography',
   'technology',
 ] as const;
 
 export type Sphere = (typeof SPHERES)[number];
+
+/**
+ * The entries of one sphere. An entry may belong to several and is listed in
+ * full under each: a gaming channel is an answer both to "games" and to
+ * "something to watch", and neither place is its main one.
+ */
+export function entriesInSphere<T extends { data: { sphere: readonly Sphere[] } }>(
+  entries: readonly T[],
+  sphere: Sphere,
+): T[] {
+  return entries.filter((entry) => entry.data.sphere.includes(sphere));
+}
 
 /**
  * Sort entries within a sphere alphabetically, by the *page locale's* rules.

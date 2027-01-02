@@ -29,6 +29,7 @@ All exports surface through `src/index.ts` (the `.` export):
 - `getCurrentColorScheme()` / `setCurrentColorScheme(next)` — module singleton (default `'light'`)
 - `COLOR_SCHEME_ATTR` — the string `'data-movar-color-scheme'` written on overlay host elements
 - `applyColorSchemeToAll(root, hostSelector, colorScheme)` — sets `COLOR_SCHEME_ATTR` on every matching host under `root`
+- `detachHost(host, handleKey)` — invokes `handle.detach()` on one host; anything stored there that cannot detach is passed over, since a page can write the host attribute itself
 - `detachAllBySelector(root, hostSelector, handleKey)` — invokes `handle.detach()` on every matched host
 
 Deep subpath imports (`@movar/page-mode/context`, `/detect`, `/apply`, etc.) are supported via the `"./*": "./src/*.ts"` exports map.
@@ -42,7 +43,7 @@ Deep subpath imports (`@movar/page-mode/context`, `/detect`, `/apply`, etc.) are
 | `src/observer.ts`      | `watchPageMode` — MutationObserver on `<html>`/`<body>` + `matchMedia` change listener                                                              |
 | `src/registry.ts`      | Per-host detector registry; `detectModeForHost` delegates to generic chain on miss or null-defer                                                    |
 | `src/context.ts`       | Module singleton `currentColorScheme`; default `'light'`; set once at bootstrap, re-set on live flips                                               |
-| `src/apply.ts`         | `COLOR_SCHEME_ATTR` constant; `applyColorSchemeToAll`; `detachAllBySelector`                                                                        |
+| `src/apply.ts`         | `COLOR_SCHEME_ATTR` constant; `applyColorSchemeToAll`; `detachAllBySelector`; `detachHost`                                                          |
 | `src/index.ts`         | Barrel re-exporting everything above                                                                                                                |
 | `src/test-setup.ts`    | `beforeEach` clears `body.innerHTML`, `head.innerHTML`, and `<html lang>`                                                                           |
 | `src/detect.test.ts`   | Per-tier and chain-priority tests; uses `fakeWin` helper                                                                                            |

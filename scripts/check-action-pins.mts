@@ -29,13 +29,14 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { unquoted, withoutComments } from './lib/workflow-jobs.mts';
 
 const repoRoot = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '..');
 const workflowsDir = nodePath.resolve(repoRoot, '.github/workflows');
 
-/** A 40-char lowercase hex SHA, then optionally whitespace + a `# …` comment,
- *  to end of line. This is the ONLY shape an external `uses:` may take. */
-const PINNED = /@[0-9a-f]{40}(?:\s+#.*)?$/;
+/** A reference that ends in a 40-char lowercase hex SHA. This is the ONLY shape
+ *  an external `uses:` may take. */
+const PINNED = /@[0-9a-f]{40}$/;
 
 export interface UsesPin {
   /** The full `uses:` value (everything after `uses:`), trimmed. */
@@ -46,38 +47,60 @@ export interface UsesPin {
   pinned: boolean;
 }
 
+/** Every value one line of YAML gives `key`, without its quotes; none when the
+ *  line has no such key. Reads the spellings YAML allows for the same pair:
+ *  `key: v`, `"key": v`, `key : v`, `{ key: v, … }` and `{"key":"v"}`, as often as
+ *  a line has it. A comment never counts as part of a value, whatever it ends in. */
+function valuesOf(key: string, line: string): string[] {
+  // Only a quoted key lets the value follow the colon without white space.
+  const pair = new RegExp(
+    String.raw`(?<=^|[\s{[,])(?:(['"])${key}\1\s*:|${key}\s*:(?=\s|$))\s*("[^"]*"|'[^']*'|[^,}\]]*)`,
+    'g',
+  );
+  return Array.from(withoutComments(line).matchAll(pair), (match) => unquoted(match[2] ?? ''));
+}
+
 /** Pull every `uses:` value out of one workflow's YAML source and classify each
- *  as pinned or not. Pure string work — no YAML parser dependency. */
+ *  as pinned or not. Pure string work — no YAML parser dependency. A `uses:` with
+ *  its value on another line reads as empty, so as not pinned. */
 export function extractUsesPins(source: string): UsesPin[] {
-  const pins: UsesPin[] = [];
-  const lines = source.split('\n');
-  lines.forEach((rawLine, index) => {
-    const match = /^\s*(?:-\s+)?uses:\s+(.+?)\s*$/.exec(rawLine);
-    if (match === null) return;
-    const value = (match[1] ?? '').trim();
-    // Local actions and reusable workflows referenced by path are exempt — they
-    // live in this repo and aren't a mutable upstream tag.
-    const isLocal = value.startsWith('./') || value.startsWith('.\\');
-    const pinned = isLocal || PINNED.test(value);
-    pins.push({ value, line: index + 1, pinned });
-  });
-  return pins;
+  return source.split('\n').flatMap((line, index) =>
+    valuesOf('uses', line).map((value) => {
+      // Local actions and reusable workflows referenced by path are exempt — they
+      // live in this repo and aren't a mutable upstream tag.
+      const isLocal = value.startsWith('./') || value.startsWith('.\\');
+      return { value, line: index + 1, pinned: isLocal || PINNED.test(value) };
+    }),
+  );
 }
 
 /** An image reference that ends in a 64-hex digest. */
 const PINNED_IMAGE = /@sha256:[0-9a-f]{64}$/;
 
+/** The scalar on the line below a key that has nothing after it; empty when what
+ *  follows is a mapping, or is not under the key at all. */
+function scalarBelow(lines: string[], index: number): string {
+  const next = lines
+    .slice(index + 1)
+    .map((line) => withoutComments(line))
+    .find((line) => line.trim() !== '');
+  if (next === undefined || next.search(/\S/) <= (lines[index] ?? '').search(/\S/)) return '';
+  const isMapping = /^\s*(?:\{|(['"])[\w.-]+\1\s*:|[\w.-]+\s*:(?:\s|$))/.test(next);
+  return isMapping ? '' : unquoted(next);
+}
+
 /** Pull every container image out of one workflow's YAML source: a job's
  *  `container: <image>`, and `image:` under `container:` or a service. */
 export function extractImagePins(source: string): UsesPin[] {
-  const pins: UsesPin[] = [];
-  source.split('\n').forEach((rawLine, index) => {
-    const match = /^\s*(?:image|container):\s+([^\s#]+)/.exec(rawLine);
-    if (match === null) return;
-    const value = (match[1] ?? '').replaceAll(/^['"]|['"]$/g, '');
-    pins.push({ value, line: index + 1, pinned: PINNED_IMAGE.test(value) });
+  const lines = source.split('\n');
+  return lines.flatMap((line, index) => {
+    // `container:` with a mapping names no image itself; its `image:` does.
+    const containers = valuesOf('container', line).filter((value) => !value.startsWith('{'));
+    return [...valuesOf('image', line), ...containers]
+      .map((value) => value || scalarBelow(lines, index))
+      .filter(Boolean)
+      .map((value) => ({ value, line: index + 1, pinned: PINNED_IMAGE.test(value) }));
   });
-  return pins;
 }
 
 export interface WorkflowImage {

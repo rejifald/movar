@@ -690,7 +690,7 @@ export interface ForUkrainianStrings {
   disclaimer: string;
   /** Why the order is alphabetical — pre-empts "why is X above Y". */
   orderingNote: string;
-  /** Headings for the seven spheres, keyed by the ids in lib/for-ukrainian. */
+  /** Headings for the spheres, keyed by the ids in lib/for-ukrainian. */
   spheres: Record<Sphere, string>;
   /** Client-side search over entry names and summaries. */
   search: {
@@ -850,7 +850,7 @@ const en: Strings = {
     navLabel: 'For Ukrainian',
     pageTitle: 'For Ukrainian — projects working for the language',
     pageDescription:
-      'A directory of initiatives working for the Ukrainian language: games, education, writing, books, media, typography and technology.',
+      'A directory of initiatives working for the Ukrainian language: games, education, writing, books, media, creators and channels, typography and technology.',
     title: 'For Ukrainian',
     lead: "Movar keeps the internet in Ukrainian from the reader's side. These projects do the same from the other side — without them there would be nothing in Ukrainian to read.",
     disclaimer:
@@ -863,6 +863,7 @@ const en: Strings = {
       writing: 'Writing in Ukrainian',
       books: 'Books and knowledge',
       media: 'Media',
+      creators: 'Creators and channels',
       typography: 'Typography',
       technology: 'Technology',
     },
@@ -1737,7 +1738,7 @@ const uk: Strings = {
     navLabel: 'Для української',
     pageTitle: 'Для української — проєкти, які працюють для мови',
     pageDescription:
-      'Перелік ініціатив, які працюють для української мови: ігри, освіта, письмо, книжки, медіа, типографіка й технології.',
+      'Перелік ініціатив, які працюють для української мови: ігри, освіта, письмо, книжки, медіа, автори й канали, типографіка й технології.',
     title: 'Для української',
     lead: 'Мовар тримає інтернет українською з боку читача. Ці проєкти роблять те саме з іншого боку — без них українською не було б чого читати.',
     disclaimer:
@@ -1749,6 +1750,7 @@ const uk: Strings = {
       writing: 'Письмо українською',
       books: 'Книжки та знання',
       media: 'Медіа',
+      creators: 'Автори й канали',
       typography: 'Типографіка',
       technology: 'Технології',
     },

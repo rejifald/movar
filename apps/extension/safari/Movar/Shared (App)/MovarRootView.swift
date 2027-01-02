@@ -2,7 +2,7 @@
 //  MovarRootView.swift
 //  Shared (App)
 //
-//  The native root: the iOS home list and the macOS sidebar shell.
+//  The native root: the iOS bottom bar and the macOS sidebar shell.
 //
 
 import SwiftUI
@@ -34,11 +34,11 @@ enum MovarBrand {
     static let accent = MovarPalette.brandFill
 }
 
-/// The app's root: one list on iOS, a sidebar with a detail pane on macOS.
+/// The app's root: a bottom bar on iOS, a sidebar with a detail pane on macOS.
 ///
-/// iOS: a single navigation container around `HomeView` — the setup card, Audit,
-/// the three language rows, and «Більше». macOS: `MacSidebarShell`, a floating
-/// sidebar beside the pane for the selected destination.
+/// iOS: `HomeTabs`, two tabs with a navigation container each. macOS:
+/// `MacSidebarShell`, a floating sidebar beside the pane for the selected
+/// destination.
 ///
 /// The tint is applied ONCE, here, and is the only brand customisation in the
 /// native UI.
@@ -53,11 +53,7 @@ struct MovarRootView: View {
         MacSidebarShell(host: host, audit: audit, store: settings)
             .movarTint()
 #else
-        HomeView(host: host, audit: audit, store: settings)
-            .movarNavigationContainer(HostStrings.chipMovar, largeTitle: true)
-            // Once, on the root container: a sheet inside a list row is
-            // unreliable on iOS 15.
-            .auditConfirmSheet(audit)
+        HomeTabs(host: host, audit: audit, store: settings)
             .movarTint()
 #endif
     }

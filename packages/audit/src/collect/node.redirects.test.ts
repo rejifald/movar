@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { collectNetwork } from './node';
 import { evaluate } from '../evaluate';
+import { isTargetReached } from '../response-reading';
 import { CORE_RULESET, UA_PACK_FAMILIES, withPack } from '../ruleset';
 import type { Report } from '../report';
 import type { Stub } from './node.test-utils';
@@ -34,8 +35,8 @@ function alternate(href: string, hreflang = 'uk'): string {
   return `<link rel="alternate" hreflang="${hreflang}" href="${href}">`;
 }
 
-function page(lang: string, head = ''): Stub {
-  return html(`<html lang="${lang}"><head>${head}</head><body><p>text</p></body></html>`);
+function page(lang: string, head = '', body = ''): Stub {
+  return html(`<html lang="${lang}"><head>${head}</head><body>${body}<p>text</p></body></html>`);
 }
 
 async function audit(routes: Readonly<Record<string, Stub>>): Promise<Report> {
@@ -104,6 +105,46 @@ describe('a declared target that redirects to a page the run collected', () => {
     });
     expect(ruleResult(report, HREFLANG_RULE).verdict).toBe('fail');
   });
+
+  it('is reached when an x-default comes back to the declaring page', async () => {
+    const report = await audit({
+      [SHOP]: russian(alternate(`${SHOP}go`, 'x-default')),
+      [`${SHOP}go`]: movedTo(SHOP),
+    });
+    expect(ruleResult(report, HREFLANG_RULE).findings).toEqual([]);
+  });
+
+  it('is not reached when a picker entry in another language comes back', async () => {
+    const picker =
+      '<ul class="lang-switcher"><li><a href="/go/ru">Русский</a></li>' +
+      '<li><a href="/go/uk">Українська</a></li></ul>';
+    const report = await audit({
+      [SHOP]: russian('', picker),
+      [`${SHOP}go/ru`]: movedTo(SHOP),
+      [`${SHOP}go/uk`]: movedTo(SHOP),
+    });
+    expect(ruleResult(report, PICKER_RULE).findings).toEqual([
+      expect.objectContaining({ summary: expect.stringContaining('"Українська"') }),
+    ]);
+  });
+
+  it('is not reached when a link naming no language comes back', async () => {
+    const evidence = await collectNetwork({
+      url: SHOP,
+      followDeclaredTargets: true,
+      ignoreRobots: true,
+      fetchImpl: routed({
+        [SHOP]: russian(alternate(`${SHOP}go`, 'ru')),
+        [`${SHOP}go`]: movedTo(SHOP),
+      }),
+    });
+    const from = evidence.pages[0];
+    assert.ok(from);
+    const reached = (promised: string | null): boolean =>
+      isTargetReached(evidence.pages, networkSource(evidence).probes, from, `${SHOP}go`, promised);
+    expect(reached('ru')).toBe(true);
+    expect(reached(null)).toBe(false);
+  });
 });
 
 describe('the rules that judge what a redirected target says', () => {
@@ -166,15 +207,18 @@ describe('alternates that differ only in the query', () => {
     'core/switch-loses-path',
   ];
   const both = alternate(SWITCH_RU, 'ru') + alternate(SWITCH_UK);
+  const picker =
+    '<ul class="lang-switcher"><li><a href="/switch?lang=ru">Русский</a></li>' +
+    '<li><a href="/switch?lang=uk">Українська</a></li></ul>';
 
-  async function collect() {
+  async function collect(head = both, body = '') {
     return collectNetwork({
       url: RU_PAGE,
       followDeclaredTargets: true,
       ignoreRobots: true,
       fetchImpl: routed({
-        [RU_PAGE]: russian(both),
-        [UK_PAGE]: page('uk', both),
+        [RU_PAGE]: russian(head, body),
+        [UK_PAGE]: page('uk', head, body),
         [SWITCH_RU]: movedTo(RU_PAGE),
         [SWITCH_UK]: movedTo(UK_PAGE),
       }),
@@ -187,7 +231,16 @@ describe('alternates that differ only in the query', () => {
   }
 
   it('are each judged by their own redirect', async () => {
-    expect(findingsOf(await collect())).toEqual([]);
+    expect(findingsOf(await collect(), [...RULES, HREFLANG_RULE])).toEqual([]);
+  });
+
+  it('are each reached as picker entries', async () => {
+    const evidence = await collect('', picker);
+    // Both addresses were followed, so an empty result is a judgement.
+    expect(networkSource(evidence).probes.map((probe) => probe.url)).toEqual(
+      expect.arrayContaining([SWITCH_RU, SWITCH_UK]),
+    );
+    expect(findingsOf(evidence, [PICKER_RULE])).toEqual([]);
   });
 
   it('are not judged by the redirect of the other when only one was asked for', async () => {

@@ -471,6 +471,8 @@
 
 /* --- Home / sidebar (draft copy, host-app one-list redesign) --- */
 
+"tabs.audit" = "Audit";
+"tabs.settings" = "Settings";
 "home.languages.header" = "Languages";
 "home.more.header" = "More";
 

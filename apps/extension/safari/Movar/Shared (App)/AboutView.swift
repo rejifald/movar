@@ -17,7 +17,7 @@ import SwiftUI
 /// question it answers rather than laid out as one run.
 ///
 /// IT IS NO LONGER A TAB. About is reached from the bottom of `SettingsView` —
-/// pushed onto the home list's stack — because a once-ever
+/// pushed onto the Settings tab's stack — because a once-ever
 /// destination cannot earn a permanent slot in a tab bar (see `SettingsView`'s
 /// header for the guidance and the sample this follows). Nothing about the
 /// screen itself changed for the move except its navigation: it names itself

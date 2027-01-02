@@ -67,6 +67,7 @@ import {
   applyColorSchemeToAll,
   COLOR_SCHEME_ATTR,
   detachAllBySelector,
+  detachHost,
 } from '@movar/page-mode/apply';
 import type { PageMode } from '@movar/page-mode/types';
 import { containerBand, duration, easing } from '@movar/theme';
@@ -1094,10 +1095,7 @@ export function attachCurtain(target: HTMLElement, opts: CurtainOptions): Curtai
  */
 export function detachCurtainOf(target: HTMLElement): void {
   for (const host of target.querySelectorAll<HTMLElement>(`:scope > [${HOST_ATTR}]`)) {
-    const handle = (host as HTMLElement & Record<string, unknown>)[HANDLE_KEY] as
-      | { detach(): void }
-      | undefined;
-    handle?.detach();
+    detachHost(host, HANDLE_KEY);
   }
 }
 

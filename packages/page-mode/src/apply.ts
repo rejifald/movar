@@ -37,6 +37,19 @@ export function applyColorSchemeToAll(
 }
 
 /**
+ * Detach the overlay mounted on `host`, through the handle stored on it under
+ * `handleKey`. The host may not be Movar's: a page can write the host attribute
+ * itself, and a form answers a property read with its control of that name. So
+ * what is stored only counts as a handle when it can detach.
+ */
+export function detachHost(host: HTMLElement, handleKey: string): void {
+  const handle = (host as HTMLElement & Record<string, unknown>)[handleKey] as
+    | { detach?: () => void }
+    | undefined;
+  if (typeof handle?.detach === 'function') handle.detach();
+}
+
+/**
  * Detach every overlay host matching `hostSelector` under `root` by invoking
  * the handle stored at `handleKey` on each element. The per-module handle key
  * (e.g. `'__movarCurtainHandle'`) differs between curtain and tooltip so the
@@ -48,10 +61,5 @@ export function detachAllBySelector(
   handleKey: string,
 ): void {
   const hosts = [...root.querySelectorAll<HTMLElement>(hostSelector)];
-  for (const host of hosts) {
-    const handle = (host as HTMLElement & Record<string, unknown>)[handleKey] as
-      | { detach(): void }
-      | undefined;
-    if (handle) handle.detach();
-  }
+  for (const host of hosts) detachHost(host, handleKey);
 }

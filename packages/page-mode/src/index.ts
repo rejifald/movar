@@ -7,7 +7,7 @@
  * via the wildcard export; this barrel mirrors the public surface.
  */
 
-export { COLOR_SCHEME_ATTR, applyColorSchemeToAll, detachAllBySelector } from './apply';
+export { COLOR_SCHEME_ATTR, applyColorSchemeToAll, detachAllBySelector, detachHost } from './apply';
 export { getCurrentColorScheme, setCurrentColorScheme } from './context';
 export {
   detectPageMode,

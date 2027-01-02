@@ -206,14 +206,19 @@ review, on both platforms. It runs on Linux — Apple's processing takes minutes
 to tens of minutes, and waiting for that on the macOS runner would burn
 10x-priced minutes doing nothing.
 
-It carries no `environment:` of its own, deliberately. The approval that
+It waits for no approval of its own, deliberately. The approval that
 released `release-safari` is the decision to ship Safari; by the time
 `submit-safari` runs, the build is already at Apple under that approval, and
 re-gating it is how v1.7.0 and v1.9.0 ended up uploaded-but-never-submitted
 after a fully green release. `pnpm check:release-governance` enforces that this
-stays the one declared exception, and that the job stays chained to the
+stays the one job without an approval, and that the job stays chained to the
 approved upload (`needs: release-safari` + `uploaded == 'true'`) — so it can
 never submit on its own or when the upload was skipped.
+
+Its App Store Connect key comes from the `store-unattended` environment, which
+accepts a run on an `extension-v*` tag or on `main`. A `dry_run=false` dispatch
+from any other branch uploads the build, and then GitHub refuses
+`submit-safari`: submit that build with `safari-submit.yml`.
 
 **The note spans the versions Apple actually missed.** The App Store shows one
 version's "What's New" and nothing else, so a release that never reached it
@@ -252,7 +257,8 @@ manual run and an automatic one queue rather than race for the same version.
 
 Four modes, mirroring the release job's "reversible first, irreversible last"
 rule. Every run prints a read-only **plan** first, needing no approval; any
-write is behind the same `production` gate as the store jobs — this workflow
+write is behind the same `production` gate as the store jobs. The plan runs on
+`main` or on a release tag only, because it reads Apple with the same key. This workflow
 keeps that gate because, unlike `submit-safari`, nothing upstream approved it.
 
 | `mode`    | Does                                                                     | Reversible                          |
@@ -294,7 +300,8 @@ version whose localization has no "What's New".
 > run's `pending_deployments` returns a **single** entry — so "approve only
 > `release-safari`" is not expressible in the UI: one click releases Chrome,
 > Firefox and Edge too. To ship one store alone, disable the others (`if: false`)
-> on a throwaway branch and never merge it. This is how v1.6.2 reached Safari
+> on a throwaway branch and never merge it. From such a branch `submit-safari`
+> is refused, so submit with `safari-submit.yml --ref main` afterwards. This is how v1.6.2 reached Safari
 > without re-submitting the version the other three had already shipped.
 
 ## Local App Store submission (Xcode Organizer)
@@ -528,20 +535,25 @@ claim. Download the `.p8` (offered **once**), and note the **Key ID** and the
 
 ### 4. GitHub secrets
 
-Set at **Repo Settings → Secrets and variables → Actions**. Base64-encode the
+They belong to the `production` environment, never to the repository
+([which environment holds what](release-credentials.md)). Base64-encode the
 binary/`.p8` files first:
 
 ```sh
-base64 -i AppleDistribution.p12     | gh secret set APPLE_DIST_CERT_P12_BASE64
-base64 -i DeveloperID.p12           | gh secret set APPLE_DEVELOPER_ID_CERT_P12_BASE64
-base64 -i MacInstaller.p12          | gh secret set APPLE_INSTALLER_CERT_P12_BASE64
-base64 -i AuthKey_XXXXXXXXXX.p8     | gh secret set APPLE_ASC_API_KEY_P8
-gh secret set APPLE_DIST_CERT_PASSWORD          # the .p12 export password
-gh secret set APPLE_DEVELOPER_ID_CERT_PASSWORD
-gh secret set APPLE_INSTALLER_CERT_PASSWORD
-gh secret set APPLE_TEAM_ID
-gh secret set APPLE_ASC_KEY_ID
-gh secret set APPLE_ASC_ISSUER_ID
+base64 -i AppleDistribution.p12     | gh secret set APPLE_DIST_CERT_P12_BASE64 --env production
+base64 -i DeveloperID.p12           | gh secret set APPLE_DEVELOPER_ID_CERT_P12_BASE64 --env production
+base64 -i MacInstaller.p12          | gh secret set APPLE_INSTALLER_CERT_P12_BASE64 --env production
+gh secret set APPLE_DIST_CERT_PASSWORD --env production          # the .p12 export password
+gh secret set APPLE_DEVELOPER_ID_CERT_PASSWORD --env production
+gh secret set APPLE_INSTALLER_CERT_PASSWORD --env production
+gh secret set APPLE_TEAM_ID --env production
+
+# The API key goes to both: `submit-safari` reads it without an approval.
+for env in production store-unattended; do
+  base64 -i AuthKey_XXXXXXXXXX.p8   | gh secret set APPLE_ASC_API_KEY_P8 --env "$env"
+  gh secret set APPLE_ASC_KEY_ID --env "$env"
+  gh secret set APPLE_ASC_ISSUER_ID --env "$env"
+done
 ```
 
 | Secret                               | Value                                                                              |

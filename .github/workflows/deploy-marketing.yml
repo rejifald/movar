@@ -99,6 +99,9 @@ jobs:
     needs: [build, screenshots]
     runs-on: ubuntu-latest
     name: Deploy marketing site
+    # Holds the Cloudflare token. No approval: it accepts a run on `main` only
+    # (.github/settings/environments.json).
+    environment: marketing-site
     env:
       HAS_CF_CREDS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
@@ -167,4 +170,4 @@ jobs:
         if: env.HAS_CF_CREDS != 'true'
         run: |
           echo "::warning::CLOUDFLARE_API_TOKEN and/or CLOUDFLARE_ACCOUNT_ID are not set — built the site but skipped deploy."
-          echo "Add the secrets via: gh secret set CLOUDFLARE_API_TOKEN  and  gh secret set CLOUDFLARE_ACCOUNT_ID"
+          echo "Add them to the environment: gh secret set CLOUDFLARE_API_TOKEN --env marketing-site  and  gh secret set CLOUDFLARE_ACCOUNT_ID --env marketing-site"

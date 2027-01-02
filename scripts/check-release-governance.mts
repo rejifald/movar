@@ -26,9 +26,10 @@
  *      job in release.yml must be classified here, and an unknown one fails.
  *
  *      `submit-safari` is the single deliberate exception: it submits the Safari
- *      build for review and carries NO environment, because re-gating it would
- *      let an approved release stall before finishing (the failure that stranded
- *      v1.7.0 and v1.9.0 at Apple). That is only safe because the job cannot run
+ *      build for review from an environment that asks for NO approval, because
+ *      re-gating it would let an approved release stall before finishing (the
+ *      failure that stranded v1.7.0 and v1.9.0 at Apple). That is only safe
+ *      because the job cannot run
  *      on its own — it is downstream of the approved `release-safari` upload and
  *      gated on that upload having happened. So the exception is checked, not
  *      merely allowed: lose the `needs:` or the `uploaded` condition and this
@@ -39,6 +40,13 @@
  *      not read a secret or write to the repository. Build there, hand the result
  *      over as an artifact. A tool the other job needs has a lockfile of its own
  *      (`.github/tools/README.md`), and `npx <tool>` is refused everywhere.
+ *
+ *   5. EVERY SECRET IS READ INSIDE A PROTECTED ENVIRONMENT, in any workflow. A
+ *      repository secret is readable by a workflow on any branch, so each job that
+ *      reads a secret declares an environment from `.github/settings/environments.json`
+ *      that needs an approval or accepts only the branches and tags listed there.
+ *      `GITHUB_TOKEN` is not a stored secret. Where a value is stored is not in any
+ *      file, so this cannot see a copy left at the repository level.
  *
  * String/JSON-based on purpose: the repo has no YAML parser dependency, and the
  * existing repo guards (check-readme-parity, check-suppressions) are the same
@@ -65,11 +73,13 @@ const ASSETS_JOB = 'release-assets';
 /** Reads the store jobs' outcomes for the run summary; reaches no store. */
 const REPORT_JOB = 'release-summary';
 /**
- * The one job that reaches a store WITHOUT its own approval gate, and what has
+ * The one job that reaches a store WITHOUT its own approval, and what has
  * to stay true for that to be safe. See invariant 3 in the header.
  */
 const DOWNSTREAM_JOB = {
   name: 'submit-safari',
+  /** Holds the key it submits with, and asks for no approval. */
+  environment: 'store-unattended',
   /** The approved job whose output it must be chained to. */
   needs: 'release-safari',
   /** The condition proving that approved job actually uploaded something. */
@@ -141,6 +151,31 @@ function declaresEnvironment(body: string): boolean {
   return /^ {4}environment:\s*\S/m.test(body);
 }
 
+/** The environment a job names, or undefined. Only the inline form is read; the
+ *  mapping form gives a name no file has, so it fails below instead of passing. */
+function environmentOf(body: string): string | undefined {
+  return /^ {4}environment:\s*(\S+)/m.exec(body)?.[1];
+}
+
+interface Environment {
+  reviewers?: unknown[];
+  wait_timer?: number;
+  deployment_branch_policy?: { custom_branch_policies?: boolean } | null;
+  deployment_branch_policies?: unknown[];
+}
+const environments = JSON.parse(
+  readFileSync(nodePath.resolve(repoRoot, '.github/settings/environments.json'), 'utf8'),
+) as Record<string, Environment | undefined>;
+
+const needsApproval = (environment: Environment | undefined): boolean =>
+  (environment?.reviewers?.length ?? 0) > 0;
+
+/** Keeps a secret from a run nobody chose: an approval, or a list of the refs it accepts. */
+const isProtected = (environment: Environment | undefined): boolean =>
+  needsApproval(environment) ||
+  (environment?.deployment_branch_policy?.custom_branch_policies === true &&
+    (environment.deployment_branch_policies?.length ?? 0) > 0);
+
 for (const job of STORE_JOBS) {
   const body = jobBody(workflow, job);
   if (body === null) {
@@ -195,14 +230,20 @@ if (downstreamBody === null) {
       `update DOWNSTREAM_JOB here so its exception keeps being checked.`,
   );
 } else {
-  // It must NOT be gated: a second approval is what would leave an approved
+  // It must NOT wait for a person: a second approval is what would leave an approved
   // release uploaded-but-unsubmitted, which is the whole reason this job exists.
-  if (declaresEnvironment(downstreamBody)) {
+  const unattended = environments[DOWNSTREAM_JOB.environment];
+  if (
+    environmentOf(downstreamBody) !== DOWNSTREAM_JOB.environment ||
+    needsApproval(unattended) ||
+    (unattended?.wait_timer ?? 0) > 0
+  ) {
     failures.push(
-      `release.yml: "${DOWNSTREAM_JOB.name}" declares an \`environment:\`. It must not — the ` +
-        `approval on "${DOWNSTREAM_JOB.needs}" already authorised shipping Safari, and a second ` +
-        `gate here would park an unattended release after the build is already at Apple. That is ` +
-        `precisely how v1.7.0 and v1.9.0 were stranded.`,
+      `release.yml: "${DOWNSTREAM_JOB.name}" must run in \`${DOWNSTREAM_JOB.environment}\`, and that ` +
+        `environment must have no reviewer and no wait timer — the approval on ` +
+        `"${DOWNSTREAM_JOB.needs}" already authorised shipping Safari, and a second gate here ` +
+        `would park an unattended release after the build is already at Apple. That is precisely ` +
+        `how v1.7.0 and v1.9.0 were stranded.`,
     );
   }
   // …and it must stay chained to the approved upload, which is what makes the
@@ -210,7 +251,7 @@ if (downstreamBody === null) {
   if (!downstreamBody.includes(DOWNSTREAM_JOB.needs)) {
     failures.push(
       `release.yml: "${DOWNSTREAM_JOB.name}" no longer declares \`needs: ${DOWNSTREAM_JOB.needs}\`. ` +
-        `Without it the job is an ungated store submission that can run on its own.`,
+        `Without it the job is an unapproved store submission that can run on its own.`,
     );
   }
   if (!downstreamBody.includes(DOWNSTREAM_JOB.guard)) {
@@ -245,12 +286,31 @@ function runsDependencies(body: string): boolean {
   );
 }
 
+/** Any use of the `secrets` context except the run's own token, `secrets: inherit` included. */
+const readsSecret = (source: string): boolean =>
+  /\bsecrets\b/.test(source.replaceAll(/\bsecrets\.GITHUB_TOKEN\b/g, ''));
+
 for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(name))) {
   const source = code(readFileSync(nodePath.resolve(workflowsDir, file), 'utf8'));
   // Everything above `jobs:`: the permissions and the environment a job inherits.
   const header = source.slice(0, source.indexOf('\njobs:') + 1);
+  if (readsSecret(header)) {
+    failures.push(
+      `${file}: reads a secret above \`jobs:\`, where every job inherits it and no environment ` +
+        `applies. Read it in the step that needs it.`,
+    );
+  }
   for (const job of jobNames(source)) {
     const body = jobBody(source, job) ?? '';
+    const environment = environmentOf(body);
+    if (readsSecret(body) && !isProtected(environment ? environments[environment] : undefined)) {
+      failures.push(
+        `${file}: job "${job}" reads a secret ${environment ? `in the environment "${environment}"` : 'outside any environment'}, ` +
+          `so a workflow on any branch could read it too. Give the job an environment from ` +
+          `.github/settings/environments.json that needs an approval or lists the branches and ` +
+          `tags it accepts, and store the secret there.`,
+      );
+    }
     if (/\bnpx\s/.test(body)) {
       failures.push(
         `${file}: job "${job}" runs \`npx\`, which resolves outside every lockfile. Give the ` +
@@ -286,6 +346,6 @@ if (failures.length > 0) {
 }
 console.log(
   '✓ release governance: metrics-gate bypass is empty (JSON + doc agree); all store jobs gate on ' +
-    `an environment; no job installs dependencies and holds a key; every release.yml job is classified; "${DOWNSTREAM_JOB.name}" stays chained ` +
+    `an environment; no job installs dependencies and holds a key; every secret is read in a protected environment; every release.yml job is classified; "${DOWNSTREAM_JOB.name}" stays chained ` +
     `to the approved "${DOWNSTREAM_JOB.needs}" upload.`,
 );

@@ -32,7 +32,8 @@ name: Safari submit for review
 # It shares the `safari-submit` concurrency group with that job, so a manual
 # run and an automatic one queue rather than race for the same app version.
 #
-# Every run first prints a PLAN (reads only, no approval needed). Any write is
+# Every run first prints a PLAN (reads only, no approval needed). Run it on `main`
+# or on a release tag: its environment accepts nothing else. Any write is
 # behind the `production` environment gate — this workflow keeps that gate
 # because, unlike the automatic job, nothing upstream has approved it.
 
@@ -74,6 +75,8 @@ jobs:
   # to let you see what the write would do before approving it.
   plan:
     runs-on: ubuntu-latest
+    # Reads Apple with the release's own API key, so the key's environment applies.
+    environment: store-unattended
     outputs:
       version: ${{ steps.resolve.outputs.version }}
     steps:

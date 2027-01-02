@@ -41,6 +41,9 @@ const SECURITY_ENDPOINTS = [
   'immutable-releases',
 ];
 
+/** The branches and tags an environment accepts; GitHub keeps them at their own endpoint. */
+const REF_POLICIES = 'deployment_branch_policies';
+
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Read the files under `.github` of the checkout at `repoRoot`. */
@@ -72,6 +75,29 @@ function endpointProblems(file, block, known) {
   ];
 }
 
+/**
+ * "Selected branches and tags" and the list of them are two settings on GitHub. The
+ * switch without a list lets nothing deploy, and a list without the switch is ignored,
+ * which would leave the environment open to every ref.
+ */
+function refPolicyProblems(name, env) {
+  const list = env[REF_POLICIES];
+  if (!env.deployment_branch_policy?.custom_branch_policies) {
+    return list === undefined
+      ? []
+      : [`environments.json: ${name} lists ${REF_POLICIES} without custom_branch_policies: true`];
+  }
+  const valid =
+    Array.isArray(list) &&
+    list.length > 0 &&
+    list.every((p) => p?.name && ['branch', 'tag'].includes(p.type));
+  return valid
+    ? []
+    : [
+        `environments.json: ${name} ${REF_POLICIES} must list {"name": "...", "type": "branch" | "tag"}`,
+      ];
+}
+
 function environmentProblems(environments) {
   if (!isObject(environments)) return ['environments.json: must be an object'];
   const problems = [];
@@ -85,6 +111,7 @@ function environmentProblems(environments) {
         `environments.json: ${name} reviewers must be {"type": "User", "login": "..."}`,
       );
     }
+    problems.push(...refPolicyProblems(name, env));
   }
   return problems;
 }
@@ -382,7 +409,37 @@ async function environmentBody(client, merged, ids) {
     const id = ids.get(reviewerKey(reviewer)) ?? (await read(client, `users/${reviewer.login}`)).id;
     reviewers.push({ type: reviewer.type, id });
   }
-  return { ...merged, reviewers };
+  return { ...omit(merged, new Set([REF_POLICIES])), reviewers };
+}
+
+const refPolicyKey = (policy) => `${policy.type}:${policy.name}`;
+
+/** The live patterns, and their ids for a DELETE. GitHub answers 404 when the switch is off. */
+async function readRefPolicies(client, path, env) {
+  if (!env?.deployment_branch_policy?.custom_branch_policies) return [];
+  const listPath = `${path}/deployment-branch-policies?per_page=${PAGE}`;
+  const list = await read(client, listPath, (body) => Array.isArray(body?.branch_policies));
+  if (list.total_count > list.branch_policies.length)
+    throw new Error(
+      `GET ${listPath} returned ${list.branch_policies.length} of ${list.total_count}`,
+    );
+  // A pattern made before GitHub had tag patterns carries no type; it is a branch.
+  return list.branch_policies.map(({ id, name, type = 'branch' }) => ({ id, name, type }));
+}
+
+/** Add before removing, so an environment in use never has an empty list in between. */
+function refPolicyWrites(wanted, live, path) {
+  const wantedKeys = new Set(wanted.map(refPolicyKey));
+  const liveKeys = new Set(live.map(refPolicyKey));
+  const list = `${path}/deployment-branch-policies`;
+  return [
+    ...wanted
+      .filter((p) => !liveKeys.has(refPolicyKey(p)))
+      .map((body) => ({ method: 'POST', path: list, body })),
+    ...live
+      .filter((p) => !wantedKeys.has(refPolicyKey(p)))
+      .map(({ id }) => ({ method: 'DELETE', path: `${list}/${id}` })),
+  ];
 }
 
 async function planEnvironments({ client, base, settings }) {
@@ -396,20 +453,24 @@ async function planEnvironments({ client, base, settings }) {
   for (const [name, wanted] of Object.entries(settings.environments)) {
     const title = `environments/${name}`;
     const env = byName.get(name);
+    const path = `${base}/environments/${encodeURIComponent(name)}`;
+    const livePolicies = await readRefPolicies(client, path, env);
     const { live, ids, other } = env
       ? flattenEnvironment(env)
       : { live: undefined, ids: new Map(), other: [] };
+    // Not compared when the file turns the switch off: that difference covers the list.
+    if (live && (REF_POLICIES in wanted || !('deployment_branch_policy' in wanted)))
+      live[REF_POLICIES] = livePolicies.map(({ name: pattern, type }) => ({ name: pattern, type }));
     const compared = env ? compare(wanted, live) : changed('(environment)', undefined, wanted);
     compared.unmanaged.push(...other);
     const writes = [];
-    if (compared.diffs.length > 0) {
+    if (compared.diffs.some((d) => d.path !== REF_POLICIES)) {
       const body = await environmentBody(client, compared.merged, ids);
-      writes.push({
-        method: 'PUT',
-        path: `${base}/environments/${encodeURIComponent(name)}`,
-        body,
-      });
+      writes.push({ method: 'PUT', path, body });
     }
+    // After the PUT, which turns the list on: until then its endpoint answers 404.
+    if (wanted[REF_POLICIES])
+      writes.push(...refPolicyWrites(wanted[REF_POLICIES], livePolicies, path));
     sections.push(section(title, compared, writes));
   }
   const extra = [...byName.keys()].filter((name) => !(name in settings.environments));

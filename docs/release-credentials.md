@@ -2,8 +2,26 @@
 
 Where to get the GitHub Actions secrets that
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) consumes.
-All secrets are configured at
-**Repo Settings → Secrets and variables → Actions → New repository secret**.
+
+Every secret belongs to a GitHub **environment**, never to the repository: a repository
+secret is readable by a workflow on any branch. Set one at **Repo Settings → Environments →
+the environment → Add environment secret**, or with `gh secret set <NAME> --env <environment>`.
+
+| Environment        | A job gets its secrets                                       | Secrets                                                                    |
+| ------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `production`       | after an approval                                            | `AMO_*`, `CWS_*`, `EDGE_*`, `APPLE_*`                                      |
+| `store-unattended` | without an approval, on `main` or an `extension-v*` tag only | `AMO_*`, `APPLE_ASC_KEY_ID`, `APPLE_ASC_ISSUER_ID`, `APPLE_ASC_API_KEY_P8` |
+| `marketing-site`   | without an approval, on `main` only                          | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`                            |
+
+`store-unattended` serves the jobs that must not wait for a person: `submit-safari` in
+release.yml, and the read-only `plan` of `safari-submit.yml` and `amo-notes.yml`. Its
+secrets are copies of `production`'s, so rotate both together.
+
+The environments and the branches and tags they accept are in
+[`.github/settings/environments.json`](../.github/settings/environments.json).
+`pnpm check:release-governance` fails when a job reads a secret outside them. It cannot see
+where a value is stored; `gh secret list` shows what is still at the repository level, and
+that list should be empty.
 
 The release workflow is gated per-store: each store job logs a warning and
 skips if its secrets are missing, so you can wire one store at a time
@@ -47,7 +65,7 @@ Service-account setup (one-time, ~5 min):
    download the file. Store the whole file as `CWS_SERVICE_ACCOUNT_KEY`:
 
    ```sh
-   gh secret set CWS_SERVICE_ACCOUNT_KEY < service-account-key.json
+   gh secret set CWS_SERVICE_ACCOUNT_KEY --env production < service-account-key.json
    ```
 
 4. In the **Chrome Web Store Developer Dashboard → Account**, add the
@@ -97,7 +115,7 @@ Steps:
    **Enable** next to "enable the new experience" to switch to v1.1.
 5. Click **Create API credentials** to mint a Client ID and API key.
    Copy both: the API key is only shown once.
-6. Copy each value into the matching `EDGE_*` GitHub secret.
+6. Copy each value into the matching `EDGE_*` secret of the `production` environment.
 
 The API key has a finite lifetime (default 1–2 years). Renew it before
 expiry; the workflow will start failing with a 401 the day after.
@@ -256,7 +274,8 @@ runs unattended — only the four submitting jobs pause. `release-assets`, which
 the zips and the notes to the GitHub Release, does not pause either.
 
 The manual **Safari signing rehearsal** and the **Store listing** workflow load the same
-Apple keys, so their signing jobs wait for the same approval. Store listing also runs on
+Apple keys, so their signing jobs wait for the same approval, and so does the **Safari
+credentials audit**. Store listing also runs on
 every published Release, so a release has one more approval to click: `build-mac`. No store
 job waits for it. The run retakes the store screenshots and links a pull request with them,
 which is too late for that release: `submit-safari` uploads the screenshots committed at

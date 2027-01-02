@@ -40,6 +40,11 @@ name: Release
 # click on every real release — that pause is the point. One-time setup
 # (create the Environment, add reviewers): docs/release-credentials.md.
 #
+# A secret a job reads here belongs to that job's environment, never to the
+# repository: a repository secret is readable by a workflow on any branch.
+# `pnpm check:release-governance` refuses a job that reads one outside an
+# environment.
+#
 # Safari ships in TWO jobs, both automatic. `release-safari` (macOS runner)
 # archives the Xcode wrapper, uploads the iOS + macOS builds to App Store
 # Connect, and notarizes a Developer ID .dmg for direct download.
@@ -929,7 +934,7 @@ jobs:
   # it runs on ubuntu-latest. It is also independently re-runnable: if
   # processing outlasts the wait, re-run this job — the upload is already done.
   #
-  # WHY IT CARRIES NO `environment: production`
+  # WHY ITS ENVIRONMENT IS NOT `production`
   #
   # The approval that released `release-safari` IS the decision to ship Safari.
   # By the time this job runs, the build is already at Apple — uploaded under
@@ -940,15 +945,17 @@ jobs:
   #
   # A second gate also risks parking the run outright: a job that reaches an
   # environment gate after an earlier approval may have review requested again,
-  # rather than inheriting it. Leaving the gate off is correct either way —
-  # if the approval would have carried over, omitting it changes nothing, and
-  # if it would not, omitting it is the only thing that keeps the release
-  # unattended.
+  # rather than inheriting it. Leaving the approval off is correct either way —
+  # if it would have carried over, omitting it changes nothing, and if it would
+  # not, omitting it is the only thing that keeps the release unattended.
   #
-  # The ASC secrets are repo-level, not environment-scoped (safari-submit.yml's
-  # ungated `plan` job reads the same three), so dropping the environment costs
-  # no access. `pnpm check:release-governance` enforces that this stays the one
-  # declared exception and that it stays chained to the approved upload.
+  # The App Store Connect key still needs an environment, or any branch's
+  # workflow could read it. `store-unattended` holds its own copy and asks for
+  # no approval: it accepts a run on a release tag or on `main`, and refuses
+  # every other branch. So a `dry_run=false` dispatch from another branch uploads
+  # the build and then fails here; finish it with safari-submit.yml.
+  # `pnpm check:release-governance` enforces that this stays the one job without
+  # an approval and that it stays chained to the approved upload.
   #
   # To prepare a version WITHOUT submitting it — or to rescue a submission that
   # failed half way — safari-submit.yml is still there, with its `plan`,
@@ -963,6 +970,7 @@ jobs:
     # build or notarization failure, or a package altool rejected.
     if: needs.release-safari.outputs.uploaded == 'true'
     runs-on: ubuntu-latest
+    environment: store-unattended
     # Never race safari-submit.yml. Two submissions against one app version is
     # how a version ends up half-staged in READY_FOR_REVIEW, which no mode but
     # `resume` can get out of (scripts/lib/review-resume.mjs). Same group name

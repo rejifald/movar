@@ -20,7 +20,8 @@ name: AMO release notes
 # The script is idempotent: it PATCHes `release_notes` on an existing version
 # and touches nothing else, so re-running it on a shipped version is safe.
 #
-# Every run first prints a DRY RUN (reads only, no approval needed). The write
+# Every run first prints a DRY RUN (reads only, no approval needed). Run it on
+# `main` or on a release tag: its environment accepts nothing else. The write
 # is behind the `production` environment gate, like every other store job.
 
 on:
@@ -47,6 +48,8 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    # Reads AMO with the release's own API key, so the key's environment applies.
+    environment: store-unattended
     outputs:
       version: ${{ steps.resolve.outputs.version }}
     steps:

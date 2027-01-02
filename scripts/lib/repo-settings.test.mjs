@@ -30,6 +30,17 @@ const USERS = { 'users/rejifald': [200, { id: REVIEWER_ID, login: 'rejifald' }] 
 
 const ok = (payload) => [200, payload];
 
+const SELECTED_REFS = { protected_branches: false, custom_branch_policies: true };
+const refPolicies = (name) =>
+  `${BASE}/environments/${name}/deployment-branch-policies?per_page=100`;
+const refLimited = (id, name) => ({
+  id,
+  name,
+  can_admins_bypass: false,
+  protection_rules: [{ id: id * 10, node_id: 'x', type: 'branch_policy' }],
+  deployment_branch_policy: SELECTED_REFS,
+});
+
 /** Every live response, as [status, body] by GET path; a test edits its own copy. */
 function liveState() {
   return {
@@ -77,7 +88,7 @@ function liveState() {
     [`${BASE}/private-vulnerability-reporting`]: ok({ enabled: false }),
     [`${BASE}/immutable-releases`]: ok({ enabled: false, enforced_by_owner: false }),
     [ENVIRONMENTS]: ok({
-      total_count: 2,
+      total_count: 4,
       environments: [
         {
           id: 2,
@@ -101,7 +112,20 @@ function liveState() {
           ],
           deployment_branch_policy: null,
         },
+        refLimited(5, 'store-unattended'),
+        refLimited(6, 'marketing-site'),
       ],
+    }),
+    [refPolicies('store-unattended')]: ok({
+      total_count: 2,
+      branch_policies: [
+        { id: 51, node_id: 'x', name: 'main', type: 'branch' },
+        { id: 52, node_id: 'x', name: 'extension-v*', type: 'tag' },
+      ],
+    }),
+    [refPolicies('marketing-site')]: ok({
+      total_count: 1,
+      branch_policies: [{ id: 61, node_id: 'x', name: 'main', type: 'branch' }],
     }),
     [RULESETS]: ok([{ id: 17_640_330, name: 'main: metrics gate + green CI' }]),
     [RULESET]: ok({
@@ -192,10 +216,19 @@ const environmentOf = (reviewers) => ({
   deployment_branch_policy: null,
 });
 
+const refLimitedTo = (...policies) => ({
+  ...environmentOf([]),
+  can_admins_bypass: false,
+  deployment_branch_policy: SELECTED_REFS,
+  deployment_branch_policies: policies,
+});
+const MAIN = { name: 'main', type: 'branch' };
+const RELEASE_TAGS = { name: 'extension-v*', type: 'tag' };
+
 describe('the committed files', () => {
   it('are valid', () => deep(validateSettings(settings), []));
 
-  it('hold the state GitHub was in on 2026-12-23', () => {
+  it('hold the state GitHub was in on 2026-12-23, and the two environments added since', () => {
     deep(settings.actions, {
       permissions: { enabled: true, allowed_actions: 'all', sha_pinning_required: false },
       'permissions/workflow': {
@@ -213,6 +246,8 @@ describe('the committed files', () => {
     deep(settings.environments, {
       production: environmentOf([{ type: 'User', login: 'rejifald' }]),
       preview: environmentOf([]),
+      'store-unattended': refLimitedTo(MAIN, RELEASE_TAGS),
+      'marketing-site': refLimitedTo(MAIN),
     });
     deep(settings.repository, {
       allow_merge_commit: true,
@@ -313,8 +348,8 @@ describe('check', () => {
     deep(await diffPaths(added), ['environments/production › reviewers']);
 
     const gone = liveState();
-    body(gone, ENVIRONMENTS).environments.pop();
-    body(gone, ENVIRONMENTS).total_count = 1;
+    body(gone, ENVIRONMENTS).environments.splice(1, 1);
+    body(gone, ENVIRONMENTS).total_count = 3;
     deep(await diffPaths(gone), ['environments/production › (environment)']);
   });
 
@@ -356,7 +391,7 @@ describe('check', () => {
     rule(live, 'pull_request').parameters.new_rule_setting = 'x';
     body(live, RULESETS).push({ id: 5, name: 'tags' });
     body(live, ENVIRONMENTS).environments.push({ id: 6, name: 'staging' });
-    body(live, ENVIRONMENTS).total_count = 3;
+    body(live, ENVIRONMENTS).total_count = 5;
     environment(live, 'production').protection_rules.push({ id: 8, type: 'custom', app: 'y' });
     const { unmanaged, diffs } = await plan(live);
     deep(diffs, []);
@@ -375,6 +410,98 @@ describe('check', () => {
     const { code, out } = await command(['check'], live);
     eq(code, 0);
     match(out, /Unmanaged[^]*new_actions_setting = true/);
+  });
+});
+
+/** How many problems the files have after `change` to the store-unattended entry. */
+function problemsAfter(change) {
+  const broken = structuredClone(settings);
+  change(broken.environments['store-unattended']);
+  return validateSettings(broken).length;
+}
+
+describe('the branches and tags an environment accepts', () => {
+  const ENV = `${BASE}/environments/store-unattended`;
+  const AT = 'environments/store-unattended ›';
+
+  it('reports an added and a removed pattern, and fixes only the list', async () => {
+    const live = liveState();
+    const policies = body(live, refPolicies('store-unattended'));
+    policies.branch_policies[1] = { id: 53, name: '*', type: 'branch' };
+    const { diffs, writes } = await plan(live);
+    deep(
+      diffs.map((d) => d.path),
+      [`${AT} deployment_branch_policies`],
+    );
+    deep(writes, [
+      { method: 'POST', path: `${ENV}/deployment-branch-policies`, body: RELEASE_TAGS },
+      { method: 'DELETE', path: `${ENV}/deployment-branch-policies/53` },
+    ]);
+  });
+
+  it('does not take a branch for the tag of the same name', async () => {
+    const live = liveState();
+    body(live, refPolicies('store-unattended')).branch_policies[1].type = 'branch';
+    deep(await diffPaths(live), [`${AT} deployment_branch_policies`]);
+  });
+
+  it('creates a missing environment first, then its patterns', async () => {
+    const live = liveState();
+    const list = body(live, ENVIRONMENTS);
+    list.environments = list.environments.filter((e) => e.name !== 'store-unattended');
+    list.total_count = 3;
+    delete live[refPolicies('store-unattended')];
+    const { writes } = await plan(live);
+    deep(
+      writes.map((w) => [w.method, w.path, w.body.name]),
+      [
+        ['PUT', ENV, undefined],
+        ['POST', `${ENV}/deployment-branch-policies`, 'main'],
+        ['POST', `${ENV}/deployment-branch-policies`, 'extension-v*'],
+      ],
+    );
+    eq('deployment_branch_policies' in writes[0].body, false);
+    deep(writes[0].body.deployment_branch_policy, SELECTED_REFS);
+  });
+
+  it('turns the limit back on when someone opened the environment to every ref', async () => {
+    const live = liveState();
+    environment(live, 'store-unattended').deployment_branch_policy = null;
+    delete live[refPolicies('store-unattended')];
+    const { diffs, writes } = await plan(live);
+    deep(
+      diffs.map((d) => d.path),
+      [`${AT} deployment_branch_policy`, `${AT} deployment_branch_policies`],
+    );
+    deep(
+      writes.map((w) => w.method),
+      ['PUT', 'POST', 'POST'],
+    );
+  });
+
+  it('is an error when the list is truncated', async () => {
+    const live = liveState();
+    body(live, refPolicies('marketing-site')).total_count = 101;
+    eq((await command(['check'], live)).code, 2);
+  });
+
+  it('rejects a file whose switch and list disagree', () => {
+    eq(
+      problemsAfter((env) => delete env.deployment_branch_policies),
+      1,
+    );
+    eq(
+      problemsAfter((env) => (env.deployment_branch_policies = [])),
+      1,
+    );
+    eq(
+      problemsAfter((env) => delete env.deployment_branch_policies[1].type),
+      1,
+    );
+    eq(
+      problemsAfter((env) => (env.deployment_branch_policy = null)),
+      1,
+    );
   });
 });
 

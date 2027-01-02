@@ -123,7 +123,7 @@ export const messagesUk: Messages = {
     },
     hide: {
       label: 'Приховувати',
-      description: 'Зникає, а сусідні картки змикаються',
+      description: 'Зникає, а в X лишається за завісою',
     },
   },
   settings: 'Налаштування',

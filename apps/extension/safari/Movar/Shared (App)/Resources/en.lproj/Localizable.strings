@@ -150,7 +150,7 @@
 "concealMode.curtain.label" = "Keep behind a curtain";
 "concealMode.curtain.description" = "It stays in place, blurred — click to look";
 "concealMode.hide.label" = "Hide";
-"concealMode.hide.description" = "It disappears and the page closes the gap";
+"concealMode.hide.description" = "It disappears; on X it stays behind a curtain";
 
 "options.allowlist.title" = "Sites Movar skips";
 "options.allowlist.empty" = "Movar skips no sites yet.";
@@ -494,7 +494,7 @@
 "mac.status.sentenceOn" = "Movar is on in Safari. It works there, not in this window.";
 "mac.hide.statusOff" = "Movar hides nothing right now.";
 "mac.hide.statusCurtain" = "Movar hides content in blocked languages and keeps it behind a curtain.";
-"mac.hide.statusHide" = "Movar hides content in blocked languages, and it disappears from the page.";
+"mac.hide.statusHide" = "Movar hides content in blocked languages: it disappears from the page, and on X it stays behind a curtain.";
 "settings.priority.dragHint" = "Drag to change the order.";
 "mac.row.expanded" = "expanded";
 "mac.row.collapsed" = "collapsed";

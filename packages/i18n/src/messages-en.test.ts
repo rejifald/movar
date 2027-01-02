@@ -103,7 +103,7 @@ describe('messagesEn — conceal mode copy', () => {
     });
     expect(messagesEn.concealMode.hide).toEqual({
       label: 'Hide',
-      description: 'It disappears and the page closes the gap',
+      description: 'It disappears; on X it stays behind a curtain',
     });
   });
 });

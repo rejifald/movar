@@ -927,8 +927,8 @@ const en: Strings = {
     },
     perElement: {
       title: 'Element by element',
-      body: 'Movar reads the structure of the page and hides individual elements — results in the wrong language, videos, posts. For now it knows the Google and YouTube result pages; each new structure is its own rule.',
-      sites: ['Google', 'YouTube'],
+      body: 'Movar reads the structure of the page and hides individual elements — results in the wrong language, videos, posts. For now it knows Google and YouTube result pages and posts on X; each new structure is its own rule.',
+      sites: ['Google', 'YouTube', 'X'],
     },
   },
   problem: {
@@ -1469,7 +1469,7 @@ const en: Strings = {
         lead: 'Behind each of these decisions is a rule that stays in force even when breaking it would be convenient.',
         points: [
           'Switch first, hide last. Movar is not a blocker: its main job is to find the Ukrainian version that already exists and switch the site to it.',
-          'Shared mechanisms, not a list of sites. The header, hreflang, markup, and language switchers exist everywhere, so the base layer works on a site Movar has never seen. The page models for Google and YouTube are an extension, not the foundation.',
+          'Shared mechanisms, not a list of sites. The header, hreflang, markup, and language switchers exist everywhere, so the base layer works on a site Movar has never seen. The page models for Google, YouTube, and X are an extension, not the foundation.',
           'The criterion is language, not content. Movar does not judge texts or attach labels to them.',
           'Better to miss something Russian than to hide something Ukrainian by mistake. The whole detection mechanism runs on evidence, and "not sure" means "leave it alone".',
           'An explicit choice by the reader outranks a setting. If you clicked "Russian" on a site yourself, Movar does not throw you back — it stands down on that site for the rest of the session, at most a day. Otherwise the extension would be undoing your own choice.',
@@ -1492,10 +1492,10 @@ const en: Strings = {
         heading: 'Why Movar never translates',
         lead: 'The obvious response to "this text is in the wrong language" is to translate it. Movar refuses on principle, and it is probably the most important decision in the whole product.',
         points: [
-          'What does it do with the Russian still on the page? Neither translates it nor hides the page wholesale. It removes individual elements, exactly the ones in a blocked language: the "Russian" entry in a language switcher, a Russian result in Google\'s listing, a video card on YouTube. The rest stays as it is.',
+          'What does it do with the Russian still on the page? Neither translates it nor hides the page wholesale. It removes individual elements, exactly the ones in a blocked language: the "Russian" entry in a language switcher, a Russian result in Google\'s listing, a video card on YouTube, a post on X. The rest stays as it is.',
           'Translation launders the source. Machine Ukrainian reads like the real thing, and you are alone again with exactly the content you fenced yourself off from — now in a language you trust, propaganda included. The signal "this is Russian" is the thing people install Movar for.',
           'Translation stalls Ukrainian. The Ukrainian-language audience is invisible to the people making content — it dissolves into the Russian-language numbers. The reader is satisfied and the author never learns that their audience would rather read Ukrainian. The demand stays invisible.',
-          'When there is no Ukrainian content, there are exactly two honest options: show it as it is, or hide it. You choose which: filtered content either disappears or stays in place behind a blurred curtain.',
+          'When there is no Ukrainian content, there are exactly two honest options: show it as it is, or hide it. You choose which: filtered content either disappears or stays in place behind a blurred curtain. X is the exception: there the curtain always stays, because otherwise the feed loads new posts at once.',
           'Movar does not sort authors into right and wrong. Propaganda hides behind Ukrainian perfectly well — language alone guarantees nothing about the quality of a text. A pro-Ukrainian author writing in Russian is caught by the filter too, because the criterion here is language, not loyalty. Any other criterion would turn a language tool into something else entirely.',
         ],
       },
@@ -1505,7 +1505,8 @@ const en: Strings = {
         lead: 'It would be dishonest to pretend the extension fixes everything.',
         points: [
           "Movar fixes what happens in your browser: the request that gets sent, the URL you open, the search parameters, the switcher it already knows for a site. It doesn't edit cached CDN responses, retag misclassified Wikipedia articles, translate text baked into an image, or make an AI answer in Ukrainian.",
-          'The item-by-item filter has a hard edge. To remove a card, Movar has to understand the page structure, and right now it knows Google results and YouTube. On a marketplace it cleans up the switcher and leaves the product cards. Every new structure is its own rule — the honest answer to "what about my site?".',
+          'The item-by-item filter has a hard edge. To remove a card, Movar has to understand the page structure, and right now it knows Google and YouTube results and posts on X. On a marketplace it cleans up the switcher and leaves the product cards. Every new structure is its own rule — the honest answer to "what about my site?".',
+          "X translates some posts by itself. Movar can tell that such a post was written in Russian only when X's interface is in Ukrainian; with any other interface language, the translated post stays in view.",
           "YouTube has no equivalent of Google's lr — no parameter that genuinely filters out Russian-language video; hl and gl only nudge the interface, the ranking, and the recommendations. The URL guarantees nothing there, and the only thing that removes Russian cards is the same item-by-item filter you switch on by hand.",
           'When a Ukrainian-only Google filter returns an empty page, Movar re-runs the query once without it. Insisting on the language to the bitter end would mean showing you zero results instead of the ones that do exist.',
           'But a clean signal is the precondition for everything else. While the systems see a muddy signal, detectors, ranking, and AI answers will keep pointing at the wrong language.',
@@ -1812,8 +1813,8 @@ const uk: Strings = {
     },
     perElement: {
       title: 'Поелементно',
-      body: 'Мовар розбирає структуру сторінки й ховає окремі елементи: результати не тією мовою, відео, дописи. Поки що він знає структуру видачі Google і YouTube — кожна нова це окреме правило.',
-      sites: ['Google', 'YouTube'],
+      body: 'Мовар розбирає структуру сторінки й ховає окремі елементи: результати не тією мовою, відео, дописи. Поки що він знає видачу Google і YouTube та дописи в X — кожна нова структура це окреме правило.',
+      sites: ['Google', 'YouTube', 'X'],
     },
   },
   problem: {
@@ -2353,7 +2354,7 @@ const uk: Strings = {
         lead: 'За всіма цими рішеннями стоять правила, які лишаються в силі навіть тоді, коли порушити їх зручно.',
         points: [
           'Спершу перемкнути, приховати — в останню чергу. Мовар не блокувальник: головна його робота — знайти українську версію, яка вже існує, і перемкнути сайт на неї.',
-          'Через спільні механізми, а не через список сайтів. Заголовок, hreflang, розмітка, перемикач мов є всюди, тож базовий рівень працює й на сайті, якого Мовар ніколи не бачив. Власні моделі сторінки для Google і YouTube — надбудова, а не фундамент.',
+          'Через спільні механізми, а не через список сайтів. Заголовок, hreflang, розмітка, перемикач мов є всюди, тож базовий рівень працює й на сайті, якого Мовар ніколи не бачив. Власні моделі сторінки для Google, YouTube і X — надбудова, а не фундамент.',
           'Критерій — мова, а не зміст. Мовар не оцінює тексти й не вішає ярликів.',
           'Краще не приховати російське, ніж помилково приховати українське. Весь механізм визначення базується на доказах, а висновок «не впевнений» означає «не чіпати».',
           'Явний вибір користувача сильніший за налаштування. Якщо ви самі клікнули на сайті «російська», Мовар не перекидає вас назад — він відступає на цьому сайті до кінця сеансу, щонайбільше на добу. Інакше розширення скасовувало б ваш власний вибір.',
@@ -2376,10 +2377,10 @@ const uk: Strings = {
         heading: 'Чому Мовар не перекладає',
         lead: 'Найочевидніша реакція на «текст не тією мовою» — перекласти його. Мовар цього не робить принципово, і це, мабуть, найважливіше рішення в усьому продукті.',
         points: [
-          'Що він робить із російським вмістом, який таки лишився на сторінці? Не перекладає — і не ховає сторінку цілком. Він прибирає окремі елементи, рівно ті, що заблокованою мовою: варіант «російська» зі списку в перемикачі, російський результат у видачі Google, картку відео на YouTube. Решта сторінки лишається як є.',
+          'Що він робить із російським вмістом, який таки лишився на сторінці? Не перекладає — і не ховає сторінку цілком. Він прибирає окремі елементи, рівно ті, що заблокованою мовою: варіант «російська» зі списку в перемикачі, російський результат у видачі Google, картку відео на YouTube, допис у X. Решта сторінки лишається як є.',
           'Переклад відмиває джерело. Машинна українська читається як питомий текст, і ви знову опиняєтесь наодинці рівно з тим вмістом, від якого відгородились, — тепер мовою, якій довіряєте, з пропагандою включно. Сигнал «це російське» і є те, заради чого Мовар встановлюють.',
           'Переклад гальмує розвиток української. Україномовної аудиторії не видно тим, хто створює контент, — вона розчиняється в російськомовній статистиці. Читач задоволений, а автор так і не дізнається, що його аудиторія українською читає охочіше. Попит лишається невидимим.',
-          'Чесних варіантів, коли українського контенту немає, рівно два: показати як є — або приховати. Обираєте ви: відфільтроване або зникає, або лишається на місці за розмитою завісою.',
+          'Чесних варіантів, коли українського контенту немає, рівно два: показати як є — або приховати. Обираєте ви: відфільтроване або зникає, або лишається на місці за розмитою завісою. Виняток — X: там завіса лишається завжди, інакше стрічка одразу довантажує нові дописи.',
           'Мовар не ділить авторів на правильних і неправильних. Пропаганда чудово маскується й під українську — сама лише мова не гарантує нічого про якість тексту. Під фільтр потрапляє й проукраїнський автор, який пише російською, бо критерій тут мова, а не лояльність. Будь-який інший критерій перетворив би мовний інструмент на щось зовсім інше.',
         ],
       },
@@ -2389,7 +2390,8 @@ const uk: Strings = {
         lead: 'Було б нечесно вдавати, що розширення лагодить усе.',
         points: [
           'Мовар виправляє те, що відбувається у вашому браузері: запит, який надсилається, адресу, яку ви відкриваєте, параметри пошуку, перемикач, який він уже знає для сайту. Він не править закешовані відповіді CDN, не виправить мовних міток хибно класифікованим статтям Вікіпедії, не перекладе текст, вкарбований у зображення, і не змусить ШІ відповісти українською.',
-          'Поелементний фільтр має чітку межу: щоб прибрати картку, Мовар має розуміти структуру сторінки, а зараз він знає видачу Google і YouTube. На маркетплейсі перемикач Мовар почистить, а картки товарів залишаться. Кожна нова структура — це окреме правило, і це чесна відповідь на питання «а мій сайт?».',
+          'Поелементний фільтр має чітку межу: щоб прибрати картку, Мовар має розуміти структуру сторінки, а зараз він знає видачу Google і YouTube та дописи в X. На маркетплейсі перемикач Мовар почистить, а картки товарів залишаться. Кожна нова структура — це окреме правило, і це чесна відповідь на питання «а мій сайт?».',
+          'Частину дописів X перекладає сам. Що такий допис написано російською, Мовар бачить лише тоді, коли інтерфейс X українською; з іншою мовою інтерфейсу перекладений допис лишається на видноті.',
           'У YouTube немає нічого схожого на lr у Google — жодного параметра, який справді відсіює російськомовні відео; hl і gl лише підштовхують інтерфейс, ранжування й рекомендації. Тож адреса там нічого не гарантує, і єдине, що прибирає російські картки, — поелементний фільтр, який ви вмикаєте вручну.',
           'Коли фільтр Google за українською дає порожню сторінку, Мовар один раз перезапитує без нього. Наполягати на мові до кінця означало б показати вам нуль результатів замість тих, що таки є.',
           'Але чистий сигнал — передумова для всього іншого. Доки системи бачать каламутний сигнал, детектори, ранжування та ШІ-відповіді показуватимуть не ту мову.',

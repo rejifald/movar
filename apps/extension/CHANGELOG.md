@@ -1,5 +1,25 @@
 # @movar/extension
 
+## 1.12.0
+
+### Minor Changes
+
+- 892af84: The Mac app has a new window, built to the Movar Mac app styleguide. A floating sidebar replaces the title bar and the system list, and each pane opens with its title and one sentence saying what is true now. Settings sit in grouped boxes with native switches, buttons and fields: the audit address is a real field with its button beside it, languages are reordered by dragging, and what happens to hidden content is chosen from two pictures. The report shows how the site answered and the findings side by side. The iPhone and iPad app is unchanged.
+- 57c8899: Movar now recognises more short Russian titles, such as «Сумка женская кожаная», by their word endings, even when they have no letter that gives Russian away. It also no longer hides a title on a statistical guess alone, which had hidden a Ukrainian one. A few Russian titles that only the guess caught are visible again.
+- 29964c1: Movar now recognises more short Russian titles, such as «Набор для разборки мотоциклетной цепи», by common Russian words as well as word endings.
+- 09bac1d: The Safari app is now built with Xcode 27 and the iOS 27 and macOS 27 SDKs, which the App Store requires from April 2027. The Mac app needs macOS 12 or newer: macOS 11 is no longer supported, because Xcode 27 cannot build for it. The iPhone and iPad app still runs on iOS 15.4 and newer.
+- bf53e9b: With content hiding turned on, Movar now hides Russian posts on X (x.com and twitter.com), including quoted posts and posts X has translated from Russian. A hidden post always sits behind a curtain, even if you chose to hide content completely, so the feed does not keep loading replacements. “Show” stays in effect for that post while the page is open.
+- a50421f: The iPhone app has its bottom bar back, with two tabs. Audit is where the app opens: the Safari setup card until you confirm it, then the audit and this session's audits. Settings holds your languages, skipped sites, content hiding, the Safari help and About. The Mac app keeps its sidebar.
+
+### Patch Changes
+
+- 2f8f022: Movar now leaves Cloudflare’s “checking your browser” page alone: it hides nothing there and does not switch its language, so the check can finish.
+- 1cfe84b: A pause or a snooze now stops Movar the moment you choose it, even if it was just about to switch the page. Changing a setting no longer cancels Movar's second try at an empty Google search.
+- e6de54c: "Always skip this site" and turning Movar off now also stop it in tabs that are already open. When you turn it back on, those tabs work again without a reload.
+- 3000f07: Movar no longer switches a page's language after you pause it, snooze the site, choose "Show everything" or move to another page while it is still working out what language the page is in. A settings change made while Movar is hiding content no longer leaves that content visible until the page changes.
+- ecf423c: A click on a hidden card's curtain no longer opens or expands what it covers. On X, posts shown with "Show everything" stay shown after X rebuilds them, and a post rebuilt while scrolling is no longer counted again.
+- The "Hide" setting now says what it does on X: the post stays behind a curtain there instead of disappearing.
+
 ## 1.11.0
 
 ### Minor Changes

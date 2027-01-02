@@ -128,7 +128,7 @@ describe('messagesUk — conceal mode copy', () => {
     });
     expect(messagesUk.concealMode.hide).toEqual({
       label: 'Приховувати',
-      description: 'Зникає, а сусідні картки змикаються',
+      description: 'Зникає, а в X лишається за завісою',
     });
   });
 });

@@ -75,7 +75,7 @@ extension HostStrings {
     static var settingsSummaryOff: String { settingsLocal("settings.summary.off") }
 }
 
-/// The three VALUES the home list shows on its «Мови» rows.
+/// The three VALUES the Settings tab shows on its «Мови» rows.
 enum SettingsSummary {
 
     /// Priority names joined: «українська, англійська».

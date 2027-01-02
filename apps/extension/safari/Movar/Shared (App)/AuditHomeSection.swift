@@ -2,7 +2,7 @@
 //  AuditHomeSection.swift
 //  Shared (App)
 //
-//  Movar Audit as a part of the iPhone's one-list home screen: the field, the
+//  Movar Audit as a part of the iPhone's Audit tab: the field, the
 //  law-pack row and this session's audits. The history items and the consent
 //  sheet's modifier also serve the Mac window.
 //

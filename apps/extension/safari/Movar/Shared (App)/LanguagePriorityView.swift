@@ -3,7 +3,7 @@
 //  Shared (App)
 //
 //  The language-priority screen: «Ваш порядок» + the languages still addable.
-//  Pushed from the home list. The Mac has its own `MacLanguagePriorityPane`.
+//  Pushed from the Settings tab. The Mac has its own `MacLanguagePriorityPane`.
 //
 
 #if os(iOS)

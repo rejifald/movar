@@ -1,6 +1,6 @@
 ---
 name: 'IgroTeka UA'
-sphere: games
+sphere: [games, creators]
 url: 'https://www.youtube.com/@IgroTeka.UA.'
 summary:
   uk: 'Ігровий YouTube-канал українською: лор та історія всесвітів Fallout, S.T.A.L.K.E.R., Відьмака й Metro, а ще огляди та проходження.'

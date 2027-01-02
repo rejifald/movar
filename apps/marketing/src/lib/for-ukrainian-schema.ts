@@ -34,8 +34,17 @@ export function projectSchema<I extends z.ZodTypeAny>(image: () => I) {
       .object({
         /** Rendered as the card heading, and the key the alphabetical sort uses. */
         name: z.string(),
-        /** Fixed enum, mirrored from `src/lib/for-ukrainian.ts`. */
-        sphere: z.enum(SPHERES),
+        /**
+         * Fixed enum, mirrored from `src/lib/for-ukrainian.ts`. One sphere, or
+         * a list when the project belongs to several (`[games, creators]`); it
+         * is listed under each. Always an array once parsed. The order of the
+         * list means nothing: no sphere is an entry's main one.
+         */
+        sphere: z
+          .union([z.enum(SPHERES).transform((sphere) => [sphere]), z.array(z.enum(SPHERES)).min(1)])
+          .refine((spheres) => new Set(spheres).size === spheres.length, {
+            message: 'an entry names each of its spheres once',
+          }),
         /** Where a reader is sent. Checked by `pnpm check:projects`. */
         url: z.string().url(),
         /** One line per locale. Both required — see `src/content.config.ts`. */

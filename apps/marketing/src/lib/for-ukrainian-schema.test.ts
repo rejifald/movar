@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'astro/zod';
 
 import { projectSchema } from './for-ukrainian-schema';
-import { markShape } from './for-ukrainian';
+import { entriesInSphere, markShape } from './for-ukrainian';
+import type { Sphere } from './for-ukrainian';
 
 /**
  * Stands in for Astro's `image()`: a path in, image metadata out — the shape
@@ -23,6 +24,39 @@ const entry = {
 };
 
 const markConsent = { date: '2026-11-12', channel: 'email' };
+
+describe('projects schema — spheres', () => {
+  it.each([
+    ['one sphere', 'games', ['games']],
+    ['a list of one', ['games'], ['games']],
+    ['several spheres', ['games', 'creators'], ['games', 'creators']],
+  ])('reads %s as a list', (_label, sphere, expected) => {
+    expect(schema.parse({ ...entry, sphere }).sphere).toEqual(expected);
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['a sphere named twice', ['games', 'games']],
+    ['an unknown sphere', 'podcasts'],
+    ['an unknown sphere in a list', ['games', 'podcasts']],
+  ])('rejects %s', (_label, sphere) => {
+    expect(schema.safeParse({ ...entry, sphere }).success).toBe(false);
+  });
+});
+
+const inSpheres = (name: string, ...sphere: Sphere[]) => ({ data: { name, sphere } });
+
+describe('entriesInSphere', () => {
+  const entries = [inSpheres('one', 'games'), inSpheres('both', 'games', 'creators')];
+  const namesIn = (sphere: Sphere) =>
+    entriesInSphere(entries, sphere).map((found) => found.data.name);
+
+  it('lists an entry under every sphere it names, and nowhere else', () => {
+    expect(namesIn('games')).toEqual(['one', 'both']);
+    expect(namesIn('creators')).toEqual(['both']);
+    expect(namesIn('media')).toEqual([]);
+  });
+});
 
 describe('projects schema — mark permission', () => {
   it('accepts an entry with neither a mark nor a permission record', () => {

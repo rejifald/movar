@@ -27,7 +27,7 @@ import { Globe, Info, Search } from 'lucide-astro';
 import { SOURCE_URL, FEEDBACK_URL } from '@movar/brand';
 import { iconSize } from '@movar/theme';
 
-import { SPHERES, markShape, sortEntriesByName } from '../lib/for-ukrainian';
+import { SPHERES, entriesInSphere, markShape, sortEntriesByName } from '../lib/for-ukrainian';
 import { strings, type Locale } from '../i18n';
 
 interface Props {
@@ -40,13 +40,12 @@ const t = strings[lang].forUkrainian;
 const all = await getCollection('projects');
 
 /** Spheres in their fixed order, each with its entries sorted for this locale.
+ *  An entry in several spheres has a card under each, so the cards on the page
+ *  can outnumber the projects; every total counts projects (`all.length`).
  *  A sphere with no entries renders nothing rather than an empty heading. */
 const sections = SPHERES.map((sphere) => ({
   sphere,
-  entries: sortEntriesByName(
-    all.filter((entry) => entry.data.sphere === sphere),
-    lang,
-  ),
+  entries: sortEntriesByName(entriesInSphere(all, sphere), lang),
 })).filter((section) => section.entries.length > 0);
 
 /*
@@ -203,7 +202,7 @@ const markStyle = (mark: { src: string; width: number; height: number }): string
           <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {section.entries.map((entry) => (
               <li
-                data-entry
+                data-entry={entry.id}
                 data-sphere={section.sphere}
                 data-haystack={haystackOf(entry.data.name, entry.data.summary[lang])}
               >
@@ -365,6 +364,7 @@ const markStyle = (mark: { src: string; width: number; height: number }): string
     const count = toolbar.querySelector<HTMLElement>('[data-directory-count]');
     const chips = [...toolbar.querySelectorAll<HTMLButtonElement>('[data-sphere-filter]')];
     const entries = [...root.querySelectorAll<HTMLElement>('[data-entry]')];
+    const total = new Set(entries.map((entry) => entry.dataset['entry'])).size;
     const sections = [...root.querySelectorAll<HTMLElement>('[data-sphere-section]')];
     const empty = root.querySelector<HTMLElement>('[data-directory-empty]');
     const reset = root.querySelector<HTMLButtonElement>('[data-directory-reset]');
@@ -375,14 +375,15 @@ const markStyle = (mark: { src: string; width: number; height: number }): string
 
     const apply = (): void => {
       const query = (search?.value ?? '').trim().toLowerCase();
-      let shown = 0;
+      // Projects, not cards: one listed under two spheres is still one project.
+      const shown = new Set<string | undefined>();
 
       for (const entry of entries) {
         const hit =
           (sphere === ALL || entry.dataset['sphere'] === sphere) &&
           (query === '' || (entry.dataset['haystack'] ?? '').includes(query));
         entry.hidden = !hit;
-        if (hit) shown += 1;
+        if (hit) shown.add(entry.dataset['entry']);
       }
 
       // A sphere heading with nothing under it is a dead end, not a section.
@@ -390,8 +391,8 @@ const markStyle = (mark: { src: string; width: number; height: number }): string
         section.hidden = section.querySelector('[data-entry]:not([hidden])') === null;
       }
 
-      if (count) count.textContent = `${shown} / ${entries.length}`;
-      if (empty) empty.hidden = shown > 0;
+      if (count) count.textContent = `${shown.size} / ${total}`;
+      if (empty) empty.hidden = shown.size > 0;
       for (const chip of chips) {
         chip.setAttribute('aria-pressed', String((chip.dataset['sphereFilter'] ?? ALL) === sphere));
       }

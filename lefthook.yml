@@ -35,14 +35,17 @@ pre-commit:
       # would otherwise stay green precisely because it stopped guarding.
       #
       # Gated to what actually drifts them: the guards themselves,
-      # RELEASE-NOTES.md (the parser test asserts against the LIVE file, so
-      # a reformat breaks it without touching scripts/), and this file plus the
-      # package.json scripts it runs (the Nx daemon guard reads both), and
-      # pnpm-workspace.yaml (the hook installer test reads it). The
+      # apps/extension/store-assets/RELEASE-NOTES.md (the parser test asserts
+      # against the LIVE file, so a reformat breaks it without touching
+      # scripts/), the workflows, the repository-settings and ruleset JSON and
+      # the Xcode project that the CI-gate, repo-settings and Safari version
+      # tests read (`.github/**`, the Safari project.pbxproj), and this file
+      # plus the package.json scripts it runs (the Nx daemon guard reads both),
+      # and pnpm-workspace.yaml (the hook installer test reads it). The
       # promises test also
       # reads the live source tree — that breadth rides the CI backstop, which
       # runs this unconditionally, rather than widening this glob to every file.
-      glob: '{scripts/**,RELEASE-NOTES.md,.github/workflows/release.yml,lefthook.yml,pnpm-workspace.yaml,package.json,apps/*/package.json,packages/*/package.json,tooling/*/package.json}'
+      glob: '{scripts/**,apps/extension/store-assets/RELEASE-NOTES.md,apps/extension/safari/Movar/Movar.xcodeproj/project.pbxproj,.github/**,lefthook.yml,pnpm-workspace.yaml,package.json,apps/*/package.json,packages/*/package.json,tooling/*/package.json}'
       run: pnpm test:scripts
     readme-parity:
       # Keep README.md honest about the tagline (vs the marketing hero), the

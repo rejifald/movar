@@ -11,6 +11,13 @@ import path from 'node:path';
 import { defineConfig } from 'wxt';
 import { buildSync } from 'esbuild';
 import tailwindcss from '@tailwindcss/vite';
+import {
+  findEgress,
+  findUninstallHooks,
+  manifestAccessProblems,
+  unpublishableBuild,
+  type ManifestAccess,
+} from './package-guards';
 
 // Opt-in via the `dev:firefox:installed` / `dev:chrome:installed` scripts:
 // launches the browser against a persistent profile under `.firefox-profile/`
@@ -273,14 +280,6 @@ function assertContentFrancFree(outDir: string): void {
   }
 }
 
-/**
- * Network-egress primitives, matched against the EMITTED artifact. Same set the
- * source-side scan in scripts/lib/promises.mts uses, so the two halves of the
- * "nothing leaves your browser" promise can't drift on what counts as egress.
- */
-const EGRESS_PATTERN =
-  /\bfetch\s*\(|new\s+XMLHttpRequest|\bsendBeacon\s*\(|new\s+WebSocket|new\s+EventSource/g;
-
 /** Artifact files worth scanning: emitted JS plus the extension's own HTML
  *  (which can carry inline script). CSS has no egress primitive to hide. */
 const EGRESS_SCAN_EXTENSIONS = new Set(['.js', '.mjs', '.html']);
@@ -294,16 +293,11 @@ function* scannableFiles(dir: string): Generator<string> {
   }
 }
 
-/** Every egress hit in one emitted file, each as `path@offset: …context…`.
- *  Minified output is one enormous line, so a line number would read "1" and
- *  tell nobody anything — the byte offset plus a window of surrounding code is
- *  what makes a hit recognisable (usually: which dependency it came from). */
-function egressHitsIn(file: string, outDir: string): string[] {
-  const source = readFileSync(file, 'utf8');
-  return [...source.matchAll(EGRESS_PATTERN)].map(({ index }) => {
-    const context = source.slice(Math.max(0, index - 90), index + 90).replaceAll(/\s+/g, ' ');
-    return `${path.relative(outDir, file)}@${index}: …${context}…`;
-  });
+/** What `find` reports across the emitted files, each as `path@offset: …context…`. */
+function emittedHits(outDir: string, find: (source: string) => string[]): string[] {
+  return [...scannableFiles(outDir)].flatMap((file) =>
+    find(readFileSync(file, 'utf8')).map((hit) => `${path.relative(outDir, file)}@${hit}`),
+  );
 }
 
 /**
@@ -325,11 +319,11 @@ function egressHitsIn(file: string, outDir: string): string[] {
  * declaration, and both privacy pages would all need to change with it.
  */
 function assertNoNetworkEgress(outDir: string): void {
-  const hits = [...scannableFiles(outDir)].flatMap((file) => egressHitsIn(file, outDir));
+  const hits = emittedHits(outDir, findEgress);
 
   if (hits.length > 0) {
     throw new Error(
-      `[movar:egress-guard] ${hits.length} network-egress call(s) in the emitted bundle — Movar ` +
+      `[movar:egress-guard] ${hits.length} network API(s) named in the emitted bundle — Movar ` +
         `must not be able to reach a server:\n${hits.map((h) => `      ${h}`).join('\n')}\n` +
         `    If a dependency introduced this, replace or patch the dependency. If it is ` +
         `deliberate, the "nothing leaves your browser" promise (scripts/lib/promises.mts), the ` +
@@ -338,6 +332,36 @@ function assertNoNetworkEgress(outDir: string): void {
   }
   // eslint-disable-next-line no-console -- build-time measurement readout, matching the bundle guards above
   console.log('[movar:egress-guard] emitted bundle contains no network-egress primitives');
+}
+
+/**
+ * Refuse a build in which anything but Movar's own call can set the page that
+ * opens after uninstall. `scanForUninstallHook` (scripts/lib/promises.mts) checks
+ * that call's argument in the source; minified code only leaves the count to
+ * check, which is what a bundled dependency would change.
+ */
+function assertOneUninstallHook(outDir: string): void {
+  const hits = emittedHits(outDir, findUninstallHooks);
+  if (hits.length > 1) {
+    throw new Error(
+      `[movar:uninstall-guard] setUninstallURL is used in ${hits.length} places in the emitted ` +
+        `bundle, expected at most one:\n${hits.map((h) => `      ${h}`).join('\n')}`,
+    );
+  }
+}
+
+/** Refuse a build whose emitted manifest asks for other access than Movar
+ *  documents (see `manifestAccessProblems`). */
+function assertDocumentedAccess(outDir: string, browser: string): void {
+  const manifestPath = path.join(outDir, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ManifestAccess;
+  const problems = manifestAccessProblems(manifest, {
+    requiresHostAccess: browser === 'safari' || e2eForceHostPermission,
+    nativeMessaging: browser === 'safari',
+  });
+  if (problems.length > 0) {
+    throw new Error(`[movar:manifest-guard] ${manifestPath}: ${problems.join('; ')}`);
+  }
 }
 
 const CAPABILITY_ENTRY_POINTS = {
@@ -617,6 +641,8 @@ export default defineConfig({
         // preview build (MOVAR_PREVIEW=1, never published) is still measured
         // against the same artifact every store build is.
         assertNoNetworkEgress(wxt.config.outDir);
+        assertOneUninstallHook(wxt.config.outDir);
+        assertDocumentedAccess(wxt.config.outDir, wxt.config.browser);
       }
       if (!previewShimEnabled) return;
       const shimSource = bundlePreviewShim();
@@ -631,14 +657,11 @@ export default defineConfig({
       // `/popup` and drops the query in the process. We chose not to fight
       // that — see preview/README.md for the canonical URLs.
     },
-    // Belt-and-braces guard: refuse to zip a build that has the shim baked
-    // in. Stops a forgetful `MOVAR_PREVIEW=1 pnpm zip` from publishing a
-    // store-ready artifact with the dev shim still inlined.
+    // Refuse to zip a build that is not for publishing: an env var left exported
+    // from a preview or an e2e run would otherwise make a store-ready package.
     'zip:start': () => {
-      if (!previewShimEnabled) return;
-      throw new Error(
-        '[movar:preview] refusing to zip with MOVAR_PREVIEW=1 — preview shim is inlined into popup.html/options.html. Rebuild without the env var first.',
-      );
+      const reason = unpublishableBuild(process.env);
+      if (reason) throw new Error(`[movar:zip-guard] refusing to zip: ${reason}`);
     },
   },
 });

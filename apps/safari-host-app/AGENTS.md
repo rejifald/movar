@@ -33,8 +33,9 @@
 
 The Safari Web Extension ships inside a thin native app (`apps/extension/safari/Movar/`).
 Launching that app opens a native SwiftUI screen
-(`Shared (App)/MovarRootView.swift`). On **iOS** it is one list (`HomeView.swift`):
-the setup card, Audit, the three language rows and «Більше». On **macOS** it is
+(`Shared (App)/MovarRootView.swift`). On **iOS** it is a bottom bar with two
+tabs (`HomeTabs.swift`): Аудит (the setup card, then Audit) and Налаштування (the three
+language rows and «Більше»), checked by `scripts/test-ios-navigation.sh`. On **macOS** it is
 one window with a floating sidebar drawn by the app (`MacSidebarShell.swift`)
 beside one pane per destination (`Mac*Pane.swift`, sheets in
 `MacAuditSheets.swift`), built from `Shared (App)/MovarKit/`; its spec is
@@ -43,7 +44,7 @@ The list below still describes the screens by their old tab names, because this
 package is where their copy and their behaviour were designed — but none of them
 is rendered from here any more:
 
-- **Detector** — **removed 2026-11-13**, with the app redesign (one list, no tabs). The
+- **Detector** — **removed 2026-11-13**, with the app redesign. The
   feature is gone from the product: `src/tabs/DetectorTab.tsx`, the `detector.*`
   catalogue entries, the `detect.run` / `detect.catalogue` engine requests and the
   Detector CSS were deleted. Do not reintroduce it here.

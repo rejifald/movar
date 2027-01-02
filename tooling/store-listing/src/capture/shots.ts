@@ -161,7 +161,7 @@ export const CAPTURE_DEVICES: Readonly<Record<CaptureDevice, CaptureDeviceProfil
     typeName: 'iPad Pro 13-inch (M5)',
     size: { width: 2064, height: 2752 },
     // Verified on iOS 26.3 (en): Settings' detail pane, and the host app's centred column.
-    env: { P_EXT_SWITCH: '93%,26%', P_HOST_TOGGLE: '75%,11%' },
+    env: { P_EXT_SWITCH: '93%,26%', P_HOST_TOGGLE: '75%,15%' },
   },
 };
 

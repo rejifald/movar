@@ -116,7 +116,7 @@ extension View {
     /// Settings it would cost a third of the first screenful to a word the tab
     /// bar already says.
     @ViewBuilder
-    func movarNavigationContainer(_ title: String, largeTitle: Bool = false) -> some View {
+    func movarNavigationContainer(_ title: String) -> some View {
         // `NavigationStack` is the iOS 16 replacement; the app's floor is 15.4,
         // so the deprecated `NavigationView` still has to be here for one more
         // OS cycle. `.stack` on the fallback because plain `NavigationView` is a
@@ -125,13 +125,13 @@ extension View {
             NavigationStack {
                 self
                     .navigationTitle(title)
-                    .navigationBarTitleDisplayMode(largeTitle ? .large : .inline)
+                    .navigationBarTitleDisplayMode(.inline)
             }
         } else {
             NavigationView {
                 self
                     .navigationTitle(title)
-                    .navigationBarTitleDisplayMode(largeTitle ? .large : .inline)
+                    .navigationBarTitleDisplayMode(.inline)
             }
             .navigationViewStyle(StackNavigationViewStyle())
         }

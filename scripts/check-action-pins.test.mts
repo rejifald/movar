@@ -92,6 +92,21 @@ const cases: Case[] = [
     expectPinned: true,
   },
   {
+    label: 'tag in a JSON-style flow mapping is REJECTED',
+    yaml: '      - {"uses":"actions/checkout@v6"}',
+    expectPinned: false,
+  },
+  {
+    label: 'tag after a quoted # is REJECTED',
+    yaml: '      - { name: "step #1", uses: actions/checkout@v6 }',
+    expectPinned: false,
+  },
+  {
+    label: 'tag in a flow sequence is REJECTED',
+    yaml: '    steps: [uses: actions/checkout@v6]',
+    expectPinned: false,
+  },
+  {
     label: 'value on the next line is REJECTED',
     yaml: '      - uses: >-',
     expectPinned: false,
@@ -125,6 +140,17 @@ if (extractUsesPins('      - run: pnpm install').length > 0) {
   console.log('  ✓ non-uses lines are ignored');
 }
 
+// Every `uses:` on a line counts, not only the first.
+const twoOnALine = extractUsesPins(`    steps: [{uses: a/b@${SHA}}, {uses: c/d@v1}]`)
+  .map((pin) => pin.pinned)
+  .join(',');
+if (twoOnALine === 'true,false') {
+  console.log('  ✓ a second uses: on a line is classified');
+} else {
+  console.error(`  ✗ two uses: on a line — expected [true,false], got [${twoOnALine}]`);
+  failed += 1;
+}
+
 // Container images: pinned means a digest, whichever way the image is written.
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 const images: [label: string, yaml: string, expected: boolean[]][] = [
@@ -135,6 +161,19 @@ const images: [label: string, yaml: string, expected: boolean[]][] = [
   ['container: as a mapping has no image itself', '    container:', []],
   ['a tag whose comment ends in a digest', `      image: a.test/b:v1 # @${DIGEST}`, [false]],
   ['a tag in a flow mapping', '    container: { image: a.test/b:v1 }', [false]],
+  ['a tag in a JSON-style mapping', '    "container":{"image":"a.test/b:v1"}', [false]],
+  [
+    'image: and container: on one line',
+    `    x: {image: a.test/b@${DIGEST}, y: {container: a.test/b:v1}}`,
+    [true, false],
+  ],
+  ['a tag on the line below image:', '      image:\n        a.test/b:v1', [false]],
+  ['a tag on the line below container:', '    container:\n      a.test/b:v1', [false]],
+  [
+    'a mapping below container: is read once',
+    `    container:\n      image: a.test/b@${DIGEST}`,
+    [true],
+  ],
 ];
 for (const [label, yaml, expected] of images) {
   const got = extractImagePins(yaml).map((pin) => pin.pinned);

@@ -50,11 +50,14 @@ import nodePath from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   jobBody,
+  jobCanWrite,
   jobConditions,
   jobEnvironment,
   jobNames,
   jobNeeds,
+  runsDependencies,
   withoutComments,
+  workflowHeader,
 } from './lib/workflow-jobs.mts';
 
 const repoRoot = nodePath.resolve(nodePath.dirname(fileURLToPath(import.meta.url)), '..');
@@ -194,29 +197,18 @@ if (downstreamBody === null) {
 
 // --- 4. no job both installs dependencies and holds a key --------------------
 const workflowsDir = nodePath.resolve(repoRoot, '.github/workflows');
-/** Every `permissions:` value directly under `indent`, inline or as a block. */
-function permissionsAt(source: string, indent: string): string[] {
-  const block = new RegExp(String.raw`^${indent}permissions:.*(?:\n${indent} +.*)*`, 'gm');
-  return source.match(block) ?? [];
-}
-
-/** Runs npm dependencies: any pnpm use (it installs on its own when it has to), an
- *  npm or yarn install, or a local action, whose steps this guard does not read.
- *  A locked tool from `.github/tools` is the exception. */
-function runsDependencies(body: string): boolean {
-  const steps = body.replaceAll(/npm ci --ignore-scripts --prefix \.github\/tools\/\S+/g, '');
-  return (
-    /(?:^|\s)pnpm(?:\/action-setup@|\s)/m.test(steps) ||
-    /(?:^|\s)(?:npm|yarn|bun)\s(?:.*\s)?(?:install|i|ci|add)(?:\s|$)/m.test(steps) ||
-    /uses:\s+\.\/(?!\.github\/workflows\/)/.test(steps)
-  );
-}
-
 for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(name))) {
   const source = withoutComments(readFileSync(nodePath.resolve(workflowsDir, file), 'utf8'));
-  // Everything above `jobs:`: the permissions and the environment a job inherits.
-  const header = source.slice(0, source.indexOf('\njobs:') + 1);
-  for (const job of jobNames(source)) {
+  // The permissions and the environment a job inherits.
+  const header = workflowHeader(source);
+  const jobs = jobNames(source);
+  if (jobs.length === 0) {
+    failures.push(
+      `${file}: no job could be read — write \`jobs:\` and each job under it as block keys, ` +
+        `two spaces in, so this guard can check them.`,
+    );
+  }
+  for (const job of jobs) {
     const body = jobBody(source, job) ?? '';
     if (/\bnpx\s/.test(body)) {
       failures.push(
@@ -225,11 +217,7 @@ for (const file of readdirSync(workflowsDir).filter((name) => /\.ya?ml$/.test(na
       );
     }
     if (!runsDependencies(body)) continue;
-    const own = permissionsAt(body, ' '.repeat(4));
-    const permissions = own.length > 0 ? own : permissionsAt(header, '');
-    // None declared means the repository default, `read` (.github/settings).
-    const canWrite = /\bwrite(?:-all)?\b/.test(permissions.join('\n'));
-    if (canWrite || /\$\{\{[^}]*\bsecrets\b/.test(header + body)) {
+    if (jobCanWrite(header, body) || /\$\{\{[^}]*\bsecrets\b/.test(header + body)) {
       failures.push(
         `${file}: job "${job}" installs the npm dependencies and also holds a secret or a write ` +
           `token. Install and build in a job without either, and pass the result as an artifact.`,

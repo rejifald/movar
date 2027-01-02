@@ -9,6 +9,7 @@
 - 29964c1: Movar now recognises more short Russian titles, such as «Набор для разборки мотоциклетной цепи», by common Russian words as well as word endings.
 - 09bac1d: The Safari app is now built with Xcode 27 and the iOS 27 and macOS 27 SDKs, which the App Store requires from April 2027. The Mac app needs macOS 12 or newer: macOS 11 is no longer supported, because Xcode 27 cannot build for it. The iPhone and iPad app still runs on iOS 15.4 and newer.
 - bf53e9b: With content hiding turned on, Movar now hides Russian posts on X (x.com and twitter.com), including quoted posts and posts X has translated from Russian. A hidden post always sits behind a curtain, even if you chose to hide content completely, so the feed does not keep loading replacements. “Show” stays in effect for that post while the page is open.
+- a50421f: The iPhone app has its bottom bar back, with two tabs. Audit is where the app opens: the Safari setup card until you confirm it, then the audit and this session's audits. Settings holds your languages, skipped sites, content hiding, the Safari help and About. The Mac app keeps its sidebar.
 
 ### Patch Changes
 

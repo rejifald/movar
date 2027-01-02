@@ -102,6 +102,7 @@ because macOS 11 users will get no update.
 Нове
 • Якщо ввімкнено приховування вмісту, Мовар ховає російські дописи й у X, зокрема цитовані. Коли інтерфейс X українською — також дописи, які X переклав з російської. На місці дописа завжди лишається завіса, навіть якщо обрано «Приховувати»: інакше X одразу довантажує нові. Після «Показати» допис видно, доки сторінка відкрита.
 • Mac: у застосунку Мовар нове вікно. Аудит сайту, мови, пропущені сайти й приховування вмісту мають окремі розділи на бічній панелі. Потрібна macOS 12 або новіша.
+• iPhone та iPad: у застосунок Мовар повернулася панель вкладок — «Аудит» і «Налаштування».
 
 Покращено
 • Якщо ввімкнено приховування вмісту, Мовар краще впізнає короткі російські заголовки й назви товарів — за закінченнями й типовими словами, навіть коли в назві немає жодної літери, що видає російську. Українську назву він більше не ховає лише через статистичну здогадку.
@@ -122,6 +123,7 @@ What's new in 1.12.0
 New
 • With content hiding on, Movar now hides Russian posts on X too, including quoted ones. When X's interface is in Ukrainian, that covers posts X translated from Russian as well. A curtain always stays in the post's place, even if you chose "Hide": otherwise X loads new posts at once. After "Show", the post stays visible while the page is open.
 • Mac: the Movar app has a new window. Site audits, languages, skipped sites and content hiding each have their own place in the sidebar. It needs macOS 12 or newer.
+• iPhone and iPad: the tab bar is back in the Movar app, with two tabs, Audit and Settings.
 
 Improved
 • With content hiding on, Movar is better at recognizing short Russian headlines and product names. It goes by word endings and common words, even when no letter gives Russian away. It no longer hides a Ukrainian name on a statistical guess alone.

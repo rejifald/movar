@@ -117,3 +117,18 @@ jobs:
               exit 1
             fi
           done
+
+      # The archive proves the app compiles, not that anyone can get around in it:
+      # the iPhone's bottom bar was removed with every check green (#625). This opens
+      # the app on a throwaway simulator and visits every section from the bar.
+      - name: iPhone navigation test
+        timeout-minutes: 40
+        run: scripts/test-ios-navigation.sh
+
+      - name: Keep the failed run
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ios-navigation-result
+          path: ${{ runner.temp }}/ios-navigation/result.xcresult
+          if-no-files-found: ignore

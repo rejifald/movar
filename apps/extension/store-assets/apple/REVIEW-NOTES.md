@@ -19,18 +19,18 @@ requests the site you name) works with no network connection at all.
 ## Notes field (paste verbatim)
 
 > Movar is a Safari Web Extension shipped inside this app. The app is **not just a
-> launcher**: its main screen leads with **Movar Audit**, a tool that works with the
+> launcher**: it opens on **Movar Audit**, a tool that works with the
 > extension switched off. Type any site's address and the app requests that page
 > once per language preference, then produces a language-conformance report — what
 > the site declares, what it actually serves, and whether its language switcher
-> works — which you can re-run and export as a self-contained document. Below the
-> audit, the same screen configures the extension (language priority, sites to
+> works — which you can re-run and export as a self-contained document. The
+> second tab, Settings, configures the extension (language priority, sites to
 > skip, hiding blocked-language content); About — version, licences and support
-> links — is the last row. (On Mac the same list is the window's sidebar.)
+> links — is its last row. (On Mac the same sections are in the window's sidebar.)
 >
 > **How to enable + test the extension**
 >
-> 1. Open the Movar app once. While the extension is off, the main screen leads
+> 1. Open the Movar app once. While the extension is off, the first tab leads
 >    with a card spelling out the enable path for this exact device (on Mac, a
 >    status row with a button that opens Safari's Extensions settings).
 > 2. **iOS / iPadOS:** Settings ▸ Apps ▸ Safari ▸ Extensions ▸ Movar → turn On,

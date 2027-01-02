@@ -17,7 +17,7 @@ import type { FindingDraft } from '../finding';
 import { nodeRef, pageRef, subjectOf } from '../finding';
 import type { InventorySource, LanguageInventory } from '../inventory';
 import { alternateLanguage, pageInventory, pickerOptionLanguage } from '../inventory';
-import { pagesReachedBehindLink, targetLeftUnread } from '../response-reading';
+import { isTargetReached, targetLeftUnread } from '../response-reading';
 import type { CoreRule, Rule } from '../rule';
 import { findings, notApplicable, pass } from '../rule';
 import { INVENTORY_LISTS, inventoryWasCut, listWasCut, sourceWasCut } from '../list-cut';
@@ -356,7 +356,8 @@ const pickerTargetUnresolvable: CoreRule<'page'> = {
     for (const option of picker.options) {
       if (option.href === null) continue;
       checked += 1;
-      if (pagesReachedBehindLink(ctx.pages, ctx.probes, ctx.page, option.href).length > 0) continue;
+      const promised = pickerOptionLanguage(option.label);
+      if (isTargetReached(ctx.pages, ctx.probes, ctx.page, option.href, promised)) continue;
       if (targetLeftUnread(ctx.evidence.source, ctx.page, option.href)) {
         unread += 1;
         continue;

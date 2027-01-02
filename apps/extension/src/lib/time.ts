@@ -11,5 +11,8 @@ export const DAY_SECONDS = 86_400; // 24 h × 60 min × 60 s
 /** How long a session-scoped switch guard stays armed before it self-expires.
  *  Both the loop guard (a redirect "hiccup") and a manual picker choice back off
  *  for this window, then a later apply tick / reload / reopen retries — so Movar
- *  never sits in a permanent blocked state. Single knob for both guards. */
+ *  never sits in a permanent blocked state. Single knob for both guards.
+ *
+ *  For a picked Russian the window is meant as a sneak peek, not a preference:
+ *  never make that choice permanent (docs/glossary.md, "Picker choice"). */
 export const SUPPRESSION_TTL_MS = DAY_MS;

@@ -44,11 +44,16 @@ layers** that run in order on every page; the first that succeeds stops the seco
   self-expire after a 24-hour TTL (`SUPPRESSION_TTL_MS`) so the backoff is never permanent.
   Code: `apps/extension/src/lib/loop-guard.ts`.
 - <a id="picker-choice"></a>**Picker choice** (a.k.a. **session choice**) — A per-host
-  record that the user clicked the site's own [picker](#language-picker) to a blocked
-  language this session. While it stands, Movar treats that page as "what the user asked
-  for" and neither switches nor filters it — so a deliberate "show me Russian here" isn't
-  immediately undone. Same `sessionStorage` + 24-hour-TTL lifecycle as the loop guard
-  (`apps/extension/src/lib/session-choice.ts`).
+  record that the user clicked the site's own [picker](#language-picker), in particular
+  to a blocked language. While it stands and the page is serving that language, Movar
+  neither switches nor filters it. Same `sessionStorage` + 24-hour-TTL lifecycle as the
+  loop guard (`apps/extension/src/lib/session-choice.ts`).
+  **Why it holds, and only that long** (owner decision, 2027-01-02): someone who runs
+  Movar and still clicks Russian wants to look at, test or check the Russian version for
+  a while, not to use the site in Russian. The 24 hours are a sneak peek. So there is no
+  permanent "prefers Russian" state, and nothing in the product or its texts encourages
+  choosing Russian; someone who wants Movar off on a site adds it to the
+  [skipped sites](exempt-sites.md).
 - <a id="switch-retry"></a>**Switch retry** — The popup's "Try switching again" action,
   offered on a [blocked](#block-list) page only while a loop guard or picker choice is
   actively suppressing the switch. It clears both guards for the tab and reloads, so Movar

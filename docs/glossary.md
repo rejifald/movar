@@ -112,7 +112,7 @@ layers** that run in order on every page; the first that succeeds stops the seco
   `scanForEgress` (`scripts/lib/promises.mts`, run by `pnpm check:readme`) reads the
   extension's **source**, and `assertNoNetworkEgress` (`apps/extension/wxt.config.ts`,
   `build:done`) reads the **emitted bundle** — dependencies included — failing the build
-  on any `fetch` / `XMLHttpRequest` / `WebSocket` / `sendBeacon` / `EventSource`.
+  on the name of any network API (`EGRESS_NAME` in `apps/extension/package-guards.ts`).
 - <a id="pure-model-package"></a>**Pure model package** vs **app orchestration** — An
   architecture split. "Model" packages (`@movar/page-content`, `@movar/lang-pickers`,
   `@movar/page-language`, `@movar/page-mode`) only **read** the DOM and build data

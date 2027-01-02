@@ -54,7 +54,9 @@ jobs:
           set -euo pipefail
           ALLOWED='apps/marketing/src/content/projects/'
 
-          changed="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+          # Without rename detection a moved file shows as an addition and a
+          # deletion, so moving a file into the folder still names where it was.
+          changed="$(git diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")"
           outside="$(printf '%s\n' "$changed" | grep -v "^${ALLOWED}" || true)"
 
           if [ -n "$outside" ]; then

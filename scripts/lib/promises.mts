@@ -10,6 +10,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import nodePath from 'node:path';
+import { findEgress } from '../../apps/extension/package-guards.ts';
 
 /** Find the monorepo root by walking up from `start` (default: the process cwd)
  *  until the `pnpm-workspace.yaml` marker. Robust to BUNDLING — a build-time
@@ -141,9 +142,16 @@ const isAuthoringOnlyFile = (name: string): boolean =>
  *
  * A missing `root` yields no hits rather than throwing — the scans run against
  * synthetic fixture trees in the unit test, which carry only the directory the
- * case is about.
+ * case is about. `readCode` turns a file's text into the text that is matched; it
+ * must keep the line count, since hits are reported by line.
  */
-function scanSource(repoRoot: string, root: string, sourceFile: RegExp, pattern: RegExp): string[] {
+function scanSource(
+  repoRoot: string,
+  root: string,
+  sourceFile: RegExp,
+  pattern: { test(line: string): boolean },
+  readCode: (source: string) => string = (source) => source,
+): string[] {
   const hits: string[] = [];
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -153,7 +161,7 @@ function scanSource(repoRoot: string, root: string, sourceFile: RegExp, pattern:
           walk(full);
         }
       } else if (sourceFile.test(entry.name) && !isAuthoringOnlyFile(entry.name)) {
-        readFileSync(full, 'utf8')
+        readCode(readFileSync(full, 'utf8'))
           .split('\n')
           .forEach((line, i) => {
             if (pattern.test(line)) hits.push(`${full.slice(repoRoot.length + 1)}:${i + 1}`);
@@ -165,17 +173,23 @@ function scanSource(repoRoot: string, root: string, sourceFile: RegExp, pattern:
   return hits;
 }
 
-const EGRESS_CALL =
-  /\bfetch\s*\(|new\s+XMLHttpRequest|\bsendBeacon\s*\(|new\s+WebSocket|new\s+EventSource/;
+/** Blank out comments, keeping every line break: prose may say "fetch". A
+ *  comment opens after white space or a bracket, so the `/*` of a URL pattern
+ *  in a string does not blank the code behind it. */
+const withoutComments = (source: string): string =>
+  source
+    .replaceAll(/(?<=^|[\s({[,;])\/\*[\s\S]*?\*\//g, (comment) => comment.replaceAll(/[^\n]/g, ''))
+    .replaceAll(/(^|\s)\/\/.*$/gm, '$1');
 
-/** Walk runtime extension source (no tests/preview/mocks) for any call that
- *  sends data off-device. Returns `file:line` strings for each hit. */
+/** Walk runtime extension source (no tests/preview/mocks) for any network API
+ *  (`findEgress`, which the build runs on the emitted package too). Returns `file:line` strings for each hit. */
 export function scanForEgress(repoRoot: string): string[] {
   return scanSource(
     repoRoot,
     nodePath.resolve(repoRoot, 'apps/extension/src'),
     /\.tsx?$/,
-    EGRESS_CALL,
+    { test: (line) => findEgress(line).length > 0 },
+    withoutComments,
   );
 }
 
@@ -183,7 +197,7 @@ export function scanForEgress(repoRoot: string): string[] {
  * `browser.runtime.setUninstallURL` hands the browser a URL to open AFTER the
  * extension is gone.
  *
- * It is not egress in the {@link EGRESS_CALL} sense — nothing is sent, no socket
+ * It is not egress in the {@link findEgress} sense — nothing is sent, no socket
  * is opened, and the navigation is the browser's own — which is exactly why that
  * pattern cannot see it. But it is the one channel that could quietly BECOME
  * one: a parameter appended here would report on the user at the single moment
@@ -194,14 +208,16 @@ export function scanForEgress(repoRoot: string): string[] {
  * The rule has two halves: at most ONE call site, and its argument must be
  * `uninstallUrl()` from @movar/brand — whose own unit test pins that the URL
  * carries `v` and nothing else. A string literal, a template, a hand-composed
- * URL, or a second call site all fail. Zero call sites also pass: the promise is
- * that nothing leaks, not that the feature exists.
+ * URL, anything appended to the builder's result, or a second call site all fail.
+ * Zero call sites also pass: the promise is that nothing leaks, not that the
+ * feature exists. The workspace packages are scanned too, since the extension
+ * bundles them; the build's guard counts the call sites third-party code adds.
  */
 const UNINSTALL_HOOK_CALL = /\bsetUninstallURL\s*\(/;
-const UNINSTALL_HOOK_SANCTIONED = /\bsetUninstallURL\s*\(\s*uninstallUrl\s*\(/;
+const UNINSTALL_HOOK_SANCTIONED = /\bsetUninstallURL\s*\(\s*uninstallUrl\s*\([^()]*\)\s*\)/;
 
 /**
- * Every `setUninstallURL` call in shipped extension source, split into all call
+ * Every `setUninstallURL` call in shipped extension and package source, split into all call
  * sites and those NOT handed the audited builder.
  *
  * Two passes rather than one because {@link scanSource} reports `file:line` and
@@ -212,9 +228,12 @@ export function scanForUninstallHook(repoRoot: string): {
   calls: string[];
   unsanctioned: string[];
 } {
-  const root = nodePath.resolve(repoRoot, 'apps/extension/src');
-  const calls = scanSource(repoRoot, root, /\.tsx?$/, UNINSTALL_HOOK_CALL);
-  const sanctioned = new Set(scanSource(repoRoot, root, /\.tsx?$/, UNINSTALL_HOOK_SANCTIONED));
+  const scan = (pattern: RegExp): string[] =>
+    ['apps/extension/src', 'packages'].flatMap((root) =>
+      scanSource(repoRoot, nodePath.resolve(repoRoot, root), /\.tsx?$/, pattern),
+    );
+  const calls = scan(UNINSTALL_HOOK_CALL);
+  const sanctioned = new Set(scan(UNINSTALL_HOOK_SANCTIONED));
   return { calls, unsanctioned: calls.filter((hit) => !sanctioned.has(hit)) };
 }
 
